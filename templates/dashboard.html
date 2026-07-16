@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Swift Buy Wallet{% endblock %}
+
+{% block page_title %}Wallet Overview{% endblock %}
+
+{% block content %}
+<section class="wallet-dashboard">
+    <div class="wallet-hero">
+        <div>
+            <p class="eyebrow">Welcome, {{ current_user.full_name }}</p>
+            <h2>Cashback and deposits</h2>
+            <p>Monitor your claimable cashback, deposit requirement, and wallet balance before making a claim.</p>
+        </div>
+        <div class="hero-balance">
+            <span>Available Cashback</span>
+            <strong>KES {{ "{:,}".format(wallet.cashback) }}.00</strong>
+        </div>
+    </div>
+
+    <div class="wallet-grid">
+        <article class="wallet-card">
+            <span>Cashback Wallet</span>
+            <strong>KES {{ "{:,}".format(wallet.cashback) }}.00</strong>
+            <p>Eligible rewards waiting for claim approval.</p>
+        </article>
+        <article class="wallet-card">
+            <span>Deposit Required</span>
+            <strong>KES {{ "{:,}".format(wallet.deposit_required) }}.00</strong>
+            <p>40% of claimable cashback required before release.</p>
+        </article>
+        <article class="wallet-card">
+            <span>Deposit Balance</span>
+            <strong>KES {{ "{:,}".format(wallet.deposit_balance) }}.00</strong>
+            <p>Current funds available for cashback claims.</p>
+        </article>
+        <article class="wallet-card {{ 'ready' if wallet.claim_ready else 'urgent' }}">
+            <span>{{ 'Claim Ready' if wallet.claim_ready else 'Amount Needed' }}</span>
+            <strong>KES {{ "{:,}".format(wallet.amount_needed) }}.00</strong>
+            <p>{{ 'Your deposit threshold is complete.' if wallet.claim_ready else 'Top up this amount to unlock your claim.' }}</p>
+        </article>
+    </div>
+
+    <section class="deposit-panel" id="deposit">
+        <div>
+            <p class="eyebrow">Deposit Required</p>
+            <h3>Complete your deposit to claim cashback</h3>
+            <p>Your deposit wallet needs to reach the required threshold before cashback can be released.</p>
+        </div>
+        <form class="deposit-form" id="deposit-form" data-deposit-url="{{ url_for('record_wallet_deposit') }}">
+            <label for="deposit-phone">Phone Number</label>
+            <input id="deposit-phone" class="deposit-phone" type="tel" name="phone" placeholder="+254 700 000 000" autocomplete="tel" required>
+            <label for="deposit-amount">Deposit Amount</label>
+            <div class="deposit-input">
+                <span>KES</span>
+                <input id="deposit-amount" name="amount" type="number" min="1" value="{{ wallet.amount_needed if wallet.amount_needed else wallet.deposit_required }}" required>
+            </div>
+            <p class="deposit-note">You will receive an M-PESA prompt on this phone. Enter your PIN there to complete the deposit.</p>
+            <p class="deposit-message" id="deposit-message" role="status" aria-live="polite"></p>
+            <button type="submit">Send M-PESA Prompt</button>
+        </form>
+    </section>
+
+    <section class="withdrawal-ticker" aria-live="polite">
+        <div>
+            <p class="eyebrow">Sample withdrawal activity</p>
+            <strong id="withdrawal-name">A. Mwangi</strong>
+        </div>
+        <p><span id="withdrawal-amount">KES 8,200</span> withdrawn successfully</p>
+        <span id="withdrawal-time">Just now</span>
+    </section>
+
+    <div class="activity-grid">
+        <section class="activity-panel">
+            <div class="panel-heading">
+                <h3>Recent Activity</h3>
+                <span>{{ recent_payments|length }} deposit{{ '' if recent_payments|length == 1 else 's' }}</span>
+            </div>
+            <div class="activity-list">
+                {% if recent_payments %}
+                    {% for payment in recent_payments %}
+                        <article>
+                            <span class="status-dot {{ 'success' if payment.status == 'paid' else 'warning' if payment.status == 'pending' else 'danger' }}"></span>
+                            <div>
+                                <strong>{{ payment.status|title }} deposit</strong>
+                                <p>KES {{ "{:,}".format(payment.amount) }} recorded for {{ payment.phone }}{% if payment.mpesa_receipt_number %} · {{ payment.mpesa_receipt_number }}{% endif %}</p>
+                            </div>
+                            <time>{{ payment.created_at.strftime('%H:%M') }}</time>
+                        </article>
+                    {% endfor %}
+                {% else %}
+                    <article>
+                        <span class="status-dot warning"></span>
+                        <div>
+                            <strong>No deposits yet</strong>
+                            <p>Your wallet deposits will appear here.</p>
+                        </div>
+                        <time>Now</time>
+                    </article>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="activity-panel" id="claim-status">
+            <div class="panel-heading">
+                <h3>Claim Status</h3>
+                <span>{{ 'Ready' if wallet.claim_ready else 'Pending' }}</span>
+            </div>
+            <div class="claim-meter">
+                <div class="meter-track">
+                    <span style="width: {{ wallet.progress }}%;"></span>
+                </div>
+                <div class="meter-labels">
+                    <span>KES {{ "{:,}".format(wallet.deposit_balance) }} funded</span>
+                    <strong>KES {{ "{:,}".format(wallet.deposit_required) }} target</strong>
+                </div>
+            </div>
+            <button type="button" class="secondary-action" id="claim-details-toggle" aria-expanded="false" aria-controls="claim-details">
+                View Claim Details
+            </button>
+            <div class="claim-details" id="claim-details" hidden>
+                <div class="claim-detail-row">
+                    <span>Claimable Cashback</span>
+                    <strong>KES {{ "{:,}".format(wallet.cashback) }}.00</strong>
+                </div>
+                <div class="claim-detail-row">
+                    <span>Required Deposit</span>
+                    <strong>KES {{ "{:,}".format(wallet.deposit_required) }}.00</strong>
+                </div>
+                <div class="claim-detail-row">
+                    <span>Deposit Balance</span>
+                    <strong>KES {{ "{:,}".format(wallet.deposit_balance) }}.00</strong>
+                </div>
+                <div class="claim-detail-row">
+                    <span>Amount Needed</span>
+                    <strong>KES {{ "{:,}".format(wallet.amount_needed) }}.00</strong>
+                </div>
+                <p class="claim-detail-message" id="claim-detail-message">
+                    {% if wallet.claim_ready %}
+                        Your cashback is ready for claim review.
+                    {% else %}
+                        Add KES {{ "{:,}".format(wallet.amount_needed) }}.00 more to unlock cashback claims.
+                    {% endif %}
+                </p>
+                <button type="button" class="claim-action" id="claim-action" {% if not wallet.claim_ready %}disabled{% endif %}>
+                    Submit Cashback Claim
+                </button>
+            </div>
+        </section>
+    </div>
+</section>
+{% endblock %}

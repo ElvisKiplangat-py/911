@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Packages{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+{% endblock %}
+
+{% block page_title %}Packages{% endblock %}
+
+{% block content %}
+<section class="growth-page packages-page">
+    <div class="growth-hero">
+        <div>
+            <p class="eyebrow">Earning packages</p>
+            <h2>Choose a wallet growth package</h2>
+            <p>Compare member packages, select a tier, and continue to deposit when you are ready to activate it.</p>
+        </div>
+        <div class="hero-actions">
+            <a href="{{ url_for('dashboard', _anchor='deposit') }}">Fund Wallet</a>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="package-grid">
+        <article class="package-card">
+            <span>Starter</span>
+            <h3>WhatsApp Earn</h3>
+            <strong>KES 6,000</strong>
+            <p>Entry level cashback targets and referral tracking.</p>
+            <ul>
+                <li>Basic wallet progress</li>
+                <li>Referral code access</li>
+                <li>Cashback claim tracking</li>
+            </ul>
+            <form action="{{ url_for('packages') }}" method="POST">
+                <input type="hidden" name="package" value="whatsapp-earn">
+                <button type="submit" class="select-package">{{ 'Selected' if selected_package == 'WhatsApp Earn' else 'Select Package' }}</button>
+            </form>
+        </article>
+        <article class="package-card featured">
+            <span>Popular</span>
+            <h3>Authorized Agent</h3>
+            <strong>KES 12,500</strong>
+            <p>Higher wallet goals for active referral builders.</p>
+            <ul>
+                <li>Agent-level package target</li>
+                <li>Priority support queue</li>
+                <li>Loan readiness profile</li>
+            </ul>
+            <form action="{{ url_for('packages') }}" method="POST">
+                <input type="hidden" name="package" value="authorized-agent">
+                <button type="submit" class="select-package">{{ 'Selected' if selected_package == 'Authorized Agent' else 'Select Package' }}</button>
+            </form>
+        </article>
+        <article class="package-card">
+            <span>Growth</span>
+            <h3>Investment Plan</h3>
+            <strong>KES 25,000</strong>
+            <p>Designed for members building bigger wallet activity.</p>
+            <ul>
+                <li>Expanded cashback target</li>
+                <li>Advanced referral tracking</li>
+                <li>Manual account review</li>
+            </ul>
+            <form action="{{ url_for('packages') }}" method="POST">
+                <input type="hidden" name="package" value="investment-plan">
+                <button type="submit" class="select-package">{{ 'Selected' if selected_package == 'Investment Plan' else 'Select Package' }}</button>
+            </form>
+        </article>
+    </div>
+
+    <section class="selection-panel">
+        <div>
+            <p class="eyebrow">Selected package</p>
+            <h3 id="selected-package-name">{{ selected_package or 'No package selected' }}</h3>
+            <p id="selected-package-copy">{{ selected_package ~ ' is selected. Continue to deposit to activate your wallet package.' if selected_package else 'Choose a package above to prepare your wallet activation.' }}</p>
+        </div>
+        <a class="primary-link" href="{{ url_for('dashboard', _anchor='deposit') }}">Continue to Deposit</a>
+    </section>
+
+    <section class="review-note">
+        <strong>Important review note</strong>
+        <p>Package selection does not guarantee earnings, cashback release, or account approval. Wallet activity, deposits, and referral activity may be reviewed before benefits are activated.</p>
+    </section>
+</section>
+{% endblock %}

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if page == 'trust' %}Trust Center{% elif page == 'terms' %}Terms{% elif page == 'privacy' %}Privacy{% else %}Contact{% endif %} - Swift Buy Ventures</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+</head>
+<body>
+    <main class="public-shell">
+        <nav class="public-nav" aria-label="Public navigation">
+            <a class="brand-mark" href="{{ url_for('form2') }}" aria-label="Swift Buy home">
+                <span>SB</span>
+                <strong>Swift Buy</strong>
+            </a>
+            <div>
+                <a href="{{ url_for('trust_center') }}">Trust</a>
+                <a href="{{ url_for('terms') }}">Terms</a>
+                <a href="{{ url_for('privacy') }}">Privacy</a>
+                <a href="{{ url_for('contact') }}">Contact</a>
+            </div>
+        </nav>
+
+        {% if page == 'trust' %}
+            <section class="public-hero">
+                <p class="eyebrow">Trust center</p>
+                <h1>Clear wallet rules, accountable support, and transparent reviews.</h1>
+                <p>Swift Buy Ventures provides wallet, package, referral, agent, and loan request tools. Cashback claims, agent status, and loan requests are reviewed before approval.</p>
+            </section>
+
+            <section class="public-grid">
+                <article>
+                    <span>Operator</span>
+                    <strong>{{ company_profile.legal_name }}</strong>
+                    <p>Registration: {{ company_profile.registration_number }}</p>
+                    <p>Address: {{ company_profile.address }}</p>
+                </article>
+                <article>
+                    <span>Support</span>
+                    <strong>{{ company_profile.support_email }}</strong>
+                    <p>Phone: {{ company_profile.support_phone }}</p>
+                    <p>Hours: {{ company_profile.support_hours }}</p>
+                </article>
+                <article>
+                    <span>Review Policy</span>
+                    <strong>No automatic approvals</strong>
+                    <p>Packages, cashback claims, agent applications, and loans may require identity, payment, referral, or account checks.</p>
+                </article>
+            </section>
+
+            <section class="public-panel">
+                <h2>What makes the service safer</h2>
+                <ul>
+                    <li>Users can inspect wallet balance, deposit progress, and claim readiness before taking action.</li>
+                    <li>M-PESA deposits use configured payment credentials and callbacks where available.</li>
+                    <li>Support and policy links are visible before and after login.</li>
+                    <li>Financial outcomes are not presented as guaranteed earnings or guaranteed credit.</li>
+                </ul>
+            </section>
+        {% elif page == 'terms' %}
+            <section class="public-hero">
+                <p class="eyebrow">Terms of service</p>
+                <h1>Use Swift Buy Ventures responsibly.</h1>
+                <p>Last updated {{ company_profile.policy_last_updated }}. These terms explain the basic rules for using the wallet, rewards, referral, package, agent, and loan request features.</p>
+            </section>
+
+            <section class="public-panel">
+                <h2>Key Terms</h2>
+                <ul>
+                    <li>You are responsible for keeping your account credentials private and accurate.</li>
+                    <li>Deposits, cashback claims, package activations, agent applications, and loan requests may be reviewed, delayed, approved, declined, or reversed if information is incomplete or suspicious.</li>
+                    <li>Displayed wallet figures are account records and may require reconciliation against payment-provider records.</li>
+                    <li>Referral and package activity must not involve spam, impersonation, coercion, or misleading claims.</li>
+                    <li>Loan request tools do not guarantee credit approval, interest terms, payout timing, or final eligibility.</li>
+                    <li>Contact support promptly if you notice an incorrect transaction or unauthorized account activity.</li>
+                </ul>
+            </section>
+        {% elif page == 'privacy' %}
+            <section class="public-hero">
+                <p class="eyebrow">Privacy policy</p>
+                <h1>Your account data should have a clear purpose.</h1>
+                <p>Last updated {{ company_profile.policy_last_updated }}. This page summarizes how Swift Buy Ventures uses data needed to operate account, wallet, referral, support, and payment features.</p>
+            </section>
+
+            <section class="public-panel">
+                <h2>Data We Use</h2>
+                <ul>
+                    <li>Account details such as name, email, password hash, and optional phone number.</li>
+                    <li>Referral codes, wallet balances, deposits, payment status, and related provider references.</li>
+                    <li>Support messages submitted through the support chat or contact channels.</li>
+                    <li>Operational logs needed for security, debugging, fraud prevention, and account support.</li>
+                </ul>
+                <h2>Your Choices</h2>
+                <ul>
+                    <li>Use account settings or support to request correction of profile details.</li>
+                    <li>Do not share passwords, one-time codes, M-PESA PINs, or sensitive documents in chat.</li>
+                    <li>Contact {{ company_profile.support_email }} for privacy or data access questions.</li>
+                </ul>
+            </section>
+        {% else %}
+            <section class="public-hero">
+                <p class="eyebrow">Contact</p>
+                <h1>Reach Swift Buy Ventures support.</h1>
+                <p>Use these channels for wallet deposits, account access, referral codes, package activation, agent applications, loan requests, and transaction questions.</p>
+            </section>
+
+            <section class="public-grid">
+                <article>
+                    <span>Email</span>
+                    <strong>{{ company_profile.support_email }}</strong>
+                    <p>Best for transaction records, account access, and detailed review requests.</p>
+                </article>
+                <article>
+                    <span>Phone</span>
+                    <strong>{{ company_profile.support_phone }}</strong>
+                    <p>Use during support hours when a time-sensitive wallet issue needs follow-up.</p>
+                </article>
+                <article>
+                    <span>Hours</span>
+                    <strong>{{ company_profile.support_hours }}</strong>
+                    <p>Response times can vary by payment-provider and review queue availability.</p>
+                </article>
+            </section>
+        {% endif %}
+
+        <footer class="public-footer">
+            <p>&copy; {{ company_profile.legal_name }}. Cashback, packages, agent status, and loan requests are subject to review.</p>
+        </footer>
+    </main>
+</body>
+</html>

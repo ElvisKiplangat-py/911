@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Referral Code{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/api_keys.css') }}">
+{% endblock %}
+
+{% block page_title %}Referral Code{% endblock %}
+
+{% block content %}
+<section class="referral-page">
+    <div class="referral-hero">
+        <div>
+            <p class="eyebrow">Invite and earn</p>
+            <h2>Share your referral code</h2>
+            <p>Generate a personal referral code, invite new members, and track reward progress from your wallet.</p>
+        </div>
+        <form action="{{ url_for('api_keys') }}" method="POST">
+            <button type="submit" class="button-primary">
+                {% if keys %}Refresh Code{% else %}Generate Code{% endif %}
+            </button>
+        </form>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="referral-grid">
+        <article class="referral-card main-code-card">
+            <span>Your Active Code</span>
+            {% if keys %}
+                {% set active_code = keys[0].key[:10].upper() %}
+                <strong class="referral-code-value">{{ active_code }}</strong>
+                <button class="copy-btn" data-key="{{ active_code }}">Copy Code</button>
+            {% else %}
+                <strong class="empty-code">Not generated</strong>
+                <p>Create your first code to start inviting members.</p>
+            {% endif %}
+        </article>
+        <article class="referral-card">
+            <span>Successful Referrals</span>
+            <strong>0</strong>
+            <p>Members who completed registration with your code.</p>
+        </article>
+        <article class="referral-card">
+            <span>Referral Rewards</span>
+            <strong>KES 0</strong>
+            <p>Reward earnings will appear here after verified activity.</p>
+        </article>
+    </div>
+
+    <section class="referral-panel">
+        <div class="panel-heading">
+            <h3>Referral History</h3>
+            <span>{{ keys|length }} code{{ '' if keys|length == 1 else 's' }}</span>
+        </div>
+        {% if keys %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Created</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for key in keys %}
+                        {% set referral_code = key.key[:10].upper() %}
+                        <tr>
+                            <td><code class="api-key-value">{{ referral_code }}</code></td>
+                            <td>{{ key.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>{{ 'Shared' if key.last_used_at else 'Ready' }}</td>
+                            <td>
+                                <form action="{{ url_for('delete_api_key', key_id=key.id) }}" method="POST" onsubmit="return confirm('Remove this referral code?');">
+                                    <button type="submit" class="button-danger">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p>No referral code yet. Generate one to start sharing.</p>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/api_keys.js') }}"></script>
+{% endblock %}

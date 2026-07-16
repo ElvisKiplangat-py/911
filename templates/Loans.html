@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Loans{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+{% endblock %}
+
+{% block page_title %}Loans{% endblock %}
+
+{% block content %}
+<section class="growth-page loans-page">
+    <div class="growth-hero compact-hero">
+        <div>
+            <p class="eyebrow">Wallet credit</p>
+            <h2>Request a Swift Buy loan</h2>
+            <p>Check your estimated limit from wallet activity and submit a loan request for review.</p>
+        </div>
+        <div class="hero-stat">
+            <span>Estimated Limit</span>
+            <strong>KES {{ "{:,}".format(wallet.deposit_balance * 2 if wallet.deposit_balance else 5000) }}</strong>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="growth-grid three">
+        <article class="growth-card">
+            <span>Deposit Balance</span>
+            <strong>KES {{ "{:,}".format(wallet.deposit_balance) }}</strong>
+            <p>Your deposit wallet helps estimate loan readiness.</p>
+        </article>
+        <article class="growth-card">
+            <span>Cashback Wallet</span>
+            <strong>KES {{ "{:,}".format(wallet.cashback) }}</strong>
+            <p>Active cashback can improve your review profile.</p>
+        </article>
+        <article class="growth-card {{ 'ready' if wallet.deposit_balance >= 2500 else 'warning' }}">
+            <span>Eligibility</span>
+            <strong>{{ 'Ready' if wallet.deposit_balance >= 2500 else 'Build Wallet' }}</strong>
+            <p>{{ 'You can submit a request now.' if wallet.deposit_balance >= 2500 else 'Fund at least KES 2,500 to strengthen approval odds.' }}</p>
+        </article>
+    </div>
+
+    <section class="action-panel">
+        <div>
+            <p class="eyebrow">Loan request</p>
+            <h3>Tell us what you need</h3>
+            <p>{% if loan_request %}Latest request: KES {{ "{:,}".format(loan_request.amount) }} for {{ loan_request.purpose|replace('-', ' ') }}.{% else %}Submitted requests are queued for manual review by support.{% endif %}</p>
+        </div>
+        <form class="growth-form" action="{{ url_for('loans') }}" method="POST">
+            <label for="loan-amount">Amount</label>
+            <div class="money-input">
+                <span>KES</span>
+                <input id="loan-amount" name="amount" type="number" min="1000" step="500" value="{{ loan_request.amount if loan_request else wallet.deposit_balance * 2 if wallet.deposit_balance else 5000 }}" required>
+            </div>
+            <label for="loan-purpose">Purpose</label>
+            <select id="loan-purpose" name="purpose" required>
+                <option value="business" {{ 'selected' if loan_request and loan_request.purpose == 'business' else '' }}>Business stock</option>
+                <option value="float" {{ 'selected' if loan_request and loan_request.purpose == 'float' else '' }}>M-PESA float</option>
+                <option value="emergency" {{ 'selected' if loan_request and loan_request.purpose == 'emergency' else '' }}>Emergency expense</option>
+                <option value="other" {{ 'selected' if loan_request and loan_request.purpose == 'other' else '' }}>Other</option>
+            </select>
+            <button type="submit">{{ 'Update Request' if loan_request else 'Submit Request' }}</button>
+        </form>
+    </section>
+
+    <section class="review-note">
+        <strong>Loan requests are not approvals</strong>
+        <p>The estimated limit is informational. Final loan eligibility, amount, repayment terms, and timing require manual review and may be declined.</p>
+    </section>
+</section>
+{% endblock %}

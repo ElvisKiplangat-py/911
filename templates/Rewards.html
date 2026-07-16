@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Rewards{% endblock %}
+
+{% block page_title %}Rewards{% endblock %}
+
+{% block content %}
+<section class="rewards-page">
+    <div class="rewards-hero">
+        <div>
+            <p class="eyebrow">Wallet rewards</p>
+            <h2>Choose an earning package</h2>
+            <p>Simple reward tiers for members who want clearer cashback targets and withdrawal milestones.</p>
+        </div>
+        <strong>KES 0 active earnings</strong>
+    </div>
+
+    <div class="reward-grid">
+        <article class="reward-card">
+            <span>Starter</span>
+            <h3>WhatsApp Earn</h3>
+            <strong>KES 6,000</strong>
+            <p>Entry package for first-time members and referral testing.</p>
+            <a href="{{ url_for('packages') }}">View Package</a>
+        </article>
+        <article class="reward-card featured">
+            <span>Popular</span>
+            <h3>Authorized Agent</h3>
+            <strong>KES 12,500</strong>
+            <p>Higher cashback ceiling with agent-level activity tracking.</p>
+            <a href="{{ url_for('packages') }}">View Package</a>
+        </article>
+        <article class="reward-card">
+            <span>Growth</span>
+            <h3>Investment Plan</h3>
+            <strong>KES 25,000</strong>
+            <p>For members building long-term wallet and referral rewards.</p>
+            <a href="{{ url_for('packages') }}">View Package</a>
+        </article>
+    </div>
+
+    <section class="rules-panel">
+        <div class="panel-heading">
+            <h3>Reward Rules</h3>
+            <span>Transparent claiming</span>
+        </div>
+        <div class="rules-list">
+            <article>
+                <strong>1. Fund deposit wallet</strong>
+                <p>Your deposit balance must meet the required percentage before a cashback claim is released.</p>
+            </article>
+            <article>
+                <strong>2. Keep referrals verified</strong>
+                <p>Referral rewards count after invited members complete registration and eligible account activity.</p>
+            </article>
+            <article>
+                <strong>3. Withdraw with code</strong>
+                <p>Withdrawal codes protect reward payouts and help keep wallet transactions traceable.</p>
+            </article>
+        </div>
+    </section>
+</section>
+{% endblock %}

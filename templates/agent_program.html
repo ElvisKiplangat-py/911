@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Agent Program{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+{% endblock %}
+
+{% block page_title %}Agent Program{% endblock %}
+
+{% block content %}
+<section class="growth-page agent-page">
+    <div class="growth-hero compact-hero">
+        <div>
+            <p class="eyebrow">Growth network</p>
+            <h2>Become a Swift Buy agent</h2>
+            <p>Apply to manage referrals, assist new members, and build verified wallet activity from your network.</p>
+        </div>
+        <div class="hero-stat">
+            <span>Status</span>
+            <strong>Open</strong>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="growth-grid three">
+        <article class="growth-card">
+            <span>Step 1</span>
+            <strong>Apply</strong>
+            <p>Send your location and contact details for review.</p>
+        </article>
+        <article class="growth-card">
+            <span>Step 2</span>
+            <strong>Verify</strong>
+            <p>Support confirms your account and referral readiness.</p>
+        </article>
+        <article class="growth-card">
+            <span>Step 3</span>
+            <strong>Activate</strong>
+            <p>Use your referral code to onboard members responsibly.</p>
+        </article>
+    </div>
+
+    <section class="action-panel">
+        <div>
+            <p class="eyebrow">Agent application</p>
+            <h3>Submit your details</h3>
+            <p>{% if agent_application %}Application received for {{ agent_application.location }}.{% else %}Your application is saved in this session and ready for support follow-up.{% endif %}</p>
+        </div>
+        <form class="growth-form" action="{{ url_for('agent_program') }}" method="POST">
+            <label for="agent-phone">Phone Number</label>
+            <input id="agent-phone" name="phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ agent_application.phone if agent_application else '' }}" required>
+            <label for="agent-location">Primary Location</label>
+            <input id="agent-location" name="location" type="text" placeholder="Town or estate" value="{{ agent_application.location if agent_application else '' }}" required>
+            <label for="agent-network">Expected Monthly Referrals</label>
+            <select id="agent-network" name="network" required>
+                <option value="1-10" {{ 'selected' if agent_application and agent_application.network == '1-10' else '' }}>1 to 10 members</option>
+                <option value="11-30" {{ 'selected' if agent_application and agent_application.network == '11-30' else '' }}>11 to 30 members</option>
+                <option value="31-plus" {{ 'selected' if agent_application and agent_application.network == '31-plus' else '' }}>31+ members</option>
+            </select>
+            <button type="submit">{{ 'Update Application' if agent_application else 'Submit Application' }}</button>
+        </form>
+    </section>
+
+    <section class="review-note">
+        <strong>Agent status is reviewed</strong>
+        <p>Submitting this form does not automatically authorize you to represent Swift Buy Ventures. Support may verify identity, account activity, location, and referral conduct before approval.</p>
+    </section>
+</section>
+{% endblock %}

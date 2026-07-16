@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Account Settings{% endblock %}
+
+{% block page_title %}Account Settings{% endblock %}
+
+{% block content %}
+<section class="settings-page">
+    <div class="settings-hero">
+        <div>
+            <p class="eyebrow">Account</p>
+            <h2>{{ current_user.full_name }}</h2>
+            <p>{{ current_user.email }}</p>
+        </div>
+        <span>Verified Member</span>
+    </div>
+
+    <div class="settings-grid">
+        <article class="settings-card">
+            <h3>Profile Details</h3>
+            <label>Display Name</label>
+            <input type="text" value="{{ current_user.full_name }}" readonly>
+            <label>Email Address</label>
+            <input type="email" value="{{ current_user.email }}" readonly>
+            <a class="settings-action" href="{{ url_for('support') }}">Request Update</a>
+        </article>
+
+        <article class="settings-card">
+            <h3>Wallet Security</h3>
+            <div class="setting-row">
+                <div>
+                    <strong>Withdrawal Code</strong>
+                    <p>Require a code before releasing funds.</p>
+                </div>
+                <span>Enabled</span>
+            </div>
+            <div class="setting-row">
+                <div>
+                    <strong>Login Alerts</strong>
+                    <p>Email alerts for new sign-ins.</p>
+                </div>
+                <span>On</span>
+            </div>
+        </article>
+
+        <article class="settings-card">
+            <h3>Notifications</h3>
+            <div class="setting-row">
+                <div>
+                    <strong>Cashback Updates</strong>
+                    <p>Get notified when cashback becomes claimable.</p>
+                </div>
+                <span>On</span>
+            </div>
+            <div class="setting-row">
+                <div>
+                    <strong>Referral Activity</strong>
+                    <p>Receive referral reward progress updates.</p>
+                </div>
+                <span>On</span>
+            </div>
+        </article>
+    </div>
+</section>
+{% endblock %}

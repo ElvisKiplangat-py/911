@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Swift Buy Ventures</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+</head>
+<body>
+    <main class="auth-shell">
+        <section class="brand-panel">
+            <nav class="topbar" aria-label="Swift Buy navigation">
+                <a class="brand-mark" href="{{ url_for('form2') }}" aria-label="Swift Buy home">
+                    <span>SB</span>
+                    <strong>Swift Buy</strong>
+                </a>
+                <div class="top-actions">
+                    <a class="ghost-link" href="{{ url_for('trust_center') }}">Trust</a>
+                    <button type="button" class="ghost-link" onclick="showSection('login')">Login</button>
+                    <button type="button" class="ghost-link" onclick="showSection('register')">Register</button>
+                </div>
+            </nav>
+
+            <div class="hero-copy">
+                <p class="eyebrow">Cashback wallet</p>
+                <h1 id="visualTitle">Claim cashback with a clear deposit wallet.</h1>
+                <p id="visualText">Track claimable cashback, required deposits, and wallet balance from one simple account.</p>
+            </div>
+
+            <div class="trust-strip" aria-label="Service disclosures">
+                <span>Manual review for claims and loans</span>
+                <span>M-PESA deposit tracking</span>
+                <span>Support: {{ company_profile.support_email }}</span>
+            </div>
+
+            
+        </section>
+
+        <section class="auth-panel">
+            <form method="POST" action="/" data-initial-section="{{ section }}" class="auth-card">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}
+                    {% for category, message in messages %}
+                      <div class="flash flash-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                  {% endif %}
+                {% endwith %}
+
+                <input type="hidden" name="action" id="formAction" value="{{ section }}">
+
+                <div id="loginSection" style="display:none;">
+                    <div class="form-heading">
+                        <span class="mini-logo">SB</span>
+                        <h2>Login</h2>
+                    </div>
+                    <div class="input-box">
+                        <label>Username / Email / Phone</label>
+                        <input type="text" name="email" placeholder="username or email" autocomplete="username" />
+                    </div>
+                    <div class="input-box">
+                        <label>Password</label>
+                        <input type="password" name="password" placeholder="Enter password" autocomplete="current-password" />
+                    </div>
+                    <input type="submit" value="Login">
+                    <div class="form-footer">
+                        <a href="#" onclick="showSection('forgot'); return false;">Forgot Password?</a>
+                        <p>New here? <a href="#" onclick="showSection('register'); return false;">Create account</a></p>
+                    </div>
+                </div>
+
+                <div id="registerSection">
+                    <div class="form-heading">
+                        <span class="mini-logo">SB</span>
+                        <h2>Register</h2>
+                    </div>
+                    <div class="input-box">
+                        <label>Username</label>
+                        <input type="text" name="name" placeholder="Your username" autocomplete="name" />
+                    </div>
+                    <div class="input-box">
+                        <label>Email</label>
+                        <input type="email" name="email" placeholder="you@example.com" autocomplete="email" />
+                    </div>
+                    <div class="input-box">
+                        <label>Phone Number</label>
+                        <input type="tel" name="phone" placeholder="+254 700 000 000" autocomplete="tel" data-optional="true" />
+                    </div>
+                    <div class="input-box referral-box">
+                        <label>Referral Code</label>
+                        <div class="referral-input-group">
+                            <input type="text" id="referralCode" name="referral_code" placeholder="D4EE2426EF" autocomplete="off" data-optional="true" data-validate-url="{{ url_for('validate_referral_code') }}" />
+                            <button type="button" id="validateReferral">Validate</button>
+                        </div>
+                        <span id="referralMessage" class="referral-message">Optional. Enter a code if someone invited you.</span>
+                    </div>
+                    <div class="input-box">
+                        <label>Password</label>
+                        <input type="password" id="password" name="password" placeholder="Create password" autocomplete="new-password" />
+                        <button type="button" id="togglePassword" class="toggle-btn" aria-label="Show password">Show</button>
+                    </div>
+                    <div id="password-message">
+                        <p class="password-message-item" id="low">One lowercase letter</p>
+                        <p class="password-message-item" id="upp">One uppercase letter</p>
+                        <p class="password-message-item" id="num">One number</p>
+                        <p class="password-message-item" id="spec">One special character</p>
+                        <p class="password-message-item" id="len">Minimum 8 characters</p>
+                    </div>
+                    <div class="input-box">
+                        <label>Confirm Password</label>
+                        <input type="password" id="confirmPassword" name="confirmPassword" placeholder="Confirm password" autocomplete="new-password">
+                        <span id="passwordError"></span>
+                    </div>
+                    <input type="submit" value="Create Account">
+                    <div class="form-footer" id="registerFooter">
+                        <p>Already registered? <a href="#" onclick="showSection('login'); return false;">Login</a></p>
+                    </div>
+                </div>
+
+                <div id="forgotSection" style="display:none;">
+                    <div class="form-heading">
+                        <span class="mini-logo">SB</span>
+                        <h2>Reset Password</h2>
+                    </div>
+                    <p class="section-note">Enter your email and we will send you a secure reset link.</p>
+                    <div class="input-box">
+                        <label>Email</label>
+                        <input type="email" name="email" placeholder="you@example.com" autocomplete="email" />
+                    </div>
+                    <input type="submit" value="Send Link">
+                    <div class="form-footer">
+                        <p>Remembered it? <a href="#" onclick="showSection('login'); return false;">Login</a></p>
+                    </div>
+                </div>
+
+                <div class="auth-legal">
+                    <p>No guaranteed earnings or automatic loan approval. Activity is subject to account and payment review.</p>
+                    <nav aria-label="Legal links">
+                        <a href="{{ url_for('terms') }}">Terms</a>
+                        <a href="{{ url_for('privacy') }}">Privacy</a>
+                        <a href="{{ url_for('contact') }}">Contact</a>
+                    </nav>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/form2.js') }}"></script>
+</body>
+</html>

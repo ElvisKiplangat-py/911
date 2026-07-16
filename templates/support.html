@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}Support{% endblock %}
+
+{% block page_title %}Support{% endblock %}
+
+{% block head_extra %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/support.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="support-page">
+    <div class="support-hero">
+        <div>
+            <p class="eyebrow">Support desk</p>
+            <h2>Get help with wallet activity</h2>
+            <p>Ask about deposits, cashback claims, referral codes, package activation, agent applications, loans, and account access.</p>
+        </div>
+        <div class="support-contact">
+            <span>Email</span>
+            <strong>{{ company_profile.support_email }}</strong>
+            <span>Hours</span>
+            <strong>{{ company_profile.support_hours }}</strong>
+        </div>
+    </div>
+
+    <div class="support-grid">
+        <article>
+            <span>Deposits</span>
+            <strong>M-PESA status</strong>
+            <p>Include phone number, amount, time, and receipt reference when reporting a missing deposit.</p>
+        </article>
+        <article>
+            <span>Cashback</span>
+            <strong>Claim review</strong>
+            <p>Claims are reviewed against wallet balance, deposit requirement, and account activity.</p>
+        </article>
+        <article>
+            <span>Account</span>
+            <strong>Access and security</strong>
+            <p>Never share passwords, M-PESA PINs, reset links, or one-time codes in chat.</p>
+        </article>
+    </div>
+
+    <div class="chat-container">
+        <div class="chat-header">
+            <div>
+                <h3>Support Chat</h3>
+                <p>Automated first response. Complex account issues may need manual follow-up.</p>
+            </div>
+            <a href="{{ url_for('contact') }}">Contact details</a>
+        </div>
+        <div class="chat-window" id="chat-window">
+            <div class="message bot-message">
+                <p>Hello! I can help with wallet balances, deposits, withdrawals, referrals, packages, loans, and account questions. Do not share passwords or M-PESA PINs.</p>
+            </div>
+        </div>
+        <form class="chat-input-form" id="chat-form">
+            <input type="text" id="chat-input" placeholder="Ask a wallet support question..." autocomplete="off">
+            <button type="submit">Send</button>
+        </form>
+    </div>
+
+    <section class="faq-panel">
+        <div class="panel-heading">
+            <h3>Common Questions</h3>
+            <span>Fast answers</span>
+        </div>
+        <div class="faq-list">
+            <article>
+                <strong>How do I report a missing deposit?</strong>
+                <p>Send the M-PESA receipt, amount, phone number used, and approximate payment time to support.</p>
+            </article>
+            <article>
+                <strong>Are packages or loans guaranteed?</strong>
+                <p>No. Package activation, cashback claims, agent applications, and loans are subject to review.</p>
+            </article>
+            <article>
+                <strong>How do I update account details?</strong>
+                <p>Use Account Settings to review your profile, then contact support for identity-sensitive updates.</p>
+            </article>
+        </div>
+    </section>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/support.js') }}"></script>
+{% endblock %}

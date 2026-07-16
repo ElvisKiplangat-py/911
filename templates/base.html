@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Swift Buy Ventures{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    {% block head_extra %}{% endblock %}
+    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h3><span>SB</span> Swift Buy</h3>
+            </div>
+            <div class="sidebar-nav">
+                <div class="nav-section">
+                    <p>Main</p>
+                    <ul>
+                        <li>
+                            <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if request.endpoint == 'dashboard' else '' }}">
+                                <span class="nav-icon">W</span>
+                                <span>Wallet</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('dashboard', _anchor='deposit') }}" class="nav-link">
+                                <span class="nav-icon">D</span>
+                                <span>Deposit</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('dashboard', _anchor='claim-status') }}" class="nav-link">
+                                <span class="nav-icon">C</span>
+                                <span>Claim Status</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('grok_models') }}" class="nav-link {{ 'active' if request.endpoint == 'grok_models' else '' }}">
+                                <span class="nav-icon">R</span>
+                                <span>Rewards</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="nav-section">
+                    <p>Growth</p>
+                    <ul>
+                        <li>
+                            <a href="{{ url_for('api_keys') }}" class="nav-link {{ 'active' if request.endpoint == 'api_keys' else '' }}">
+                                <span class="nav-icon">#</span>
+                                <span>Referral Code</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('packages') }}" class="nav-link {{ 'active' if request.endpoint == 'packages' else '' }}">
+                                <span class="nav-icon">P</span>
+                                <span>Packages</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('agent_program') }}" class="nav-link {{ 'active' if request.endpoint == 'agent_program' else '' }}">
+                                <span class="nav-icon">A</span>
+                                <span>Agent Program</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('loans') }}" class="nav-link {{ 'active' if request.endpoint == 'loans' else '' }}">
+                                <span class="nav-icon">L</span>
+                                <span>Loans</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="nav-section">
+                    <p>Help</p>
+                    <ul>
+                        <li>
+                            <a href="{{ url_for('support') }}" class="nav-link {{ 'active' if request.endpoint == 'support' else '' }}">
+                                <span class="nav-icon">?</span>
+                                <span>Support</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('account_settings') }}" class="nav-link {{ 'active' if request.endpoint == 'account_settings' else '' }}">
+                                <span class="nav-icon">S</span>
+                                <span>Account Settings</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="sidebar-profile">
+                <div class="profile-avatar">{{ current_user.full_name[:1]|upper }}</div>
+                <div>
+                    <strong>{{ current_user.full_name }}</strong>
+                    <span>{{ current_user.email }}</span>
+                </div>
+            </div>
+        </nav>
+
+        <div class="main-app-content">
+            <header>
+                <h1>{% block page_title %}{% endblock %}</h1>
+                <div class="header-controls">
+                    <div class="theme-switcher">
+                        <label for="theme-toggle">Dark Mode</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="theme-toggle">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <a href="{{ url_for('logout') }}" class="logout-button">Logout</a>
+                </div>
+            </header>
+
+            <div class="container">
+                {% block content %}{% endblock %}
+            </div>
+
+            <footer class="app-footer">
+                <div>
+                    <strong>{{ company_profile.legal_name }}</strong>
+                    <span>Cashback, package activation, agent status, and loan requests are subject to review.</span>
+                </div>
+                <nav aria-label="Legal and support links">
+                    <a href="{{ url_for('trust_center') }}">Trust</a>
+                    <a href="{{ url_for('terms') }}">Terms</a>
+                    <a href="{{ url_for('privacy') }}">Privacy</a>
+                    <a href="{{ url_for('contact') }}">Contact</a>
+                </nav>
+            </footer>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

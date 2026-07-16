@@ -1,0 +1,1 @@
+curl -X POST -H "Authorization: Bearer 2f1fb4c16b84eedc9f65b13719f13dbc7859909507ae02a1148305f9edc2a8c9" -F "dataset=@Rice_Cammeo_Osmancik.csv" http://127.0.0.1:5000/api/analyze
