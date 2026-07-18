@@ -183,14 +183,14 @@ app.config["MPESA_CALLBACK_URL"] = env_first("MPESA_CALLBACK_URL", "DARAJA_CALLB
 app.config["MPESA_REQUEST_TIMEOUT"] = env_int("MPESA_REQUEST_TIMEOUT", default=20)
 app.config["MPESA_MAX_RETRIES"] = max(1, env_int("MPESA_MAX_RETRIES", default=3))
 app.config["MPESA_RETRY_DELAY_SECONDS"] = max(0, env_int("MPESA_RETRY_DELAY_SECONDS", default=1))
-app.config["COMPANY_LEGAL_NAME"] = env_first("COMPANY_LEGAL_NAME", default="Swift Buy Ventures")
-app.config["COMPANY_REGISTRATION_NUMBER"] = env_first("COMPANY_REGISTRATION_NUMBER", default="Not provided")
-app.config["COMPANY_ADDRESS"] = env_first("COMPANY_ADDRESS", default="Not provided")
+app.config["COMPANY_LEGAL_NAME"] = env_first("COMPANY_LEGAL_NAME", default="Sky View Agency")
+app.config["COMPANY_REGISTRATION_NUMBER"] = env_first("COMPANY_REGISTRATION_NUMBER", default="Certified by the County Government")
+app.config["COMPANY_ADDRESS"] = env_first("COMPANY_ADDRESS", default="P.O BOX 10-20200")
 app.config["SUPPORT_EMAIL"] = env_first(
     "SUPPORT_EMAIL",
     "MAIL_DEFAULT_SENDER",
     "MAIL_USERNAME",
-    default="",
+    default="mymail9115@proton.me",
 )
 app.config["SUPPORT_PHONE"] = env_first("SUPPORT_PHONE", default="Contact Referee for support")
 app.config["SUPPORT_HOURS"] = env_first("SUPPORT_HOURS", default="Monday to Friday, 9:00 AM - 5:00 PM")
