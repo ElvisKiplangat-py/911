@@ -173,7 +173,7 @@ app.config["MPESA_TRANSACTION_TYPE"] = env_first(
 )
 app.config["MPESA_ACCOUNT_REFERENCE"] = env_first(
     "MPESA_ACCOUNT_REFERENCE",
-    default="SwiftBuyDeposit",
+    default="SkyViewAgencyDeposit",
 )
 app.config["MPESA_TRANSACTION_DESC"] = env_first(
     "MPESA_TRANSACTION_DESC",

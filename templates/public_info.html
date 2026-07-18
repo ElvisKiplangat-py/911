@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if page == 'trust' %}Trust Center{% elif page == 'terms' %}Terms{% elif page == 'privacy' %}Privacy{% else %}Contact{% endif %} - Swift Buy Ventures</title>
+    <title>{% if page == 'trust' %}Trust Center{% elif page == 'terms' %}Terms{% elif page == 'privacy' %}Privacy{% else %}Contact{% endif %} - Sky View Agency</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body>
     <main class="public-shell">
         <nav class="public-nav" aria-label="Public navigation">
-            <a class="brand-mark" href="{{ url_for('form2') }}" aria-label="Swift Buy home">
-                <span>SB</span>
-                <strong>Swift Buy</strong>
+            <a class="brand-mark" href="{{ url_for('form2') }}" aria-label="Sky View Agency home">
+                <span>SVA</span>
+                <strong>Sky View Agency</strong>
             </a>
             <div>
                 <a href="{{ url_for('trust_center') }}">Trust</a>
@@ -26,7 +26,7 @@
             <section class="public-hero">
                 <p class="eyebrow">Trust center</p>
                 <h1>Clear wallet rules, accountable support, and transparent reviews.</h1>
-                <p>Swift Buy Ventures provides wallet, package, referral, agent, and loan request tools. Cashback claims, agent status, and loan requests are reviewed before approval.</p>
+                <p>Sky View Agency provides wallet, package, referral, agent, and loan request tools. Cashback claims, agent status, and loan requests are reviewed before approval.</p>
             </section>
 
             <section class="public-grid">
@@ -61,7 +61,7 @@
         {% elif page == 'terms' %}
             <section class="public-hero">
                 <p class="eyebrow">Terms of service</p>
-                <h1>Use Swift Buy Ventures responsibly.</h1>
+                <h1>Use Sky View Agency responsibly.</h1>
                 <p>Last updated {{ company_profile.policy_last_updated }}. These terms explain the basic rules for using the wallet, rewards, referral, package, agent, and loan request features.</p>
             </section>
 
@@ -80,7 +80,7 @@
             <section class="public-hero">
                 <p class="eyebrow">Privacy policy</p>
                 <h1>Your account data should have a clear purpose.</h1>
-                <p>Last updated {{ company_profile.policy_last_updated }}. This page summarizes how Swift Buy Ventures uses data needed to operate account, wallet, referral, support, and payment features.</p>
+                <p>Last updated {{ company_profile.policy_last_updated }}. This page summarizes how Sky View Agency uses data needed to operate account, wallet, referral, support, and payment features.</p>
             </section>
 
             <section class="public-panel">
@@ -101,7 +101,7 @@
         {% else %}
             <section class="public-hero">
                 <p class="eyebrow">Contact</p>
-                <h1>Reach Swift Buy Ventures support.</h1>
+                <h1>Reach Sky View Agency support.</h1>
                 <p>Use these channels for wallet deposits, account access, referral codes, package activation, agent applications, loan requests, and transaction questions.</p>
             </section>
 

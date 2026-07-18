@@ -11,7 +11,7 @@ const referralMessage = document.getElementById("referralMessage");
 let referralIsValid = false;
 const visualMessages = {
     register: {
-        title: "Create your Swift Buy wallet.",
+        title: "Create your Sky View Agency wallet.",
         text: "Register to monitor deposits, cashback eligibility, and account activity from one clean dashboard."
     },
     login: {
