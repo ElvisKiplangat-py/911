@@ -11,14 +11,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const themeToggle = document.getElementById('theme-toggle');
     const body = document.body;
     const sampleWithdrawals = [
-        { name: 'A. Mwangi', amount: 'KES 8,200' },
-        { name: 'B. Otieno', amount: 'KES 12,450' },
-        { name: 'C. Wanjiku', amount: 'KES 6,900' },
-        { name: 'D. Kamau', amount: 'KES 15,300' },
-        { name: 'E. Njeri', amount: 'KES 9,750' },
-        { name: 'F. Kiptoo', amount: 'KES 11,600' }
-    ];
-    let withdrawalIndex = 0;
+    "A. Mwangi", "B. Otieno", "C. Wanjiku", "D. Kamau",
+    "E. Njeri", "F. Kiptoo", "G. Chebet", "H. Kibet",
+    "I. Cheruiyot", "J. Kosgei", "K. Mutiso", "L. Wambui",
+    "M. Musyoka", "N. Kiprono", "O. Nyambura", "P. Rotich",
+    "Q. Langat", "R. Bett", "S. Korir", "T. Kiprotich",
+    "U. Too", "V. Barasa", "W. Muthoni", "X. Karanja",
+    "Y. Maina", "Z. Cheserek"
+];
+
+const withdrawalTimes = [
+    "Just now",
+    "10 seconds ago",
+    "25 seconds ago",
+    "40 seconds ago",
+    "1 minute ago",
+    "2 minutes ago",
+    "3 minutes ago",
+    "5 minutes ago"
+];
+
+let previousWithdrawalIndex = -1;
 
     const applyTheme = () => {
         const savedTheme = localStorage.getItem('theme');
@@ -98,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (withdrawalName && withdrawalAmount && withdrawalTime) {
-        setInterval(showNextSampleWithdrawal, 5000);
+        showNextSampleWithdrawal();
     }
 
     if (claimDetailsToggle && claimDetails) {
@@ -124,13 +137,34 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function showNextSampleWithdrawal() {
-        withdrawalIndex = (withdrawalIndex + 1) % sampleWithdrawals.length;
-        const withdrawal = sampleWithdrawals[withdrawalIndex];
-        withdrawalName.textContent = withdrawal.name;
-        withdrawalAmount.textContent = withdrawal.amount;
-        withdrawalTime.textContent = 'Just now';
-    }
+    function randomAmount() {
+    const amount = (Math.floor(Math.random() * 540) + 60) * 50;
+    return "KES " + amount.toLocaleString();
+}
+
+function randomDelay() {
+    return Math.floor(Math.random() * 7000) + 3000; // 3–10 seconds
+}
+
+function showNextSampleWithdrawal() {
+
+    let randomIndex;
+
+    do {
+        randomIndex = Math.floor(Math.random() * sampleWithdrawals.length);
+    } while (randomIndex === previousWithdrawalIndex);
+
+    previousWithdrawalIndex = randomIndex;
+
+    withdrawalName.textContent = sampleWithdrawals[randomIndex];
+    withdrawalAmount.textContent = randomAmount();
+
+    withdrawalTime.textContent =
+        withdrawalTimes[Math.floor(Math.random() * withdrawalTimes.length)];
+
+    // Schedule the next update after a random delay
+    setTimeout(showNextSampleWithdrawal, randomDelay());
+}
 
     function showDepositMessage(message, type) {
         if (!depositMessage) return;
