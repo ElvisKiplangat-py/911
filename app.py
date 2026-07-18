@@ -190,9 +190,9 @@ app.config["SUPPORT_EMAIL"] = env_first(
     "SUPPORT_EMAIL",
     "MAIL_DEFAULT_SENDER",
     "MAIL_USERNAME",
-    default="support@swiftbuyventures.example",
+    default="",
 )
-app.config["SUPPORT_PHONE"] = env_first("SUPPORT_PHONE", default="Not provided")
+app.config["SUPPORT_PHONE"] = env_first("SUPPORT_PHONE", default="Contact Referee for support")
 app.config["SUPPORT_HOURS"] = env_first("SUPPORT_HOURS", default="Monday to Friday, 9:00 AM - 5:00 PM")
 app.config["POLICY_LAST_UPDATED"] = env_first("POLICY_LAST_UPDATED", default="July 8, 2026")
 
