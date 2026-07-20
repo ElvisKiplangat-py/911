@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Swift Buy Ventures{% endblock %}</title>
+    <title>{% block title %}Sky View Agency{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
     {% block head_extra %}{% endblock %}
     <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
@@ -12,7 +12,7 @@
     <div class="dashboard-layout">
         <nav class="sidebar">
             <div class="sidebar-header">
-                <h3><span>SB</span> Swift Buy</h3>
+                <h3><span>SVA</span> Sky View Agency</h3>
             </div>
             <div class="sidebar-nav">
                 <div class="nav-section">
@@ -121,19 +121,6 @@
             <div class="container">
                 {% block content %}{% endblock %}
             </div>
-
-            <footer class="app-footer">
-                <div>
-                    <strong>{{ company_profile.legal_name }}</strong>
-                    <span>Cashback, package activation, agent status, and loan requests are subject to review.</span>
-                </div>
-                <nav aria-label="Legal and support links">
-                    <a href="{{ url_for('trust_center') }}">Trust</a>
-                    <a href="{{ url_for('terms') }}">Terms</a>
-                    <a href="{{ url_for('privacy') }}">Privacy</a>
-                    <a href="{{ url_for('contact') }}">Contact</a>
-                </nav>
-            </footer>
         </div>
     </div>
 
