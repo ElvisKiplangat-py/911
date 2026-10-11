@@ -1,31 +1,40 @@
 {% extends "base.html" %}
 
-{% block title %}Referral Code{% endblock %}
+{% block title %}{{ 'Referral Code' if has_agent_role else 'Referral Rewards' }}{% endblock %}
 
 {% block head_extra %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/api_keys.css') }}">
 {% endblock %}
 
-{% block page_title %}Referral Code{% endblock %}
+{% block page_title %}{{ 'Referral Code' if has_agent_role else 'Referral Rewards' }}{% endblock %}
 
 {% block content %}
 <section class="referral-page">
     <div class="referral-hero">
         <div>
-            <p class="eyebrow">Invite and earn</p>
-            <h2>Share your referral code</h2>
-            <p>Generate a personal referral code, invite new members, and track reward progress from your wallet.</p>
+            <p class="eyebrow">{{ 'Agent referrals' if has_agent_role else 'Referral rewards' }}</p>
+            <h2>{{ 'Grow your community together' if has_agent_role else 'Track your referral rewards' }}</h2>
+            {% if has_agent_role %}
+            <p>When a new member joins with your code and makes their first successful deposit, KES {{ "{:,}".format(referral_reward_amount) }} is credited to each of you.</p>
+            {% else %}
+            <p>Referral codes are available to approved agents. You can still review rewards from invitations linked to your account.</p>
+            {% endif %}
         </div>
-        <form action="{{ url_for('api_keys') }}" method="POST">
-            <button type="submit" class="button-primary">
-                {% if keys %}Refresh Code{% else %}Generate Code{% endif %}
-            </button>
+        {% if has_agent_role and not keys %}
+        <form action="{{ url_for('referral_code') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="button-primary">Generate my code</button>
         </form>
+        {% elif has_agent_role %}
+        <span class="referral-active-label">Your code is active</span>
+        {% else %}
+        <a class="button-primary" href="{{ url_for('agent_program') }}">Apply to become an agent</a>
+        {% endif %}
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            <div class="flash-messages">
+            <div class="flash-messages" role="status">
             {% for category, message in messages %}
                 <div class="flash {{ category }}">{{ message }}</div>
             {% endfor %}
@@ -35,61 +44,86 @@
 
     <div class="referral-grid">
         <article class="referral-card main-code-card">
-            <span>Your Active Code</span>
+            <span>{{ 'Your referral code' if has_agent_role else 'Agent referral code' }}</span>
             {% if keys %}
                 {% set active_code = keys[0].key[:10].upper() %}
                 <strong class="referral-code-value">{{ active_code }}</strong>
-                <button class="copy-btn" data-key="{{ active_code }}">Copy Code</button>
+                <div class="referral-actions">
+                    <button class="copy-btn" type="button" data-copy-value="{{ active_code }}">Copy code</button>
+                    <button class="copy-btn" type="button" data-copy-value="{{ url_for('form2', referral_code=active_code, _external=True) }}">Copy invite link</button>
+                </div>
             {% else %}
-                <strong class="empty-code">Not generated</strong>
-                <p>Create your first code to start inviting members.</p>
+                <strong class="empty-code">{{ 'Not generated' if has_agent_role else 'Agent approval required' }}</strong>
+                <p>{{ 'Generate a code to start inviting new members.' if has_agent_role else 'Submit an application in the Agent Program to become eligible for a code.' }}</p>
             {% endif %}
         </article>
         <article class="referral-card">
-            <span>Successful Referrals</span>
-            <strong>0</strong>
-            <p>Members who completed registration with your code.</p>
+            <span>Members invited</span>
+            <strong>{{ referrals|length }}</strong>
+            <p>{{ qualified_referrals }} completed a first successful deposit.</p>
         </article>
         <article class="referral-card">
-            <span>Referral Rewards</span>
-            <strong>KES 0</strong>
-            <p>Reward earnings will appear here after verified activity.</p>
+            <span>Referral credits</span>
+            <strong>KES {{ "{:,}".format(reward_balance) }}</strong>
+            <p>Credits awarded to your account, including your own signup reward.</p>
         </article>
     </div>
 
+    {% if incoming_referral %}
+    <section class="referral-notice {{ 'rewarded' if incoming_reward else '' }}">
+        <span class="referral-notice-icon" aria-hidden="true">{{ '✓' if incoming_reward else '↗' }}</span>
+        <div>
+            <strong>You joined through {{ incoming_referral.referrer.full_name }}’s invite</strong>
+            {% if incoming_reward %}
+                <p>Your KES {{ "{:,}".format(referral_reward_amount) }} referral credit was awarded on {{ incoming_reward.created_at|strftime('%d %b %Y') }}.</p>
+            {% else %}
+                <p>Make your first successful deposit to receive your KES {{ "{:,}".format(referral_reward_amount) }} credit. Your inviter receives KES {{ "{:,}".format(referral_reward_amount) }} at the same time.</p>
+            {% endif %}
+        </div>
+        <span class="referral-status {{ 'rewarded' if incoming_reward else 'pending' }}">{{ 'Credited' if incoming_reward else 'Waiting for first deposit' }}</span>
+    </section>
+    {% endif %}
+
     <section class="referral-panel">
         <div class="panel-heading">
-            <h3>Referral History</h3>
-            <span>{{ keys|length }} code{{ '' if keys|length == 1 else 's' }}</span>
+            <div>
+                <p class="eyebrow">Referral activity</p>
+                <h3>People you invited</h3>
+            </div>
+            <span>{{ referrals|length }} {{ 'member' if referrals|length == 1 else 'members' }}</span>
         </div>
-        {% if keys %}
-            <table>
-                <thead>
-                    <tr>
-                        <th>Code</th>
-                        <th>Created</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for key in keys %}
-                        {% set referral_code = key.key[:10].upper() %}
+        {% if referral_history %}
+            <div class="referral-table-wrap">
+                <table>
+                    <thead>
                         <tr>
-                            <td><code class="api-key-value">{{ referral_code }}</code></td>
-                            <td>{{ key.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
-                            <td>{{ 'Shared' if key.last_used_at else 'Ready' }}</td>
-                            <td>
-                                <form action="{{ url_for('delete_api_key', key_id=key.id) }}" method="POST" onsubmit="return confirm('Remove this referral code?');">
-                                    <button type="submit" class="button-danger">Remove</button>
-                                </form>
-                            </td>
+                            <th scope="col">Member</th>
+                            <th scope="col">Joined</th>
+                            <th scope="col">First deposit</th>
+                            <th scope="col">Your credit</th>
                         </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {% for item in referral_history %}
+                            {% set referral = item.referral %}
+                            <tr>
+                                <td>
+                                    <strong>{{ referral.referred_user.full_name }}</strong>
+                                    <span>{{ referral.referred_user.email }}</span>
+                                </td>
+                                <td>{{ referral.created_at|strftime('%d %b %Y') }}</td>
+                                <td><span class="referral-status {{ 'rewarded' if referral.status == 'rewarded' else 'pending' }}">{{ 'Completed' if referral.status == 'rewarded' else 'Not yet made' }}</span></td>
+                                <td class="referral-credit-cell">KES {{ "{:,}".format(referral_reward_amount) }} {{ 'credited' if item.reward else 'pending' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         {% else %}
-            <p>No referral code yet. Generate one to start sharing.</p>
+            <div class="referral-empty-state">
+                <strong>No invited members yet</strong>
+                <p>{{ 'Share your invite link. New signups and first deposit rewards will be tracked here.' if has_agent_role else 'Rewards from eligible referrals will appear here.' }}</p>
+            </div>
         {% endif %}
     </section>
 </section>

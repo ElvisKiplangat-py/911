@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block title %}Deposit{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css') }}">
+{% endblock %}
+
+{% block page_title %}Deposit{% endblock %}
+
+{% block content %}
+<section class="payment-page deposit-page">
+    <nav class="payment-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('dashboard') }}">Wallet</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Deposit</span>
+    </nav>
+
+    <header class="payment-hero">
+        <div>
+            <p class="eyebrow">Wallet funding</p>
+            <h2>Add funds to your wallet</h2>
+            <p>Choose how you’d like to add funds. M-PESA is available now; card payments are coming soon.</p>
+        </div>
+        <div class="payment-method-badge">
+            <span id="selected-payment-method-symbol" aria-hidden="true">M</span>
+            <div>
+                <strong id="selected-payment-method-name">M-PESA</strong>
+                <small id="selected-payment-method-description">Available now</small>
+            </div>
+        </div>
+    </header>
+
+    {% if failure_notice %}
+    <div class="payment-alert error" role="alert">
+        <strong>Payment not completed</strong>
+        <span>The M-PESA request was not completed. Check your phone or try again.</span>
+    </div>
+    {% endif %}
+
+    {% if pending_payment %}
+    <div class="payment-pending" role="status" aria-live="polite">
+        <span class="pending-spinner" aria-hidden="true"></span>
+        <div>
+            <strong>Waiting for M-PESA confirmation</strong>
+            <p>Approve the prompt on +{{ pending_payment.phone }}. We’ll update this page as soon as Safaricom confirms your payment.</p>
+        </div>
+        <span class="pending-amount">KES {{ "{:,}".format(pending_payment.amount) }}</span>
+    </div>
+    {% endif %}
+
+    <div class="deposit-workspace">
+        <aside class="deposit-guide">
+            <section class="wallet-progress-card">
+                <div class="wallet-progress-heading">
+                    <div>
+                        <span>Your deposit balance</span>
+                        <strong>KES {{ "{:,}".format(wallet.deposit_balance) }}</strong>
+                    </div>
+                    <span class="balance-icon" aria-hidden="true">↗</span>
+                </div>
+                <div class="meter-track">
+                    <span style="width: {{ wallet.progress }}%;"></span>
+                </div>
+                <div class="wallet-progress-labels">
+                    <span>Current balance</span>
+                    <strong>KES {{ "{:,}".format(wallet.deposit_required) }} target</strong>
+                </div>
+            </section>
+
+            <div id="mpesa-guide-panel" class="method-guide-panel">
+                <section class="deposit-steps">
+                    <h3>How M-PESA works</h3>
+                    <ol>
+                        <li>
+                            <span>1</span>
+                            <div>
+                                <strong>Enter your details</strong>
+                                <p>Use the phone number registered with M-PESA.</p>
+                            </div>
+                        </li>
+                        <li>
+                            <span>2</span>
+                            <div>
+                                <strong>Approve the prompt</strong>
+                                <p>Check your phone and enter your M-PESA PIN.</p>
+                            </div>
+                        </li>
+                        <li>
+                            <span>3</span>
+                            <div>
+                                <strong>Get confirmation</strong>
+                                <p>Your wallet updates after payment confirmation.</p>
+                            </div>
+                        </li>
+                    </ol>
+                </section>
+
+                <p class="payment-help">
+                    <span aria-hidden="true">i</span>
+                    Never share your M-PESA PIN with anyone, including support.
+                </p>
+            </div>
+
+            <div id="card-guide-panel" class="method-guide-panel" hidden>
+                <section class="deposit-steps card-guide">
+                    <h3>Card payments</h3>
+                    <div class="card-guide-brands" aria-label="Planned card networks">
+                        <span class="card-brand-visa" role="img" aria-label="Visa">VISA</span>
+                        <span class="card-brand-mastercard" role="img" aria-label="Mastercard"><i></i><i></i></span>
+                    </div>
+                    <p>Visa and Mastercard payments will be available here soon. No card details are collected on this page.</p>
+                </section>
+                <p class="payment-help card-coming-note">
+                    <span aria-hidden="true">i</span>
+                    Choose M-PESA to make a deposit today.
+                </p>
+            </div>
+        </aside>
+
+        <section class="deposit-form-card">
+            <div class="deposit-form-heading">
+                <div>
+                    <h3>Make a deposit</h3>
+                    <p>Choose a payment method to continue.</p>
+                </div>
+                <span class="form-lock" aria-label="Protected payment">✓</span>
+            </div>
+
+            <div class="payment-method-picker" role="group" aria-label="Choose a deposit payment method">
+                <button class="payment-method-option selected" type="button" data-payment-method="mpesa" aria-pressed="true">
+                    <span class="payment-option-icon mpesa-option-icon" aria-hidden="true">M</span>
+                    <span class="payment-option-copy">
+                        <strong>M-PESA</strong>
+                        <small>STK prompt to your phone</small>
+                    </span>
+                    <span class="payment-option-status available">Available</span>
+                </button>
+                <button class="payment-method-option card-method-option" type="button" data-payment-method="card" aria-pressed="false" {% if pending_payment %}disabled{% endif %}>
+                    <span class="payment-option-icon card-option-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-13 6h4"/></svg>
+                    </span>
+                    <span class="payment-option-copy">
+                        <strong>Debit or credit card</strong>
+                        <small class="card-brand-inline">
+                            <span class="card-brand-visa" role="img" aria-label="Visa">VISA</span>
+                            <span class="card-brand-mastercard" role="img" aria-label="Mastercard"><i></i><i></i></span>
+                        </small>
+                    </span>
+                    <span class="payment-option-status coming-soon">Coming soon</span>
+                </button>
+            </div>
+
+            <div class="method-panel" id="mpesa-payment-panel">
+                <form
+                    class="deposit-form"
+                    id="deposit-form"
+                    action="{{ url_for('record_wallet_deposit') }}"
+                    method="POST"
+                    data-deposit-url="{{ url_for('record_wallet_deposit') }}"
+                    data-page-url="{{ url_for('deposit') }}"
+                    data-pending-payment-id="{{ pending_payment.id if pending_payment else '' }}"
+                >
+                    <label for="deposit-amount">Amount to deposit</label>
+                    <div class="deposit-input">
+                        <span>KES</span>
+                        <input
+                            id="deposit-amount"
+                            name="amount"
+                            type="number"
+                            min="50"
+                            step="1"
+                            value="{{ wallet.amount_needed if wallet.amount_needed else wallet.deposit_required }}"
+                            required
+                        >
+                    </div>
+
+                    <label for="deposit-phone">M-PESA phone number</label>
+                    <input
+                        id="deposit-phone"
+                        class="deposit-phone"
+                        type="tel"
+                        name="phone"
+                        placeholder="07XX XXX XXX"
+                        autocomplete="tel"
+                        value="{{ ('+' ~ pending_payment.phone) if pending_payment else '' }}"
+                        required
+                    >
+                    <p class="deposit-note">You’ll receive an STK push on this phone. Minimum deposit is KES 50.</p>
+                    <p class="deposit-message {{ 'pending' if pending_payment else '' }}" id="deposit-message" role="status" aria-live="polite">{% if pending_payment %}Checking payment status…{% endif %}</p>
+                    <button type="submit" {% if pending_payment %}disabled{% endif %}>
+                        {% if pending_payment %}Waiting for confirmation…{% else %}Send M-PESA prompt{% endif %}
+                    </button>
+                </form>
+            </div>
+
+            <section class="card-method-panel" id="card-payment-panel" aria-labelledby="card-panel-title" hidden>
+                <div class="card-preview" role="img" aria-label="Preview of a Sky View payment card with masked number and Visa and Mastercard marks">
+                    <div class="card-preview-header">
+                        <span class="card-preview-brand">SKY VIEW <small>WALLET</small></span>
+                        <svg class="card-chip" viewBox="0 0 38 29" aria-hidden="true">
+                            <rect x="1" y="1" width="36" height="27" rx="6" />
+                            <path d="M13 1v27M25 1v27M1 10h12m-12 9h12m12-9h12m-12 9h12M13 10h12m-12 9h12" />
+                        </svg>
+                        <span class="card-contactless" aria-hidden="true">)))</span>
+                    </div>
+                    <p class="card-preview-number" aria-label="Card number hidden">•••• &nbsp;•••• &nbsp;•••• &nbsp;••••</p>
+                    <div class="card-preview-footer">
+                        <div class="card-preview-holder">
+                            <span>Cardholder</span>
+                            <strong>YOUR NAME</strong>
+                        </div>
+                        <div class="card-preview-expiry">
+                            <span>Expires</span>
+                            <strong>MM/YY</strong>
+                        </div>
+                        <div class="card-brand-row" aria-label="Visa and Mastercard">
+                            <span class="card-brand-visa" role="img" aria-label="Visa">VISA</span>
+                            <span class="card-brand-mastercard" role="img" aria-label="Mastercard"><i></i><i></i></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-coming-message" role="status">
+                    <span class="card-coming-icon" aria-hidden="true">⌁</span>
+                    <div>
+                        <h4 id="card-panel-title">Card payments are coming soon</h4>
+                        <p>We’re preparing card deposits. You can use M-PESA to fund your wallet in the meantime.</p>
+                    </div>
+                </div>
+                <button class="card-coming-button" type="button" disabled>Card deposits coming soon</button>
+            </section>
+        </section>
+    </div>
+</section>
+{% endblock %}

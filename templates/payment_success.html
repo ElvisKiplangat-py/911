@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <title>Deposit successful · Sky View Agency</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+</head>
+<body class="payment-success-body">
+    <main class="success-shell">
+        <a class="success-brand" href="{{ url_for('dashboard') }}" aria-label="Sky View Agency home">
+            <span>S</span>
+            <strong>Sky View Agency</strong>
+        </a>
+
+        <section class="success-card" aria-labelledby="success-title">
+            <div class="success-status">
+                <span></span>
+                Payment confirmed
+            </div>
+
+            <div class="success-mark" aria-hidden="true">
+                <svg viewBox="0 0 48 48" focusable="false">
+                    <path d="m13 24.5 7.2 7.2L35.5 16" />
+                </svg>
+            </div>
+
+            <h1 id="success-title">Deposit successful</h1>
+            <p class="success-summary">
+                We’ve received your deposit of
+                <strong>KES {{ "{:,}".format(payment.amount) }}</strong>.
+                Your wallet activity has been updated.
+            </p>
+
+            <dl class="success-details">
+                <div>
+                    <dt>Amount</dt>
+                    <dd>KES {{ "{:,}".format(payment.amount) }}</dd>
+                </div>
+                <div>
+                    <dt>Phone number</dt>
+                    <dd>+{{ payment.phone }}</dd>
+                </div>
+                <div>
+                    <dt>Date and time</dt>
+                    <dd>{{ payment.created_at|strftime('%d %b %Y, %H:%M') }} EAT</dd>
+                </div>
+                <div>
+                    <dt>Confirmation reference</dt>
+                    <dd>{{ payment.mpesa_receipt_number or ('SVA-' ~ payment.id) }}</dd>
+                </div>
+            </dl>
+
+            <div class="success-actions">
+                <a class="success-primary" href="{{ url_for('dashboard') }}">Back to wallet</a>
+                <a class="success-secondary" href="{{ url_for('deposit') }}">Make another deposit</a>
+            </div>
+
+            <p class="success-footnote">
+                You can review this transaction any time in your wallet’s recent activity.
+            </p>
+        </section>
+        <p class="success-support">Need help? <a href="{{ url_for('support') }}">Contact support</a></p>
+    </main>
+</body>
+</html>

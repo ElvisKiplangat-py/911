@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Withdrawals{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+{% endblock %}
+
+{% block page_title %}Withdrawals{% endblock %}
+
+{% block content %}
+<section class="growth-page withdrawals-page">
+    <div class="growth-hero compact-hero">
+        <div>
+            <p class="eyebrow">Wallet services</p>
+            <h2>Request a withdrawal</h2>
+            <p>Choose a fixed withdrawal package and the M-PESA number that should receive the payout. We aim to review and process requests within {{ withdrawal_review_hours }} hours.</p>
+        </div>
+        <div class="hero-stat">
+            <span>Available now</span>
+            <strong>KES {{ "{:,}".format(wallet.available_balance) }}</strong>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages" role="status" aria-live="polite">
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="growth-grid three withdrawal-balance-grid">
+        <article class="growth-card">
+            <span>Account balance</span>
+            <strong>KES {{ "{:,}".format(wallet.account_balance) }}</strong>
+            <p>After completed withdrawals.</p>
+        </article>
+        <article class="growth-card ready">
+            <span>Available to withdraw</span>
+            <strong>KES {{ "{:,}".format(wallet.available_balance) }}</strong>
+            <p>Pending requests reserve funds until they are paid or declined.</p>
+        </article>
+        <article class="growth-card">
+            <span>Reserved for requests</span>
+            <strong>KES {{ "{:,}".format(wallet.withdrawal_reserved) }}</strong>
+            <p>Currently in review or processing.</p>
+        </article>
+    </div>
+
+    <section class="action-panel withdrawal-request-panel">
+        <div>
+            <p class="eyebrow">Withdrawal packages</p>
+            <h3>Select an amount</h3>
+            <p>Only the listed package amounts are accepted. Requested funds are reserved while your request is pending or processing, so the same balance cannot be requested twice.</p>
+            <div class="withdrawal-process-note">
+                <strong>What happens next?</strong>
+                <ol>
+                    <li>Your request appears in your history and the Control Center.</li>
+                    <li>An administrator reviews it and processes the M-PESA payout within 12 hours.</li>
+                    <li>The payout reference and status appear here once recorded.</li>
+                </ol>
+            </div>
+        </div>
+
+        <form class="growth-form withdrawal-form" action="{{ url_for('withdrawals') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="withdrawal-amount">Withdrawal amount</label>
+            <select id="withdrawal-amount" name="amount" required>
+                <option value="" disabled selected>Select a package</option>
+                {% for amount in withdrawal_packages %}
+                    <option value="{{ amount }}" {% if amount > wallet.available_balance %}disabled{% endif %}>KES {{ "{:,}".format(amount) }}{% if amount > wallet.available_balance %} · balance too low{% endif %}</option>
+                {% endfor %}
+            </select>
+            <label for="withdrawal-phone">M-PESA phone number</label>
+            <input id="withdrawal-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" maxlength="20" required>
+            <p class="loan-form-hint">Enter a Kenyan mobile number, for example 0712 345 678.</p>
+            {% if wallet.available_balance < withdrawal_packages[0] %}
+                <p class="withdrawal-form-hint">Your available balance must be at least KES {{ "{:,}".format(withdrawal_packages[0]) }} for the smallest package.</p>
+            {% endif %}
+            <button type="submit" {% if wallet.available_balance < withdrawal_packages[0] %}disabled{% endif %}>Submit withdrawal request</button>
+        </form>
+    </section>
+
+    <section class="loan-history-panel">
+        <div class="loan-section-heading">
+            <div>
+                <p class="eyebrow">Account activity · EAT (Nairobi)</p>
+                <h3>Withdrawal history</h3>
+            </div>
+            <span>{{ withdrawal_requests|length }} {{ 'request' if withdrawal_requests|length == 1 else 'requests' }}</span>
+        </div>
+        {% if withdrawal_requests %}
+        <div class="loan-table-wrap">
+            <table class="loan-table withdrawal-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Request</th>
+                        <th scope="col">Amount</th>
+                        <th scope="col">Submitted (EAT)</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Payout / update</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for withdrawal in withdrawal_requests %}
+                    <tr>
+                        <td><strong>#{{ withdrawal.id }}</strong><span>{{ withdrawal.phone }}</span></td>
+                        <td class="loan-amount-cell">KES {{ "{:,}".format(withdrawal.amount) }}</td>
+                        <td>{{ withdrawal.created_at|strftime('%d %b %Y, %H:%M') }}</td>
+                        <td>
+                            <span class="loan-status {{ withdrawal.status }}">{{ withdrawal.status|title }}</span>
+                            {% if withdrawal.status in ['pending', 'processing'] %}
+                                <span class="withdrawal-deadline">Target: {{ withdrawal_deadlines[withdrawal.id]|strftime('%d %b, %H:%M') }} EAT</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if withdrawal.status == 'paid' %}
+                                <span class="loan-review-note">Paid {{ withdrawal.processed_at|strftime('%d %b %Y, %H:%M') }} EAT{% if withdrawal.payout_reference %} · Ref {{ withdrawal.payout_reference }}{% endif %}</span>
+                            {% elif withdrawal.admin_note %}
+                                <span class="loan-review-note">{{ withdrawal.admin_note }}</span>
+                            {% elif withdrawal.status == 'processing' %}
+                                <span>Your payout is being processed.</span>
+                            {% elif withdrawal.status == 'pending' %}
+                                <span>Waiting for review. We aim to complete this within 12 hours.</span>
+                            {% else %}
+                                <span>Request declined.</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="loan-empty-state">
+            <span class="loan-empty-icon" aria-hidden="true">↗</span>
+            <strong>No withdrawal requests yet</strong>
+            <p>Submit a package request to track its review and payout here.</p>
+        </div>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}

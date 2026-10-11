@@ -9,6 +9,7 @@ const referralCodeInput = document.getElementById("referralCode");
 const validateReferralButton = document.getElementById("validateReferral");
 const referralMessage = document.getElementById("referralMessage");
 let referralIsValid = false;
+const referralOAuthLinks = document.querySelectorAll('a.google-signin[href*="section=register"]');
 const visualMessages = {
     register: {
         title: "Create your Sky View Agency wallet.",
@@ -62,6 +63,19 @@ function setReferralMessage(message, type) {
     if (!referralMessage) return;
     referralMessage.textContent = message;
     referralMessage.className = `referral-message ${type || ""}`.trim();
+}
+
+function syncReferralCodeToOAuthLinks() {
+    const code = referralCodeInput ? referralCodeInput.value.trim() : "";
+    referralOAuthLinks.forEach(link => {
+        const url = new URL(link.href, window.location.href);
+        if (code) {
+            url.searchParams.set("referral_code", code);
+        } else {
+            url.searchParams.delete("referral_code");
+        }
+        link.href = url.toString();
+    });
 }
 
 async function validateReferralCode() {
@@ -138,7 +152,7 @@ async function validateReferralCode() {
             errorElement.classList.add("success");
         }
     }
-    authForm.addEventListener("submit", function(e) {
+    authForm.addEventListener("submit", async function(e) {
     if (document.getElementById("password").value !== document.getElementById("confirmPassword").value &&
         document.getElementById("formAction").value === "register") {
         e.preventDefault();
@@ -150,7 +164,11 @@ async function validateReferralCode() {
     if (document.getElementById("formAction").value === "register" &&
         referralCodeInput && referralCodeInput.value.trim() && !referralIsValid) {
         e.preventDefault();
-        validateReferralCode();
+        const isValid = await validateReferralCode();
+        if (isValid) {
+            syncReferralCodeToOAuthLinks();
+            authForm.requestSubmit();
+        }
     }
 });
 
@@ -163,6 +181,7 @@ async function validateReferralCode() {
     if (referralCodeInput) {
         referralCodeInput.addEventListener("input", () => {
             referralIsValid = false;
+            syncReferralCodeToOAuthLinks();
             if (referralCodeInput.value.trim()) {
                 setReferralMessage("Validate this referral code before creating your account.", "");
             } else {
@@ -182,4 +201,8 @@ async function validateReferralCode() {
 window.onload = () => {
     const initialSection = authForm.dataset.initialSection || "register";
     showSection(initialSection);
+    syncReferralCodeToOAuthLinks();
+    if (referralCodeInput && referralCodeInput.value.trim()) {
+        validateReferralCode();
+    }
 };

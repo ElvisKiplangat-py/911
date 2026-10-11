@@ -1,107 +1,154 @@
-* { padding:0; margin:0; box-sizing:border-box; font-family:"Poppins", sans-serif; }
+:root {
+    --ink: #26263a;
+    --muted: #828398;
+    --line: #e8e9f0;
+    --primary: #6965e8;
+    --green: #24ad78;
+    --red: #df6674;
+}
 
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: "DM Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body {
+    display: grid;
+    min-height: 100vh;
+    place-items: center;
+    padding: 22px;
+    background:
+        radial-gradient(ellipse at 15% 5%, rgba(188, 185, 255, .3), transparent 35%),
+        #f7f8fc;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+}
+
+.box {
+    width: min(100%, 430px);
+    padding: 30px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 15px 42px rgba(43, 42, 83, .07);
+}
+
+.box form {
+    display: flex;
+    flex-direction: column;
+}
+
+.box h2 {
+    margin-bottom: 23px;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -.045em;
+}
+
+.input-box {
+    position: relative;
+    margin-bottom: 17px;
+}
+
+.input-box label {
+    display: block;
+    margin-bottom: 6px;
+    color: #55566d;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.input-box input {
+    width: 100%;
+    height: 42px;
+    padding: 0 48px 0 12px;
+    border: 1px solid #dedfea;
+    border-radius: 8px;
+    outline: none;
+    background: #fff;
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.input-box input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(105, 101, 232, .12);
+}
+
+.toggle-btn {
+    position: absolute;
+    right: 7px;
+    bottom: 6px;
+    width: 34px;
+    height: 29px;
+    border: 0;
+    border-radius: 5px;
+    background: #f3f3f8;
+    color: #77788d;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+#password-message {
+    display: none;
+    margin: -3px 0 15px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fafafe;
+    font-size: 10px;
+    line-height: 1.7;
+}
+
+.password-message-item {
+    color: var(--red);
+}
+
+.password-message-item.valid {
+    color: var(--green);
+}
+
+#passwordError {
+    display: block;
+    margin-top: 5px;
+    font-size: 10px;
+}
+
+.error {
+    color: var(--red);
+}
+
+.success {
+    color: var(--green);
+}
+
+.box input[type="submit"] {
+    min-height: 42px;
+    margin-top: 3px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.box input[type="submit"]:hover {
+    border-color: #5551d5;
+    background: #5551d5;
+}
+
+@media (max-width: 480px) {
     body {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        background: linear-gradient(45deg, #0f172a, #1e1b4b, #581c87, #1e1b4b);
-        background-size: 400% 400%;
-        animation: gradientBG 15s ease infinite;
-        min-height: 100vh;
-        padding: 20px;
-    }
-
-    @keyframes gradientBG {
-        0% { background-position: 0% 50%; }
-        50% { background-position: 100% 50%; }
-        100% { background-position: 0% 50%; }
+        padding: 14px;
     }
 
     .box {
-        position: relative;
-        width: 400px;
-        min-height: 450px;
-        background: #1c1c1c;
-        border-radius: 50px 5px;
-        overflow: hidden;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 30px;
+        padding: 23px 19px;
     }
-
-    form {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        color: white;
-    }
-
-    h2 { color:#45f3ff; text-align:center; margin-bottom:20px; }
-
-    .input-box {
-        position: relative;
-        margin-bottom: 20px;
-    }
-
-    input {
-        width: 100%;
-        background-color: rgba(255,255,255,0.05);
-        border: 1px solid rgba(255,255,255,0.1);
-        border-radius: 12px;
-        padding: 12px 15px;
-        font-size: 0.9rem;
-        color: white;
-        outline: none;
-        transition: 0.3s;
-    }
-
-    input:focus {
-        border-color: #45f3ff;
-        background: rgba(255,255,255,0.1);
-    }
-
-    .toggle-btn {
-        position: absolute;
-        right: 10px;
-        top: 38px;
-        background: none;
-        border: none;
-        cursor: pointer;
-        font-size: 1.2rem;
-        z-index: 11;
-        color: white;
-    }
-
-    #password-message {
-        display: none;
-        background: rgba(0,0,0,0.2);
-        padding: 15px;
-        border-radius: 10px;
-        margin-bottom: 15px;
-        font-size: 0.8rem;
-    }
-
-    .password-message-item { color: #ff4d4d; transition: 0.3s; }
-    .password-message-item.valid { color: #00ff88; }
-
-    #passwordError { font-size: 0.8rem; display: block; margin-top: 5px; }
-    .error { color:#ff4d4d; }
-    .success { color:#00ff88; }
-
-    input[type="submit"] {
-        margin-top: 20px;
-        background-color: #45f3ff;
-        cursor: pointer;
-        color: #16100e;
-        font-weight: 700;
-        border: none;
-        border-radius: 12px;
-        padding: 12px;
-        filter: drop-shadow(0 5px 10px rgba(69,243,255,0.3));
-    }
-
-    input[type="submit"]:hover {
-        transform: translateY(-2px);
-        filter: drop-shadow(0 5px 15px rgba(69,243,255,0.5));
-    }
+}

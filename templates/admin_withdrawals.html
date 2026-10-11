@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Withdrawals · Control Center{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+{% endblock %}
+
+{% block page_title %}Withdrawal requests{% endblock %}
+
+{% block content %}
+<section class="growth-page admin-loans-page admin-withdrawals-page">
+    <div class="growth-hero compact-hero admin-loans-hero">
+        <div>
+            <p class="eyebrow">Administrator workspace · EAT (Nairobi)</p>
+            <h2>Review and process withdrawals</h2>
+            <p>Requests reserve member funds while pending or processing. Record a payout reference before marking a request paid.</p>
+        </div>
+        <div class="hero-stat">
+            <span>Pending review</span>
+            <strong>{{ counts.pending }}</strong>
+            {% if counts.overdue %}<span class="withdrawal-overdue-count">{{ counts.overdue }} beyond 12 hours</span>{% endif %}
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages" role="status" aria-live="polite">
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="loan-admin-metrics loan-admin-metrics-five">
+        {% for status, label in [('all', 'All requests'), ('pending', 'Pending'), ('processing', 'Processing'), ('paid', 'Paid'), ('declined', 'Declined')] %}
+        <a class="loan-admin-metric {{ 'selected' if selected_status == status else '' }}" href="{{ url_for('admin_withdrawals', status=status) }}">
+            <span>{{ label }}</span><strong>{{ counts[status] }}</strong>
+        </a>
+        {% endfor %}
+    </div>
+
+    <section class="loan-history-panel admin-request-list">
+        <div class="loan-section-heading">
+            <div>
+                <p class="eyebrow">{{ selected_status|title }} queue</p>
+                <h3>Withdrawal requests</h3>
+            </div>
+            <span>{{ withdrawal_requests|length }} shown</span>
+        </div>
+        {% if withdrawal_requests %}
+        <div class="loan-table-wrap admin-withdrawal-table-wrap">
+        <table class="loan-table withdrawal-admin-table">
+            <thead>
+                <tr>
+                    <th scope="col">Member</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">M-PESA phone</th>
+                    <th scope="col">Requested (EAT)</th>
+                    <th scope="col">12-hour target (EAT)</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Review / payout</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for withdrawal in withdrawal_requests %}
+            {% set deadline = withdrawal_deadlines[withdrawal.id] %}
+            {% set overdue = withdrawal.status in ['pending', 'processing'] and deadline < now %}
+            <tr class="{{ 'withdrawal-overdue-row' if overdue else '' }}">
+                <td class="withdrawal-member-cell">
+                    <strong>{{ withdrawal.user.full_name }}</strong>
+                    <span><a href="mailto:{{ withdrawal.user.email }}">{{ withdrawal.user.email }}</a></span>
+                    <span>Request #{{ withdrawal.id }}</span>
+                </td>
+                <td class="loan-amount-cell">KES {{ "{:,}".format(withdrawal.amount) }}</td>
+                <td><a href="tel:+{{ withdrawal.phone }}">+{{ withdrawal.phone }}</a></td>
+                <td>{{ withdrawal.created_at|strftime('%d %b %Y, %H:%M') }}</td>
+                <td class="{{ 'withdrawal-overdue-text' if overdue else '' }}">{{ deadline|strftime('%d %b %Y, %H:%M') }}{% if overdue %}<strong> · Overdue</strong>{% endif %}</td>
+                <td><span class="loan-status {{ withdrawal.status }}">{{ withdrawal.status|title }}</span></td>
+                <td class="withdrawal-admin-action-cell">
+                {% if withdrawal.status in ['pending', 'processing'] %}
+                <form class="loan-review-form withdrawal-review-form" action="{{ url_for('review_withdrawal_request', withdrawal_id=withdrawal.id, status=selected_status) }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    {% if withdrawal.status == 'processing' %}
+                    <label for="payout-reference-{{ withdrawal.id }}">M-PESA payout receipt / reference <span>(required to mark paid)</span></label>
+                    <input id="payout-reference-{{ withdrawal.id }}" name="payout_reference" type="text" maxlength="100" placeholder="Enter the confirmed payout reference">
+                    {% endif %}
+                    <label for="withdrawal-note-{{ withdrawal.id }}">Admin note <span>({{ 'required to decline' if withdrawal.status == 'processing' else 'optional for processing; required to decline' }})</span></label>
+                    <textarea id="withdrawal-note-{{ withdrawal.id }}" name="admin_note" rows="2" maxlength="500" placeholder="Record a status update or explain a decline"></textarea>
+                    <div class="loan-review-actions">
+                        {% if withdrawal.status == 'pending' %}
+                        <button type="submit" name="decision" value="processing" class="loan-approve-button">Start processing</button>
+                        {% else %}
+                        <button type="submit" name="decision" value="paid" class="loan-approve-button">Mark paid</button>
+                        {% endif %}
+                        <button type="submit" name="decision" value="declined" class="loan-decline-button">Decline and release funds</button>
+                    </div>
+                </form>
+                {% else %}
+                    {% if withdrawal.status == 'paid' %}
+                        <span class="withdrawal-recorded-update">Paid {{ withdrawal.processed_at|strftime('%d %b %Y, %H:%M') }} EAT<br>Receipt: {{ withdrawal.payout_reference }}</span>
+                    {% else %}
+                        <span class="withdrawal-recorded-update">Declined {{ withdrawal.reviewed_at|strftime('%d %b %Y, %H:%M') if withdrawal.reviewed_at else '' }}{% if withdrawal.reviewer %}<br>by {{ withdrawal.reviewer.full_name }}{% endif %}</span>
+                    {% endif %}
+                    {% if withdrawal.admin_note %}<p class="withdrawal-recorded-note">{{ withdrawal.admin_note }}</p>{% endif %}
+                {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <div class="loan-empty-state">
+            <span class="loan-empty-icon" aria-hidden="true">✓</span>
+            <strong>No {{ selected_status if selected_status != 'all' else '' }} withdrawal requests</strong>
+            <p>New member withdrawal requests will appear here for review.</p>
+        </div>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.withdrawal-review-form').forEach((form) => {
+    const note = form.querySelector('[name="admin_note"]');
+    const reference = form.querySelector('[name="payout_reference"]');
+    form.addEventListener('submit', (event) => {
+        const decision = event.submitter?.value;
+        if (decision === 'declined' && !note.value.trim()) {
+            event.preventDefault();
+            note.setCustomValidity('Enter a reason before declining this withdrawal.');
+            note.reportValidity();
+        } else if (decision === 'paid' && !reference.value.trim()) {
+            event.preventDefault();
+            reference.setCustomValidity('Enter the payout receipt or reference before marking paid.');
+            reference.reportValidity();
+        }
+    });
+    note.addEventListener('input', () => note.setCustomValidity(''));
+    reference?.addEventListener('input', () => reference.setCustomValidity(''));
+});
+</script>
+{% endblock %}

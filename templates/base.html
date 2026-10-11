@@ -9,10 +9,13 @@
     <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body>
-    <div class="dashboard-layout">
-        <nav class="sidebar">
+    {% set is_control_center_page = request.endpoint in ['admin_loans', 'admin_agent_applications', 'admin_withdrawals'] %}
+    <div class="dashboard-layout{{ ' control-center-layout' if is_control_center_page else '' }}">
+        {% if not is_control_center_page %}
+        <nav class="sidebar" id="sidebar" aria-label="Main navigation">
             <div class="sidebar-header">
-                <h3><span>SVA</span> Sky View Agency</h3>
+                <h3><span class="brand-name">Sky View Agency</span></h3>
+                <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Close navigation">&times;</button>
             </div>
             <div class="sidebar-nav">
                 <div class="nav-section">
@@ -20,25 +23,25 @@
                     <ul>
                         <li>
                             <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if request.endpoint == 'dashboard' else '' }}">
-                                <span class="nav-icon">W</span>
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h.01"/></svg></span>
                                 <span>Wallet</span>
                             </a>
                         </li>
                         <li>
-                            <a href="{{ url_for('dashboard', _anchor='deposit') }}" class="nav-link">
-                                <span class="nav-icon">D</span>
+                            <a href="{{ url_for('deposit') }}" class="nav-link {{ 'active' if request.endpoint == 'deposit' else '' }}">
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></span>
                                 <span>Deposit</span>
                             </a>
                         </li>
                         <li>
-                            <a href="{{ url_for('dashboard', _anchor='claim-status') }}" class="nav-link">
-                                <span class="nav-icon">C</span>
-                                <span>Claim Status</span>
+                            <a href="{{ url_for('withdrawals') }}" class="nav-link {{ 'active' if request.endpoint == 'withdrawals' else '' }}">
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9m-5 5 5-5 5 5M4 4h16v4H4z"/></svg></span>
+                                <span>Withdrawals</span>
                             </a>
                         </li>
                         <li>
                             <a href="{{ url_for('grok_models') }}" class="nav-link {{ 'active' if request.endpoint == 'grok_models' else '' }}">
-                                <span class="nav-icon">R</span>
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v12H4zM2.5 5h19v3h-19zM12 5v15M12 5H8.5a2 2 0 1 1 2-2c0 1.2 1.5 2 1.5 2Zm0 0h3.5a2 2 0 1 0-2-2c0 1.2-1.5 2-1.5 2Z"/></svg></span>
                                 <span>Rewards</span>
                             </a>
                         </li>
@@ -49,26 +52,26 @@
                     <p>Growth</p>
                     <ul>
                         <li>
-                            <a href="{{ url_for('api_keys') }}" class="nav-link {{ 'active' if request.endpoint == 'api_keys' else '' }}">
-                                <span class="nav-icon">#</span>
-                                <span>Referral Code</span>
+                            <a href="{{ url_for('referral_code') }}" class="nav-link {{ 'active' if request.endpoint == 'referral_code' else '' }}">
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg></span>
+                                <span>{{ 'Referral Code' if has_agent_role else 'Referral Rewards' }}</span>
                             </a>
                         </li>
                         <li>
                             <a href="{{ url_for('packages') }}" class="nav-link {{ 'active' if request.endpoint == 'packages' else '' }}">
-                                <span class="nav-icon">P</span>
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></svg></span>
                                 <span>Packages</span>
                             </a>
                         </li>
                         <li>
                             <a href="{{ url_for('agent_program') }}" class="nav-link {{ 'active' if request.endpoint == 'agent_program' else '' }}">
-                                <span class="nav-icon">A</span>
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.5"/><path d="M5.5 17c.7-2 2-3 3.5-3s2.8 1 3.5 3M15 9h3m-3 4h3"/></svg></span>
                                 <span>Agent Program</span>
                             </a>
                         </li>
                         <li>
                             <a href="{{ url_for('loans') }}" class="nav-link {{ 'active' if request.endpoint == 'loans' else '' }}">
-                                <span class="nav-icon">L</span>
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18M5 9v10m4-10v10m6-10v10m4-10v10M3 20h18M12 3l9 4H3l9-4Z"/></svg></span>
                                 <span>Loans</span>
                             </a>
                         </li>
@@ -80,13 +83,13 @@
                     <ul>
                         <li>
                             <a href="{{ url_for('support') }}" class="nav-link {{ 'active' if request.endpoint == 'support' else '' }}">
-                                <span class="nav-icon">?</span>
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.5 8h4l3 4 3-4h4M4.5 16h4l3-4 3 4h4"/></svg></span>
                                 <span>Support</span>
                             </a>
                         </li>
                         <li>
                             <a href="{{ url_for('account_settings') }}" class="nav-link {{ 'active' if request.endpoint == 'account_settings' else '' }}">
-                                <span class="nav-icon">S</span>
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1 1.7-1.5 2.6-2-.4a8 8 0 0 1-1.5.9l-.7 1.9h-3l-.7-1.9a8 8 0 0 1-1.5-.9l-2 .4-1.5-2.6 1-1.7a8 8 0 0 1 0-1.8l-1-1.7 1.5-2.6 2 .4a8 8 0 0 1 1.5-.9l.7-1.9h3l.7 1.9a8 8 0 0 1 1.5.9l2-.4 1.5 2.6-1 1.7a8 8 0 0 1-.1 1.8Z"/></svg></span>
                                 <span>Account Settings</span>
                             </a>
                         </li>
@@ -99,13 +102,46 @@
                 <div>
                     <strong>{{ current_user.full_name }}</strong>
                     <span>{{ current_user.email }}</span>
+                    {% if has_agent_role %}<span class="agent-role-pill">Agent access</span>{% endif %}
                 </div>
             </div>
         </nav>
+        <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" tabindex="-1"></button>
+        {% endif %}
 
         <div class="main-app-content">
+            {% if is_control_center_page %}
+            <nav class="control-center-topnav" aria-label="Control Center navigation">
+                <a class="control-center-brand" href="{{ url_for('admin_loans') }}">Sky View <span>Control Center</span></a>
+                <div class="control-center-navlinks">
+                    <a href="{{ url_for('admin_loans') }}" class="{{ 'active' if request.endpoint == 'admin_loans' else '' }}">Loan applications</a>
+                    <a href="{{ url_for('admin_agent_applications') }}" class="{{ 'active' if request.endpoint == 'admin_agent_applications' and request.args.get('status') != 'appeals' else '' }}">Agent applications</a>
+                    <a href="{{ url_for('admin_agent_applications', status='appeals') }}" class="{{ 'active' if request.endpoint == 'admin_agent_applications' and request.args.get('status') == 'appeals' else '' }}">Agent appeals</a>
+                    <a href="{{ url_for('admin_withdrawals') }}" class="{{ 'active' if request.endpoint == 'admin_withdrawals' else '' }}">
+                        Withdrawals{% if pending_withdrawal_count %}<span class="control-center-notice-count" aria-label="{{ pending_withdrawal_count }} pending withdrawal requests">{{ pending_withdrawal_count }}</span>{% endif %}
+                    </a>
+                </div>
+                <div class="control-center-nav-actions">
+                    <a href="{{ url_for('dashboard') }}">Member site</a>
+                    <form method="post" action="{{ url_for('control_center_logout') }}" class="logout-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="logout-button">Logout</button>
+                    </form>
+                </div>
+            </nav>
+            {% endif %}
             <header>
-                <h1>{% block page_title %}{% endblock %}</h1>
+                <div class="page-heading">
+                    {% if not is_control_center_page %}
+                    <button class="menu-button" id="menu-button" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+                        <span></span><span></span><span></span>
+                    </button>
+                    {% endif %}
+                    <div>
+                        <span class="page-kicker">{{ 'Control Center' if is_control_center_page else 'Dashboard' }}</span>
+                        <h1>{% block page_title %}{% endblock %}</h1>
+                    </div>
+                </div>
                 <div class="header-controls">
                     <div class="theme-switcher">
                         <label for="theme-toggle">Dark Mode</label>
@@ -114,7 +150,14 @@
                             <span class="slider"></span>
                         </label>
                     </div>
+                    {% if is_admin_user and not is_control_center_page %}
+                    <form method="post" action="{{ url_for('control_center_logout') }}" class="logout-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="logout-button">Logout</button>
+                    </form>
+                    {% elif not is_admin_user %}
                     <a href="{{ url_for('logout') }}" class="logout-button">Logout</a>
+                    {% endif %}
                 </div>
             </header>
 

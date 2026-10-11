@@ -14,11 +14,11 @@
         <div>
             <p class="eyebrow">Growth network</p>
             <h2>Become a Sky View Agency agent</h2>
-            <p>Apply to manage referrals, assist new members, and build verified wallet activity from your network.</p>
+            <p>Pay the one-time KES {{ "{:,}".format(agent_program_fee) }} program fee, then your application can be reviewed for Agent access.</p>
         </div>
         <div class="hero-stat">
             <span>Status</span>
-            <strong>Open</strong>
+            <strong>{{ agent_application.status|title if agent_application else 'Open' }}</strong>
         </div>
     </div>
 
@@ -36,40 +36,166 @@
         <article class="growth-card">
             <span>Step 1</span>
             <strong>Apply</strong>
-            <p>Send your location and contact details for review.</p>
+            <p>Enter your phone, location, and expected referral range.</p>
         </article>
         <article class="growth-card">
             <span>Step 2</span>
-            <strong>Verify</strong>
-            <p>Support confirms your account and referral readiness.</p>
+            <strong>Pay KES {{ "{:,}".format(agent_program_fee) }}</strong>
+            <p>Request a secure M-PESA prompt and approve it with your PIN.</p>
         </article>
         <article class="growth-card">
             <span>Step 3</span>
-            <strong>Activate</strong>
-            <p>Use your referral code to onboard members responsibly.</p>
+            <strong>Review</strong>
+            <p>Once payment is confirmed, we aim to review your application within 24 hours.</p>
         </article>
     </div>
 
-    <section class="action-panel">
+    <section class="action-panel {{ 'agent-locked-panel' if agent_application and agent_application.status in ['approved', 'revoked'] else '' }}">
         <div>
             <p class="eyebrow">Agent application</p>
-            <h3>Submit your details</h3>
-            <p>{% if agent_application %}Application received for {{ agent_application.location }}.{% else %}Your application is saved in this session and ready for support follow-up.{% endif %}</p>
+            <h3>{{ 'Your application' if agent_application else 'Submit your details' }}</h3>
+            {% if agent_application %}
+                <p>Submitted for {{ agent_application.location }} on {{ agent_application.created_at|strftime('%d %b %Y') }} EAT.</p>
+                <span class="loan-status {{ agent_application.status }}">{{ agent_application.status|title }}</span>
+                {% if agent_application.status == 'approved' %}
+                    <p>Your agent application is approved. Your account now has the Agent role and its elevated program privileges. Contact support if you need to update your details.</p>
+                {% elif agent_application.status == 'revoked' %}
+                    <p>Your agent program has been revoked, so Agent privileges are inactive. You can appeal the decision below.</p>
+                {% elif agent_application.status == 'awaiting_payment' %}
+                    <p>Your details are saved. Complete the KES {{ "{:,}".format(agent_program_fee) }} payment below to submit your application for review.</p>
+                {% elif agent_application.status == 'pending' %}
+                    <p>Your program fee is confirmed. Your application is awaiting review; we aim to respond within 24 hours.</p>
+                {% elif agent_application.status == 'declined' %}
+                    <p>Your application was declined. You can update your details and submit it again.</p>
+                {% else %}
+                    <p>Your application is saved and waiting for the review team.</p>
+                {% endif %}
+                {% if agent_application.admin_note and agent_application.status != 'revoked' %}
+                    <p class="agent-review-note"><strong>{{ 'Previous revocation reason' if agent_application.status == 'approved' and appeals and appeals[0].status == 'approved' else 'Review note' }}:</strong> {{ agent_application.admin_note }}</p>
+                {% endif %}
+            {% else %}
+                <p>Your application will be saved to your account and sent for review.</p>
+            {% endif %}
         </div>
+        {% if not agent_application or agent_application.status not in ['approved', 'revoked'] %}
         <form class="growth-form" action="{{ url_for('agent_program') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label for="agent-phone">Phone Number</label>
-            <input id="agent-phone" name="phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ agent_application.phone if agent_application else '' }}" required>
+            <input id="agent-phone" name="phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ '+' ~ agent_application.phone if agent_application else '' }}" maxlength="20" required>
             <label for="agent-location">Primary Location</label>
-            <input id="agent-location" name="location" type="text" placeholder="Town or estate" value="{{ agent_application.location if agent_application else '' }}" required>
+            <input id="agent-location" name="location" type="text" placeholder="Town or estate" value="{{ agent_application.location if agent_application else '' }}" minlength="2" maxlength="100" required>
             <label for="agent-network">Expected Monthly Referrals</label>
             <select id="agent-network" name="network" required>
+                <option value="" disabled {{ 'selected' if not agent_application else '' }}>Select an expected range</option>
                 <option value="1-10" {{ 'selected' if agent_application and agent_application.network == '1-10' else '' }}>1 to 10 members</option>
                 <option value="11-30" {{ 'selected' if agent_application and agent_application.network == '11-30' else '' }}>11 to 30 members</option>
                 <option value="31-plus" {{ 'selected' if agent_application and agent_application.network == '31-plus' else '' }}>31+ members</option>
             </select>
-            <button type="submit">{{ 'Update Application' if agent_application else 'Submit Application' }}</button>
+            <button type="submit">{{ 'Update and resubmit' if agent_application and agent_application.status == 'declined' else ('Update application' if agent_application else 'Submit application') }}</button>
+        </form>
+        {% endif %}
+    </section>
+
+    {% if agent_application and agent_application.status == 'awaiting_payment' and not agent_application.fee_paid_at %}
+    <section class="agent-program-fee-panel" aria-labelledby="agent-fee-title">
+        <div class="agent-program-fee-copy">
+            <p class="eyebrow">Secure M-PESA payment</p>
+            <h3 id="agent-fee-title">Pay the agent program fee</h3>
+            <p>The one-time fee is <strong>KES {{ "{:,}".format(agent_program_fee) }}</strong>. We will send an STK prompt to the number below. Confirm the business name and amount on your phone, then enter your M-PESA PIN. Your application moves to review only after M-PESA confirms the payment. Payment unlocks review; Agent privileges and a referral code are available after approval.</p>
+            <ol class="agent-fee-steps">
+                <li>Check that the phone can receive an M-PESA prompt.</li>
+                <li>Select the payment button and approve KES {{ "{:,}".format(agent_program_fee) }} on your phone.</li>
+                <li>Keep this page open while we verify the payment and submit your application.</li>
+            </ol>
+            <p class="agent-fee-disclosure">A payment request or screenshot alone does not count as paid. If the prompt expires or is declined, you can try again.</p>
+        </div>
+        <form class="growth-form agent-fee-form" id="agent-fee-form" method="POST" action="{{ url_for('create_agent_program_fee_payment') }}"
+              data-payment-url="{{ url_for('create_agent_program_fee_payment') }}"
+              data-status-url-template="{{ url_for('payment_status', payment_id=0) }}"
+              data-page-url="{{ url_for('agent_program') }}"
+              data-pending-payment-id="{{ latest_fee_payment.id if latest_fee_payment and latest_fee_payment.status == 'pending' else '' }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="agent-fee-phone">M-PESA phone number</label>
+            <input id="agent-fee-phone" name="phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ '+' ~ latest_fee_payment.phone if latest_fee_payment else '+' ~ agent_application.phone }}" maxlength="20" required>
+            <div class="agent-fee-amount"><span>Amount due</span><strong>KES {{ "{:,}".format(agent_program_fee) }}</strong></div>
+            <button type="submit">Pay KES {{ "{:,}".format(agent_program_fee) }} with M-PESA</button>
+            <p id="agent-fee-message" class="agent-fee-message" role="status" aria-live="polite">{% if latest_fee_payment and latest_fee_payment.status == 'failed' %}Previous attempt was not completed. You can try again.{% endif %}</p>
         </form>
     </section>
+    {% endif %}
+
+    {% if has_agent_role %}
+    <section class="agent-privilege-banner" role="status">
+        <span class="agent-privilege-icon" aria-hidden="true">✓</span>
+        <div>
+            <strong>Agent privileges active</strong>
+            <p>Your account has the Agent role while your program approval remains active.</p>
+        </div>
+    </section>
+
+    <section class="agent-activity-panel" aria-labelledby="agent-activity-title">
+        <div class="agent-activity-heading">
+            <div>
+                <p class="eyebrow">Agent tools</p>
+                <h3 id="agent-activity-title">Referral activity</h3>
+            </div>
+            <a href="{{ url_for('referral_code') }}">Open referral center</a>
+        </div>
+        <div class="agent-activity-metrics">
+            <article><span>Members invited</span><strong>{{ agent_stats.referrals }}</strong></article>
+            <article><span>Qualified</span><strong>{{ agent_stats.qualified }}</strong></article>
+            <article><span>Pending</span><strong>{{ agent_stats.pending }}</strong></article>
+            <article><span>Referral rewards</span><strong>KES {{ "{:,}".format(agent_stats.rewards) }}</strong></article>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if agent_application and agent_application.status == 'revoked' %}
+    <section class="agent-appeal-panel">
+        <div class="agent-appeal-heading">
+            <div>
+                <p class="eyebrow">Request a review</p>
+                <h3>Appeal your agent revocation</h3>
+                <p>Explain what happened, what you have done to address it, and why you are requesting restoration.</p>
+            </div>
+            <span class="loan-status revoked">Access revoked</span>
+        </div>
+
+        {% if agent_application.admin_note %}
+        <div class="agent-revocation-reason">
+            <strong>Reason for revocation</strong>
+            <p>{{ agent_application.admin_note }}</p>
+        </div>
+        {% endif %}
+
+        {% if appeals %}
+        <div class="agent-appeal-history">
+            {% for appeal in appeals %}
+            <article class="agent-appeal-entry">
+                <div class="agent-appeal-entry-heading">
+                    <strong>Appeal submitted {{ appeal.submitted_at|strftime('%d %b %Y, %H:%M') }}</strong>
+                    <span class="loan-status {{ appeal.status }}">{{ appeal.status|title }}</span>
+                </div>
+                <p class="agent-appeal-copy">{{ appeal.appeal_text }}</p>
+                {% if appeal.review_note %}<p class="agent-appeal-review-note"><strong>Admin response:</strong> {{ appeal.review_note }}</p>{% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if pending_appeal %}
+        <p class="agent-appeal-pending">Your appeal is pending review. You can submit another appeal if this one is declined.</p>
+        {% else %}
+        <form class="growth-form agent-appeal-form" action="{{ url_for('submit_agent_appeal') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="agent-appeal-text">Your appeal <span>At least 50 characters</span></label>
+            <textarea id="agent-appeal-text" name="appeal_text" rows="6" minlength="50" maxlength="2000" placeholder="Describe the issue, how you have corrected it, and why your agent access should be restored." required></textarea>
+            <p class="agent-appeal-hint">Please write at least 50 characters. Your appeal will be reviewed by an administrator.</p>
+            <button type="submit">Submit appeal</button>
+        </form>
+        {% endif %}
+    </section>
+    {% endif %}
 
     <section class="review-note">
         <strong>Agent status is reviewed</strong>

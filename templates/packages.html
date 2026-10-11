@@ -17,7 +17,7 @@
             <p>Compare member packages, select a tier, and continue to deposit when you are ready to activate it.</p>
         </div>
         <div class="hero-actions">
-            <a href="{{ url_for('dashboard', _anchor='deposit') }}">Fund Wallet</a>
+            <a href="{{ url_for('deposit') }}">Fund Wallet</a>
         </div>
     </div>
 
@@ -85,7 +85,7 @@
             <h3 id="selected-package-name">{{ selected_package or 'No package selected' }}</h3>
             <p id="selected-package-copy">{{ selected_package ~ ' is selected. Continue to deposit to activate your wallet package.' if selected_package else 'Choose a package above to prepare your wallet activation.' }}</p>
         </div>
-        <a class="primary-link" href="{{ url_for('dashboard', _anchor='deposit') }}">Continue to Deposit</a>
+        <a class="primary-link" href="{{ url_for('deposit') }}">Continue to Deposit</a>
     </section>
 
     <section class="review-note">

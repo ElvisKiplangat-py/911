@@ -2,6 +2,10 @@
 
 {% block title %}Account Settings{% endblock %}
 
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+{% endblock %}
+
 {% block page_title %}Account Settings{% endblock %}
 
 {% block content %}
@@ -15,6 +19,16 @@
         <span>Verified Member</span>
     </div>
 
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages" role="status" aria-live="polite">
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
     <div class="settings-grid">
         <article class="settings-card">
             <h3>Profile Details</h3>
@@ -22,7 +36,22 @@
             <input type="text" value="{{ current_user.full_name }}" readonly>
             <label>Email Address</label>
             <input type="email" value="{{ current_user.email }}" readonly>
-            <a class="settings-action" href="{{ url_for('support') }}">Request Update</a>
+        </article>
+
+        <article class="settings-card">
+            <h3>Change Password</h3>
+            <p class="password-change-intro">Use your current password to securely update your sign-in details. If you use Google sign-in and have not set a password, <a href="{{ url_for('form2', next='forgot') }}">request a password reset</a> first.</p>
+            <form class="password-change-form" method="post" action="{{ url_for('account_settings') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="current-password">Current Password</label>
+                <input id="current-password" type="password" name="current_password" autocomplete="current-password" required>
+
+                <label for="new-password">New Password</label>
+                <input id="new-password" type="password" name="new_password" autocomplete="new-password" minlength="8" required>
+                <p class="password-change-hint">At least 8 characters, with an uppercase letter, a lowercase letter, a number, and a symbol.</p>
+
+                <button class="button-primary" type="submit">Update Password</button>
+            </form>
         </article>
 
         <article class="settings-card">
@@ -55,9 +84,9 @@
             <div class="setting-row">
                 <div>
                     <strong>Referral Activity</strong>
-                    <p>Receive referral reward progress updates.</p>
+                    <p>{{ 'Referral reward updates are available to approved agents.' if has_agent_role else 'Referral activity notifications are available to approved agents.' }}</p>
                 </div>
-                <span>On</span>
+                <span>{{ 'On' if has_agent_role else 'Off' }}</span>
             </div>
         </article>
     </div>

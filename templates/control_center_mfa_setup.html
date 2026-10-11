@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Set Up Admin Authenticator · Sky View Agency</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/control_center_auth.css') }}">
+</head>
+<body>
+    <main class="auth-shell">
+        <a class="brand" href="{{ url_for('form2') }}"><span>S</span> Sky View Agency</a>
+        <section class="auth-card" aria-labelledby="page-title">
+            <p class="eyebrow">One-time setup</p>
+            <h1 id="page-title">Protect your admin sign-in</h1>
+            <p class="intro">Add this account to an authenticator app, then enter its current six-digit code.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-list" role="status">
+                    {% for category, message in messages %}
+                        <p class="flash {{ category }}">{{ message }}</p>
+                    {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <div class="setup-steps">
+                <p><strong>1.</strong> In Google Authenticator, Microsoft Authenticator, or another TOTP app, choose to add an account with a setup key.</p>
+                <p><strong>2.</strong> Add the account named <strong>Sky View Agency</strong> using this key. Keep it private.</p>
+                <div class="secret-box">
+                    <span>Setup key</span>
+                    <code>{{ totp_secret }}</code>
+                </div>
+                <p><strong>3.</strong> Enter the current code from the app below to confirm setup.</p>
+            </div>
+
+            <form method="post" action="{{ url_for('control_center_setup_mfa') }}" autocomplete="off">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="authenticator_code">Authenticator code</label>
+                <input id="authenticator_code" name="authenticator_code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
+                <button type="submit">Confirm authenticator</button>
+            </form>
+            <p class="back-link"><a href="{{ url_for('control_center') }}">Cancel setup</a></p>
+        </section>
+        <p class="security-note">This setup key is only available during enrollment. Admin access remains locked until the authenticator is verified.</p>
+    </main>
+</body>
+</html>

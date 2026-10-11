@@ -52,4 +52,4 @@ function setupToggle(btnId, fieldId) {
 }
 
 setupToggle("togglePassword", "password");
-setupToggle("toggleConfirmPassword", "confirmPassword");
+setupToggle("toggleConfirmPassword", "confirmPassword");CommandEvent

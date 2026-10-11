@@ -63,6 +63,11 @@
                         <input type="password" name="password" placeholder="Enter password" autocomplete="current-password" />
                     </div>
                     <input type="submit" value="Login">
+                    <div class="auth-divider"><span>or</span></div>
+                    <a class="google-signin" href="{{ url_for('oauth_login', provider='google', section='login') }}">
+                        <svg aria-hidden="true" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.9c-.58 2.96-2.24 5.48-4.7 7.18l7.23 5.61c4.22-3.9 7.55-9.67 7.55-17.26z"/><path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.79l-7.23-5.61c-2.01 1.35-4.58 2.15-8.67 2.15-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                        Continue with Google
+                    </a>
                     <div class="form-footer">
                         <a href="#" onclick="showSection('forgot'); return false;">Forgot Password?</a>
                         <p>New here? <a href="#" onclick="showSection('register'); return false;">Create account</a></p>
@@ -89,7 +94,7 @@
                     <div class="input-box referral-box">
                         <label>Referral Code</label>
                         <div class="referral-input-group">
-                            <input type="text" id="referralCode" name="referral_code" placeholder="D4EE2426EF" autocomplete="off" data-optional="true" data-validate-url="{{ url_for('validate_referral_code') }}" />
+                            <input type="text" id="referralCode" name="referral_code" value="{{ referral_code }}" placeholder="D4EE2426EF" autocomplete="off" data-optional="true" data-validate-url="{{ url_for('validate_referral_code') }}" />
                             <button type="button" id="validateReferral">Validate</button>
                         </div>
                         <span id="referralMessage" class="referral-message">Optional. Enter a code if someone invited you.</span>
@@ -112,6 +117,11 @@
                         <span id="passwordError"></span>
                     </div>
                     <input type="submit" value="Create Account">
+                    <div class="auth-divider"><span>or</span></div>
+                    <a class="google-signin" href="{{ url_for('oauth_login', provider='google', section='register', referral_code=referral_code) if referral_code else url_for('oauth_login', provider='google', section='register') }}">
+                        <svg aria-hidden="true" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.9c-.58 2.96-2.24 5.48-4.7 7.18l7.23 5.61c4.22-3.9 7.55-9.67 7.55-17.26z"/><path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.79l-7.23-5.61c-2.01 1.35-4.58 2.15-8.67 2.15-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                        Continue with Google
+                    </a>
                     <div class="form-footer" id="registerFooter">
                         <p>Already registered? <a href="#" onclick="showSection('login'); return false;">Login</a></p>
                     </div>

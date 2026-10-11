@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}Agent applications · Control Center{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+{% endblock %}
+
+{% block page_title %}Agent applications{% endblock %}
+
+{% block content %}
+<section class="growth-page admin-loans-page">
+    <div class="growth-hero compact-hero admin-loans-hero">
+        <div>
+            <p class="eyebrow">Administrator workspace</p>
+            <h2>Review agent applications</h2>
+            <p>Review agent applications, manage elevated Agent access, and decide appeals from members whose approval was revoked.</p>
+        </div>
+        <div class="hero-stat">
+            <span>Waiting for review</span>
+            <strong>{{ counts.pending }}</strong>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages" role="status">
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="loan-admin-metrics loan-admin-metrics-seven">
+        <a class="loan-admin-metric {{ 'selected' if selected_status == 'all' else '' }}" href="{{ url_for('admin_agent_applications', status='all') }}">
+            <span>All applications</span><strong>{{ counts.all }}</strong>
+        </a>
+        <a class="loan-admin-metric {{ 'selected' if selected_status == 'pending' else '' }}" href="{{ url_for('admin_agent_applications', status='pending') }}">
+            <span>Pending</span><strong>{{ counts.pending }}</strong>
+        </a>
+        <a class="loan-admin-metric {{ 'selected' if selected_status == 'awaiting_payment' else '' }}" href="{{ url_for('admin_agent_applications', status='awaiting_payment') }}">
+            <span>Awaiting payment</span><strong>{{ counts.awaiting_payment }}</strong>
+        </a>
+        <a class="loan-admin-metric {{ 'selected' if selected_status == 'approved' else '' }}" href="{{ url_for('admin_agent_applications', status='approved') }}">
+            <span>Approved</span><strong>{{ counts.approved }}</strong>
+        </a>
+        <a class="loan-admin-metric {{ 'selected' if selected_status == 'declined' else '' }}" href="{{ url_for('admin_agent_applications', status='declined') }}">
+            <span>Declined</span><strong>{{ counts.declined }}</strong>
+        </a>
+        <a class="loan-admin-metric {{ 'selected' if selected_status == 'revoked' else '' }}" href="{{ url_for('admin_agent_applications', status='revoked') }}">
+            <span>Revoked</span><strong>{{ counts.revoked }}</strong>
+        </a>
+        <a class="loan-admin-metric {{ 'selected' if selected_status == 'appeals' else '' }}" href="{{ url_for('admin_agent_applications', status='appeals') }}">
+            <span>Pending appeals</span><strong>{{ counts.appeals }}</strong>
+        </a>
+    </div>
+
+    <section class="loan-history-panel admin-request-list">
+        <div class="loan-section-heading">
+            <div>
+                <p class="eyebrow">{{ 'Appeal' if selected_status == 'appeals' else selected_status|title }} queue</p>
+                <h3>{{ 'Agent appeals' if selected_status == 'appeals' else 'Agent applications' }}</h3>
+            </div>
+            <span>{{ appeals_for_review|length if selected_status == 'appeals' else applications|length }} shown</span>
+        </div>
+        {% if selected_status == 'appeals' %}
+            {% if appeals_for_review %}
+            <div class="admin-loan-cards">
+                {% for appeal in appeals_for_review %}
+                <article class="admin-loan-card agent-admin-appeal-card">
+                    <div class="admin-loan-main">
+                        <div class="admin-loan-person">
+                            <span class="admin-loan-avatar">{{ appeal.application.user.full_name[:1]|upper }}</span>
+                            <div>
+                                <strong>{{ appeal.application.user.full_name }}</strong>
+                                <a href="mailto:{{ appeal.application.user.email }}">{{ appeal.application.user.email }}</a>
+                            </div>
+                        </div>
+                        <span class="loan-status pending">Appeal pending</span>
+                    </div>
+
+                    <div class="admin-loan-details">
+                        <div><span>Agent location</span><strong>{{ appeal.application.location }}</strong></div>
+                        <div><span>Phone</span><a href="tel:+{{ appeal.application.phone }}">+{{ appeal.application.phone }}</a></div>
+                        <div><span>Original revocation (EAT)</span><strong>{{ appeal.application.reviewed_at|strftime('%d %b %Y, %H:%M') if appeal.application.reviewed_at else 'Date unavailable' }}</strong></div>
+                        <div><span>Appeal submitted (EAT)</span><strong>{{ appeal.submitted_at|strftime('%d %b %Y, %H:%M') }}</strong></div>
+                    </div>
+
+                    {% if appeal.application.admin_note %}
+                    <div class="agent-revocation-reason">
+                        <strong>Reason for revocation</strong>
+                        <p>{{ appeal.application.admin_note }}</p>
+                    </div>
+                    {% endif %}
+
+                    <div class="agent-admin-appeal-text">
+                        <strong>Member appeal</strong>
+                        <p>{{ appeal.appeal_text }}</p>
+                    </div>
+
+                    <form class="loan-review-form" action="{{ url_for('review_agent_appeal', appeal_id=appeal.id) }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <label for="appeal-note-{{ appeal.id }}">Decision note <span>(optional)</span></label>
+                        <textarea id="appeal-note-{{ appeal.id }}" name="review_note" rows="2" maxlength="500" placeholder="Add a note for the member"></textarea>
+                        <div class="loan-review-actions">
+                            <button type="submit" name="decision" value="approved" class="loan-approve-button">Approve and restore agent</button>
+                            <button type="submit" name="decision" value="declined" class="loan-decline-button">Decline appeal</button>
+                        </div>
+                    </form>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="loan-empty-state">
+                <span class="loan-empty-icon" aria-hidden="true">✓</span>
+                <strong>No pending appeals</strong>
+                <p>New appeals from revoked agents will appear here.</p>
+            </div>
+            {% endif %}
+        {% elif applications %}
+        <div class="admin-loan-cards">
+            {% for application in applications %}
+            <article class="admin-loan-card">
+                <div class="admin-loan-main">
+                    <div class="admin-loan-person">
+                        <span class="admin-loan-avatar">{{ application.user.full_name[:1]|upper }}</span>
+                        <div>
+                            <strong>{{ application.user.full_name }}</strong>
+                            <a href="mailto:{{ application.user.email }}">{{ application.user.email }}</a>
+                        </div>
+                    </div>
+                    <span class="loan-status {{ application.status }}">{{ application.status|title }}</span>
+                </div>
+
+                <div class="admin-loan-details">
+                    <div><span>Contact</span><a href="tel:+{{ application.phone }}">+{{ application.phone }}</a></div>
+                    <div><span>Primary location</span><strong>{{ application.location }}</strong></div>
+                    <div><span>Expected referrals</span><strong>{{ '1 to 10' if application.network == '1-10' else ('11 to 30' if application.network == '11-30' else '31+') }} per month</strong></div>
+                    <div><span>Submitted (EAT)</span><strong>{{ application.created_at|strftime('%d %b %Y, %H:%M') }}</strong></div>
+                    <div><span>Program fee</span><strong>{% if application.fee_paid_at and application.fee_payment_id %}Paid · {{ application.fee_paid_at|strftime('%d %b %Y, %H:%M') }} EAT{% elif application.fee_paid_at %}Waived for existing application{% else %}Not confirmed{% endif %}</strong></div>
+                </div>
+
+                {% if application.status in ['pending', 'approved'] %}
+                <form class="loan-review-form" data-revocation-form action="{{ url_for('review_agent_application', application_id=application.id, status=selected_status) }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label for="agent-note-{{ application.id }}">Review note <span>(optional for review; a reason is required to revoke)</span></label>
+                    <textarea id="agent-note-{{ application.id }}" name="admin_note" rows="2" maxlength="500" placeholder="Add a decision note or explain why you are revoking"></textarea>
+                    <div class="loan-review-actions">
+                        {% if application.status == 'pending' %}
+                        <button type="submit" name="decision" value="approved" class="loan-approve-button">Approve agent</button>
+                        <button type="submit" name="decision" value="declined" class="loan-decline-button">Decline application</button>
+                        <button type="submit" name="decision" value="revoked" class="loan-revoke-button">Revoke application</button>
+                        {% else %}
+                        <button type="submit" name="decision" value="revoked" class="loan-revoke-button">Revoke agent approval</button>
+                        {% endif %}
+                    </div>
+                </form>
+                {% elif application.status == 'awaiting_payment' %}
+                <div class="admin-loan-decision">
+                    <span>Waiting for confirmed KES 2,000 payment. Review actions unlock after payment is verified by M-PESA.</span>
+                </div>
+                {% else %}
+                <div class="admin-loan-decision">
+                    <span>Reviewed {{ application.reviewed_at|strftime('%d %b %Y, %H:%M') if application.reviewed_at else '' }} EAT{% if application.reviewer %} by {{ application.reviewer.full_name }}{% endif %}</span>
+                    {% if application.admin_note %}<p>{{ application.admin_note }}</p>{% endif %}
+                </div>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="loan-empty-state">
+            <span class="loan-empty-icon" aria-hidden="true">✓</span>
+            <strong>No {{ selected_status if selected_status != 'all' else '' }} applications here</strong>
+            <p>New agent applications will appear here when members submit them.</p>
+        </div>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-revocation-form]').forEach((form) => {
+    const note = form.querySelector('[name="admin_note"]');
+    form.addEventListener('submit', (event) => {
+        if (event.submitter?.value === 'revoked' && !note.value.trim()) {
+            event.preventDefault();
+            note.setCustomValidity('Enter a reason before revoking this application.');
+            note.reportValidity();
+        }
+    });
+    note.addEventListener('input', () => note.setCustomValidity(''));
+});
+</script>
+{% endblock %}

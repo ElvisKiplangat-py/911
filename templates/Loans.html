@@ -13,18 +13,18 @@
     <div class="growth-hero compact-hero">
         <div>
             <p class="eyebrow">Wallet credit</p>
-            <h2>Request a Sky View Agency loan</h2>
-            <p>Check your estimated limit from wallet activity and submit a loan request for review.</p>
+            <h2>Loan requests, with clear next steps</h2>
+            <p>Submit an application and check its progress here. We aim to review requests within 24 hours.</p>
         </div>
         <div class="hero-stat">
-            <span>Estimated Limit</span>
+            <span>Estimated request guide</span>
             <strong>KES {{ "{:,}".format(wallet.deposit_balance * 2 if wallet.deposit_balance else 5000) }}</strong>
         </div>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            <div class="flash-messages">
+            <div class="flash-messages" role="status">
             {% for category, message in messages %}
                 <div class="flash {{ category }}">{{ message }}</div>
             {% endfor %}
@@ -34,48 +34,131 @@
 
     <div class="growth-grid three">
         <article class="growth-card">
-            <span>Deposit Balance</span>
-            <strong>KES {{ "{:,}".format(wallet.deposit_balance) }}</strong>
-            <p>Your deposit wallet helps estimate loan readiness.</p>
+            <span>Account balance</span>
+            <strong>KES {{ "{:,}".format(wallet.account_balance) }}</strong>
+            <p>Includes successful deposits and awarded loan credits.</p>
         </article>
         <article class="growth-card">
-            <span>Cashback Wallet</span>
-            <strong>KES {{ "{:,}".format(wallet.cashback) }}</strong>
-            <p>Active cashback can improve your review profile.</p>
+            <span>Loan credits</span>
+            <strong>KES {{ "{:,}".format(wallet.loan_credits) }}</strong>
+            <p>Loans currently approved and credited to your account.</p>
         </article>
         <article class="growth-card {{ 'ready' if wallet.deposit_balance >= 2500 else 'warning' }}">
-            <span>Eligibility</span>
-            <strong>{{ 'Ready' if wallet.deposit_balance >= 2500 else 'Build Wallet' }}</strong>
-            <p>{{ 'You can submit a request now.' if wallet.deposit_balance >= 2500 else 'Fund at least KES 2,500 to strengthen approval odds.' }}</p>
+            <span>Deposit balance</span>
+            <strong>KES {{ "{:,}".format(wallet.deposit_balance) }}</strong>
+            <p>Successful deposits only; loan credits do not count toward cashback eligibility.</p>
         </article>
     </div>
 
-    <section class="action-panel">
+    <section class="action-panel loan-application-panel">
         <div>
-            <p class="eyebrow">Loan request</p>
-            <h3>Tell us what you need</h3>
-            <p>{% if loan_request %}Latest request: KES {{ "{:,}".format(loan_request.amount) }} for {{ loan_request.purpose|replace('-', ' ') }}.{% else %}Submitted requests are queued for manual review by support.{% endif %}</p>
+            <p class="eyebrow">Application</p>
+            {% if active_request %}
+                <h3>Your request is in review</h3>
+                <p>We have your application for KES {{ "{:,}".format(active_request.amount) }}. We aim to review it within 24 hours.</p>
+                <span class="loan-status pending">Pending review</span>
+            {% elif not loan_balance_eligible %}
+                <h3>Build your balance to unlock a loan</h3>
+                <p>Loan requests are available when your account balance is above KES {{ "{:,}".format(minimum_loan_account_balance) }}.</p>
+                <p>Your current balance is KES {{ "{:,}".format(wallet.account_balance) }}. Add at least KES {{ "{:,}".format(loan_funding_gap) }} to continue.</p>
+            {% else %}
+                <h3>Tell us what you need</h3>
+                <p>Share the amount, purpose, and a phone number where our team can reach you about the decision.</p>
+            {% endif %}
         </div>
-        <form class="growth-form" action="{{ url_for('loans') }}" method="POST">
-            <label for="loan-amount">Amount</label>
+
+        {% if not active_request and not loan_balance_eligible %}
+        <div class="loan-eligibility-action">
+            <span>Fund your account to meet the loan eligibility balance.</span>
+            <a class="button-primary" href="{{ url_for('deposit') }}">Fund account</a>
+        </div>
+        {% elif not active_request %}
+        <form class="growth-form loan-form" action="{{ url_for('loans') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="loan-amount">Amount requested</label>
             <div class="money-input">
                 <span>KES</span>
-                <input id="loan-amount" name="amount" type="number" min="1000" step="500" value="{{ loan_request.amount if loan_request else wallet.deposit_balance * 2 if wallet.deposit_balance else 5000 }}" required>
+                <input id="loan-amount" name="amount" type="number" min="1000" step="500" value="{{ wallet.deposit_balance * 2 if wallet.deposit_balance else 5000 }}" required>
             </div>
             <label for="loan-purpose">Purpose</label>
             <select id="loan-purpose" name="purpose" required>
-                <option value="business" {{ 'selected' if loan_request and loan_request.purpose == 'business' else '' }}>Business stock</option>
-                <option value="float" {{ 'selected' if loan_request and loan_request.purpose == 'float' else '' }}>M-PESA float</option>
-                <option value="emergency" {{ 'selected' if loan_request and loan_request.purpose == 'emergency' else '' }}>Emergency expense</option>
-                <option value="other" {{ 'selected' if loan_request and loan_request.purpose == 'other' else '' }}>Other</option>
+                {% for key, label in purposes.items() %}
+                    <option value="{{ key }}">{{ label }}</option>
+                {% endfor %}
             </select>
-            <button type="submit">{{ 'Update Request' if loan_request else 'Submit Request' }}</button>
+            <label for="loan-phone">Contact phone</label>
+            <input id="loan-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" required>
+            <p class="loan-form-hint">Enter a Kenyan mobile number, for example 0712 345 678.</p>
+            <button type="submit">Submit loan request</button>
         </form>
+        {% endif %}
     </section>
 
-    <section class="review-note">
-        <strong>Loan requests are not approvals</strong>
-        <p>The estimated limit is informational. Final loan eligibility, amount, repayment terms, and timing require manual review and may be declined.</p>
+    <section class="loan-history-panel">
+        <div class="loan-section-heading">
+            <div>
+                <p class="eyebrow">Your account</p>
+                <h3>Request history</h3>
+            </div>
+            <span>{{ loan_requests|length }} {{ 'request' if loan_requests|length == 1 else 'requests' }}</span>
+        </div>
+        {% if loan_requests %}
+        <div class="loan-table-wrap">
+            <table class="loan-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Request</th>
+                        <th scope="col">Amount</th>
+                        <th scope="col">Submitted (EAT)</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Review update</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in loan_requests %}
+                    <tr>
+                        <td>
+                            <strong>#{{ loan.id }} · {{ purposes.get(loan.purpose, loan.purpose|title) }}</strong>
+                            <span>{{ loan.phone }}</span>
+                        </td>
+                        <td class="loan-amount-cell">KES {{ "{:,}".format(loan.amount) }}</td>
+                        <td>{{ loan.created_at|strftime('%d %b %Y, %H:%M') }}</td>
+                        <td>
+                            <span class="loan-status {{ loan.status }}">{{ loan.status|title }}{% if loan.status == 'pending' %} review{% endif %}</span>
+                            {% if loan.status == 'approved' and loan.credit_awarded_at %}<span class="loan-credit-note">Credited to account</span>{% elif loan.status == 'approved' %}<span class="loan-credit-note">Awaiting account credit</span>{% elif loan.status == 'revoked' and loan.credit_awarded_at %}<span class="loan-credit-note reversed">Credit removed</span>{% elif loan.status == 'revoked' %}<span class="loan-credit-note reversed">Revoked before credit</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if loan.status == 'approved' and loan.credit_awarded_at %}
+                                <span class="loan-review-note">KES {{ "{:,}".format(loan.amount) }} added to your account balance.</span>
+                            {% elif loan.status == 'approved' %}
+                                <span class="loan-review-note">Approved. The account credit is still being processed.</span>
+                            {% elif loan.status == 'revoked' %}
+                                <span class="loan-review-note">{% if loan.credit_awarded_at %}KES {{ "{:,}".format(loan.amount) }} removed from your account balance.{% else %}Request revoked before credit.{% endif %}{% if loan.admin_note %} {{ loan.admin_note }}{% endif %}</span>
+                            {% elif loan.admin_note %}
+                                <span class="loan-review-note">{{ loan.admin_note }}</span>
+                            {% elif loan.reviewed_at %}
+                                <span>Updated {{ loan.reviewed_at|strftime('%d %b %Y') }} EAT</span>
+                            {% else %}
+                                <span>We’ll post an update here when reviewed.</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="loan-empty-state">
+            <span class="loan-empty-icon" aria-hidden="true">↗</span>
+            <strong>No loan requests yet</strong>
+            <p>When you apply, the request and every status update will appear here.</p>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="review-note loan-disclaimer">
+        <strong>Submitting a request does not guarantee approval</strong>
+                <p>When approved, the loan amount is added to your in-app account balance. Any transfer to mobile money, if offered, is a separate step confirmed by the agency.</p>
     </section>
 </section>
 {% endblock %}

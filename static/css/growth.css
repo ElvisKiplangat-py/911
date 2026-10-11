@@ -1,309 +1,1804 @@
-.growth-page {
+.growth-page,
+.rewards-page,
+.settings-page {
     display: grid;
-    gap: 1rem;
+    gap: 15px;
 }
 
 .growth-hero,
-.package-card,
-.growth-card,
-.selection-panel,
-.action-panel,
-.review-note {
-    border: 1px solid var(--results-border);
-    border-radius: 8px;
-    background: var(--results-bg);
-}
-
-.growth-hero {
+.rewards-hero,
+.settings-hero {
     display: flex;
+    min-height: 185px;
     align-items: center;
     justify-content: space-between;
-    gap: 1.5rem;
-    padding: 1.5rem;
+    gap: 24px;
+    padding: clamp(22px, 3vw, 34px);
+    border: 1px solid #e9e8fb;
+    border-radius: 16px;
     background:
-        linear-gradient(135deg, rgba(22, 163, 74, 0.14), rgba(37, 99, 235, 0.08)),
-        var(--results-bg);
+        radial-gradient(ellipse at 95% 0%, rgba(175, 172, 255, .18), transparent 36%),
+        linear-gradient(115deg, #fff 0%, #fbfaff 100%);
 }
 
-.compact-hero {
-    align-items: stretch;
-}
-
-.growth-hero h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1.75rem;
-    letter-spacing: 0;
-}
-
-.growth-hero p,
-.package-card p,
-.growth-card p,
-.selection-panel p,
-.action-panel p,
-.review-note p {
+.growth-hero h2,
+.rewards-hero h2,
+.settings-hero h2 {
     margin: 0;
-    color: #667085;
-    line-height: 1.5;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: clamp(23px, 3vw, 32px);
+    font-weight: 700;
+    letter-spacing: -.05em;
+    line-height: 1.2;
 }
 
-.hero-actions a,
-.primary-link,
-.package-card button,
-.growth-form button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 42px;
-    box-sizing: border-box;
-    border: 0;
-    border-radius: 6px;
-    padding: 0 1rem;
-    background: var(--button-bg);
-    color: var(--button-text);
-    cursor: pointer;
-    font-weight: 800;
-    text-decoration: none;
+.growth-hero > div:first-child > p:last-child,
+.rewards-hero > div > p:last-child,
+.settings-hero > div > p:last-child {
+    max-width: 620px;
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.65;
 }
 
-.hero-actions a:hover,
-.primary-link:hover,
-.package-card button:hover,
-.growth-form button:hover {
-    background: var(--button-hover-bg);
+.growth-hero.compact-hero {
+    min-height: 155px;
 }
 
 .hero-stat {
     display: grid;
-    align-content: center;
-    min-width: 220px;
-    padding: 1rem;
-    border-radius: 8px;
-    background: var(--container-bg);
+    min-width: 165px;
+    gap: 4px;
+    padding: 17px 20px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
 }
 
 .hero-stat span,
-.package-card span,
-.growth-card span {
-    color: #667085;
-    font-size: 0.84rem;
-    font-weight: 800;
+.rewards-hero > strong {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
 }
 
 .hero-stat strong {
-    margin-top: 0.4rem;
-    color: var(--text-color);
-    font-size: 1.5rem;
+    color: var(--primary);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 23px;
+    letter-spacing: -.04em;
 }
 
-.package-grid,
-.growth-grid {
+.hero-actions {
+    display: flex;
+    flex: 0 0 auto;
+}
+
+.hero-actions a,
+.settings-action {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 15px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.hero-actions a:hover,
+.settings-action:hover {
+    background: var(--primary-deep);
+    color: #fff;
+    text-decoration: none;
+}
+
+.growth-grid,
+.reward-grid,
+.settings-grid {
     display: grid;
-    gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.growth-card,
+.reward-card,
+.settings-card {
+    min-width: 0;
+    padding: 19px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+.growth-card > span,
+.reward-card > span {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.growth-card > strong {
+    display: block;
+    margin-top: 9px;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -.04em;
+}
+
+.growth-card > p,
+.reward-card > p,
+.settings-card p {
+    margin: 7px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.growth-card.ready {
+    border-color: color-mix(in srgb, var(--green) 28%, var(--line));
+    background: linear-gradient(135deg, var(--panel), var(--green-soft));
+}
+
+.growth-card.ready > strong {
+    color: var(--green);
+}
+
+.growth-card.warning > strong {
+    color: var(--amber);
+}
+
+.action-panel {
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(300px, 1fr);
+    align-items: start;
+    gap: 30px;
+    padding: clamp(20px, 2.8vw, 29px);
+}
+
+.action-panel > div:first-child h3,
+.selection-panel h3,
+.rules-panel h3,
+.settings-card h3 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -.03em;
+}
+
+.action-panel > div:first-child > p:last-child,
+.selection-panel > div > p:last-child {
+    margin: 9px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.65;
+}
+
+.growth-form {
+    max-width: 520px;
+}
+
+.growth-form > button {
+    margin-top: 5px;
+}
+
+.agent-program-fee-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(280px, .8fr);
+    align-items: center;
+    gap: clamp(22px, 4vw, 48px);
+    padding: clamp(21px, 3vw, 32px);
+    border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--line));
+    border-radius: var(--radius);
+    background: linear-gradient(125deg, var(--panel), color-mix(in srgb, var(--primary-soft) 38%, var(--panel)));
+    box-shadow: var(--shadow);
+}
+
+.agent-program-fee-copy h3 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -.035em;
+}
+
+.agent-program-fee-copy > p:not(.eyebrow) {
+    margin: 9px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.agent-fee-steps {
+    display: grid;
+    gap: 8px;
+    margin: 17px 0 0;
+    padding-left: 22px;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.agent-fee-disclosure {
+    padding: 10px 12px;
+    border-left: 3px solid var(--primary);
+    background: color-mix(in srgb, var(--panel) 72%, transparent);
+}
+
+.agent-fee-form {
+    width: 100%;
+    max-width: 440px;
+    padding: 19px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+}
+
+.agent-fee-amount {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 4px 0 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.agent-fee-amount strong {
+    color: var(--ink);
+    font-size: 15px;
+}
+
+.agent-fee-message {
+    min-height: 18px;
+    margin: 9px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.agent-fee-message.pending { color: var(--primary); }
+.agent-fee-message.success { color: var(--green); }
+.agent-fee-message.error { color: var(--red); }
+
+.review-note {
+    padding: 16px 19px;
+    border-left: 3px solid #e6b85f;
+    background: color-mix(in srgb, var(--amber-soft) 42%, var(--panel));
+    box-shadow: none;
+}
+
+.review-note strong {
+    color: var(--ink);
+    font-size: 11px;
+}
+
+.review-note p {
+    margin: 5px 0 0;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.65;
+}
+
+.loan-application-panel {
+    align-items: center;
+}
+
+.loan-eligibility-action {
+    display: grid;
+    width: 100%;
+    max-width: 540px;
+    justify-items: start;
+    gap: 12px;
+    padding: 18px;
+    border: 1px solid color-mix(in srgb, var(--amber) 28%, var(--line));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--amber-soft) 55%, var(--panel));
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.loan-eligibility-action .button-primary {
+    text-decoration: none;
+}
+
+.agent-locked-panel {
+    grid-template-columns: 1fr;
+}
+
+.agent-review-note {
+    padding-left: 10px;
+    border-left: 2px solid var(--line-strong);
+    overflow-wrap: anywhere;
+}
+
+.agent-privilege-banner,
+.agent-appeal-panel {
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+.agent-privilege-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px 19px;
+    border-color: color-mix(in srgb, var(--green) 28%, var(--line));
+    background: color-mix(in srgb, var(--green-soft) 48%, var(--panel));
+}
+
+.agent-privilege-icon {
+    display: grid;
+    width: 27px;
+    height: 27px;
+    flex: 0 0 27px;
+    place-items: center;
+    border-radius: 9px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-weight: 800;
+}
+
+.agent-privilege-banner strong {
+    color: var(--ink);
+    font-size: 13px;
+}
+
+.agent-privilege-banner p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.agent-activity-panel {
+    display: grid;
+    gap: 16px;
+    padding: 19px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+.agent-activity-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.agent-activity-heading h3 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.agent-activity-heading a {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.agent-activity-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.agent-activity-metrics article {
+    display: grid;
+    min-width: 0;
+    gap: 7px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--panel-soft) 65%, var(--panel));
+}
+
+.agent-activity-metrics span {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.agent-activity-metrics strong {
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.agent-appeal-panel {
+    display: grid;
+    gap: 18px;
+    padding: clamp(19px, 3vw, 27px);
+}
+
+.agent-appeal-heading,
+.agent-appeal-entry-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.agent-appeal-heading h3 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -.03em;
+}
+
+.agent-appeal-heading > div > p:last-child {
+    margin: 7px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.agent-revocation-reason,
+.agent-admin-appeal-text {
+    padding: 13px 15px;
+    border: 1px solid color-mix(in srgb, var(--amber) 28%, var(--line));
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--amber-soft) 38%, var(--panel));
+}
+
+.agent-revocation-reason strong,
+.agent-admin-appeal-text strong {
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.agent-revocation-reason p,
+.agent-admin-appeal-text p {
+    margin: 5px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.agent-appeal-history {
+    display: grid;
+    gap: 12px;
+}
+
+.agent-appeal-entry {
+    display: grid;
+    gap: 9px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+}
+
+.agent-appeal-entry-heading {
+    align-items: center;
+}
+
+.agent-appeal-entry-heading > strong {
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.agent-appeal-copy {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.agent-appeal-review-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+.agent-appeal-pending {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--primary) 23%, var(--line));
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--primary-soft) 52%, var(--panel));
+    color: var(--primary-deep);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.agent-appeal-form {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+    max-width: 650px;
+}
+
+.agent-appeal-form > label {
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.agent-appeal-form > label span {
+    color: var(--muted);
+    font-weight: 500;
+}
+
+.agent-appeal-form textarea {
+    width: 100%;
+    min-height: 130px;
+    padding: 11px 13px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.55;
+    resize: vertical;
+}
+
+.agent-appeal-form textarea:focus {
+    border-color: var(--primary);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.agent-appeal-hint {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.loan-form {
+    width: 100%;
+    max-width: 540px;
+}
+
+.loan-form-hint {
+    margin: -2px 0 3px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.loan-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--amber-soft);
+    color: #98651b;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.loan-status::before {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    content: "";
+}
+
+.loan-status.approved {
+    background: var(--green-soft);
+    color: var(--green);
+}
+
+.loan-status.declined {
+    background: var(--red-soft);
+    color: var(--red);
+}
+
+.loan-status.revoked {
+    background: var(--red-soft);
+    color: var(--red);
+}
+
+.loan-credit-note {
+    display: block;
+    margin-top: 5px;
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.loan-credit-note.reversed {
+    color: var(--red);
+}
+
+.loan-history-panel {
+    min-width: 0;
+    padding: 21px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+.loan-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.loan-section-heading .eyebrow {
+    margin-bottom: 4px;
+}
+
+.loan-section-heading h3 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -.03em;
+}
+
+.loan-section-heading > span {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.loan-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.loan-table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.loan-table th {
+    padding: 12px 13px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.loan-table td {
+    padding: 15px 13px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 13px;
+    vertical-align: middle;
+}
+
+.loan-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.loan-table td:first-child {
+    min-width: 185px;
+}
+
+.loan-table td:first-child strong,
+.loan-table td:first-child span,
+.loan-review-note {
+    display: block;
+}
+
+.loan-table td:first-child strong,
+.loan-amount-cell {
+    color: var(--ink) !important;
+    font-weight: 700;
+}
+
+.loan-table td:first-child span,
+.loan-table td:last-child > span {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.loan-review-note {
+    max-width: 280px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.loan-empty-state {
+    display: grid;
+    justify-items: center;
+    padding: 39px 20px 35px;
+    text-align: center;
+}
+
+.loan-empty-icon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    margin-bottom: 12px;
+    border-radius: 13px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.loan-empty-state strong {
+    color: var(--ink);
+    font-size: 15px;
+}
+
+.loan-empty-state p {
+    max-width: 400px;
+    margin: 5px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.loan-disclaimer p {
+    font-size: 12px;
+}
+
+.admin-loans-hero .hero-stat {
+    min-width: 180px;
+}
+
+.admin-loans-hero .hero-stat strong {
+    color: var(--amber);
+    font-size: 30px;
+}
+
+.loan-admin-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.loan-admin-metrics-five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.loan-admin-metrics-six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.loan-admin-metrics-seven {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.loan-admin-metric {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--muted);
+    box-shadow: var(--shadow);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.loan-admin-metric:hover,
+.loan-admin-metric.selected {
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+    color: var(--primary);
+    text-decoration: none;
+}
+
+.loan-admin-metric strong {
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 22px;
+}
+
+.admin-request-list {
+    padding: 0;
+}
+
+.admin-request-list > .loan-section-heading {
+    margin: 0;
+    padding: 20px 22px;
+    border-bottom: 1px solid var(--line);
+}
+
+.admin-loan-cards {
+    display: grid;
+}
+
+.admin-loan-card {
+    display: grid;
+    gap: 17px;
+    padding: 20px 22px;
+    border-bottom: 1px solid var(--line);
+}
+
+.admin-loan-card:last-child {
+    border-bottom: 0;
+}
+
+.admin-loan-main,
+.admin-loan-person,
+.loan-review-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.admin-loan-person {
+    justify-content: flex-start;
+    min-width: 0;
+}
+
+.admin-loan-avatar {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 13px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.admin-loan-person > div {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+}
+
+.admin-loan-person strong {
+    color: var(--ink);
+    font-size: 14px;
+}
+
+.admin-loan-person a,
+.admin-loan-details a {
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.admin-loan-details {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    padding: 15px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+}
+
+.admin-loan-details > div {
+    display: grid;
+    min-width: 0;
+    gap: 5px;
+}
+
+.admin-loan-details span {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.admin-loan-details strong,
+.admin-loan-details a {
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.loan-review-form {
+    display: grid;
+    gap: 9px;
+}
+
+.loan-review-form > label {
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.loan-review-form > label span {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.loan-review-form textarea {
+    width: 100%;
+    min-height: 66px;
+    padding: 10px 12px;
+    resize: vertical;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.loan-review-form textarea:focus {
+    border-color: var(--primary);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.loan-review-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+}
+
+.loan-review-actions button {
+    min-height: 38px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.withdrawal-request-panel {
+    align-items: stretch;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+.withdrawal-request-panel > div:first-child {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.withdrawal-process-note {
+    width: 100%;
+    margin-top: auto;
+    padding: 15px 16px;
+    border: 1px solid color-mix(in srgb, var(--primary) 17%, var(--line));
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--primary-soft) 48%, var(--panel));
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.withdrawal-process-note strong {
+    font-size: 13px;
+}
+
+.withdrawal-process-note ol {
+    display: grid;
+    gap: 6px;
+    margin: 9px 0 0;
+    padding-left: 19px;
+    color: var(--muted);
+}
+
+.withdrawal-form {
+    display: grid;
+    align-content: start;
+    gap: 9px;
+    width: 100%;
+    max-width: 520px;
+    padding: 19px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+}
+
+.withdrawal-form > label {
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.withdrawal-form > select,
+.withdrawal-form > input {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+}
+
+.withdrawal-form > select:focus,
+.withdrawal-form > input:focus,
+.withdrawal-review-form > input:focus {
+    border-color: var(--primary);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.withdrawal-form > button:disabled {
+    cursor: not-allowed;
+    opacity: .55;
+}
+
+.withdrawal-form-hint {
+    margin: 0;
+    color: var(--amber);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.withdrawal-balance-grid .growth-card > p {
+    font-size: 12px;
+}
+
+.withdrawal-deadline {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.loan-status.processing {
+    background: var(--primary-soft);
+    color: var(--primary-deep);
+}
+
+.loan-status.paid {
+    background: var(--green-soft);
+    color: var(--green);
+}
+
+.withdrawal-overdue-count {
+    padding: 5px 8px;
+    border-radius: 7px;
+    background: var(--red-soft);
+    color: var(--red) !important;
+    font-weight: 700 !important;
+}
+
+.withdrawal-admin-table {
+    min-width: 1320px;
+}
+
+.withdrawal-admin-table th {
+    white-space: nowrap;
+}
+
+.withdrawal-admin-table td {
+    vertical-align: top;
+}
+
+.withdrawal-admin-table tbody tr.withdrawal-overdue-row td {
+    background: color-mix(in srgb, var(--red-soft) 46%, var(--panel));
+}
+
+.withdrawal-member-cell strong,
+.withdrawal-member-cell > span {
+    display: block;
+}
+
+.withdrawal-member-cell > span {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.withdrawal-member-cell a {
+    color: inherit;
+}
+
+.withdrawal-admin-action-cell {
+    min-width: 320px;
+}
+
+.withdrawal-admin-action-cell .withdrawal-review-form {
+    min-width: 285px;
+    gap: 7px;
+}
+
+.withdrawal-admin-action-cell .loan-review-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+}
+
+.withdrawal-admin-action-cell .loan-review-actions button {
+    min-width: 0;
+    padding: 7px 9px;
+    font-size: 12px;
+}
+
+.withdrawal-recorded-update {
+    display: block;
+    min-width: 170px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.withdrawal-recorded-note {
+    max-width: 230px;
+    margin: 7px 0 0;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.withdrawal-overdue-text {
+    color: var(--red) !important;
+}
+
+.withdrawal-review-form > input {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+}
+
+.loan-approve-button {
+    background: var(--green);
+    color: #fff;
+}
+
+.loan-approve-button:hover {
+    filter: brightness(.94);
+}
+
+.loan-decline-button {
+    border-color: var(--line-strong) !important;
+    background: var(--panel);
+    color: var(--red);
+}
+
+.loan-decline-button:hover {
+    background: var(--red-soft);
+}
+
+.loan-revoke-button {
+    border-color: color-mix(in srgb, var(--red) 38%, var(--line)) !important;
+    background: var(--red-soft);
+    color: var(--red);
+}
+
+.loan-revoke-button:hover {
+    border-color: var(--red) !important;
+    filter: brightness(.97);
+}
+
+.admin-loan-decision {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.admin-loan-decision p {
+    margin: 6px 0 0;
+    color: var(--ink);
+    font-size: 13px;
 }
 
 .package-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.growth-grid.three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.package-card,
-.growth-card {
     display: grid;
-    gap: 0.75rem;
-    align-content: start;
-    padding: 1.1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 14px;
 }
 
-.package-card.featured {
-    border-color: rgba(22, 163, 74, 0.4);
-    background:
-        linear-gradient(135deg, rgba(22, 163, 74, 0.12), rgba(6, 182, 212, 0.08)),
-        var(--results-bg);
+.package-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow);
 }
 
-.package-card h3 {
-    margin: 0;
-    font-size: 1.2rem;
+.package-card.featured,
+.reward-card.featured {
+    border-color: #c9c7ff;
+    box-shadow: 0 9px 28px rgba(105, 101, 232, .1);
 }
 
-.package-card strong,
-.growth-card strong {
-    color: var(--text-color);
-    font-size: 1.45rem;
+.package-card > span,
+.reward-card > span {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .04em;
+}
+
+.package-card h3,
+.reward-card h3 {
+    margin: 16px 0 2px;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.03em;
+}
+
+.package-card > strong,
+.reward-card > strong {
+    display: block;
+    margin-top: 7px;
+    color: var(--primary);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 25px;
+    letter-spacing: -.045em;
+}
+
+.package-card > p {
+    min-height: 36px;
+    margin: 6px 0 14px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.55;
 }
 
 .package-card ul {
     display: grid;
-    gap: 0.45rem;
-    margin: 0;
-    padding-left: 1.1rem;
-    color: #475467;
+    gap: 9px;
+    margin: 0 0 20px;
+    padding: 14px 0 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.package-card li::before {
+    margin-right: 8px;
+    color: var(--green);
+    content: "✓";
+    font-weight: 800;
 }
 
 .package-card form {
-    align-self: end;
-    margin: 0;
+    margin-top: auto;
 }
 
-.growth-card.ready strong {
-    color: var(--button-bg);
-}
-
-.growth-card.warning strong {
-    color: #b45309;
-}
-
-.selection-panel,
-.action-panel {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
-    gap: 1rem;
-    align-items: end;
-    padding: 1.25rem;
-}
-
-.selection-panel h3,
-.action-panel h3 {
-    margin: 0 0 0.45rem;
-    font-size: 1.25rem;
-}
-
-.review-note {
-    padding: 1rem;
-    border-color: rgba(180, 83, 9, 0.24);
-    background:
-        linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(22, 163, 74, 0.06)),
-        var(--results-bg);
-}
-
-.review-note strong {
-    display: block;
-    margin-bottom: 0.35rem;
-    color: var(--text-color);
-}
-
-.growth-form {
-    display: grid;
-    gap: 0.7rem;
-    margin: 0;
-}
-
-.growth-form label {
-    color: #475467;
-    font-size: 0.85rem;
-    font-weight: 800;
-}
-
-.growth-form input,
-.growth-form select {
+.select-package {
     width: 100%;
-    min-height: 42px;
-    box-sizing: border-box;
-    border: 1px solid var(--preview-border);
-    border-radius: 6px;
-    padding: 0 0.8rem;
-    background: var(--container-bg);
-    color: var(--text-color);
-    outline: none;
+    min-height: 39px;
 }
 
-.growth-form input:focus,
-.growth-form select:focus,
-.money-input:focus-within {
-    border-color: var(--button-bg);
-    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
-}
-
-.money-input {
+.selection-panel {
     display: flex;
     align-items: center;
-    height: 42px;
-    overflow: hidden;
-    border: 1px solid var(--preview-border);
-    border-radius: 6px;
-    background: var(--container-bg);
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px 23px;
 }
 
-.money-input span {
-    align-self: stretch;
+.selection-panel .eyebrow {
+    margin-bottom: 5px;
+}
+
+.primary-link {
+    flex: 0 0 auto;
+}
+
+.rewards-hero {
+    min-height: 165px;
+}
+
+.rewards-hero > strong {
+    flex: 0 0 auto;
+    padding: 13px 15px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel);
+    color: var(--primary);
+}
+
+.reward-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.reward-card > p {
+    margin-bottom: 18px;
+}
+
+.reward-card > a {
     display: inline-flex;
+    min-height: 36px;
     align-items: center;
-    padding: 0 0.85rem;
-    border-right: 1px solid var(--preview-border);
-    color: #667085;
-    font-weight: 800;
+    justify-content: center;
+    margin-top: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
 }
 
-.money-input input {
-    border: 0;
-    border-radius: 0;
+.reward-card > a:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    text-decoration: none;
 }
 
-.form-status {
-    min-height: 1.2rem;
-    font-size: 0.86rem;
-    font-weight: 800;
+.rules-panel {
+    padding: 20px;
 }
 
-.form-status.success {
-    color: var(--button-bg);
+.rules-panel > .panel-heading {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
 }
 
-.form-status.error {
-    color: #dc2626;
-}
-
-.flash-messages {
+.rules-list {
     display: grid;
-    gap: 0.75rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
 }
 
-.flash {
-    padding: 0.9rem 1rem;
-    border-radius: 6px;
+.rules-list article {
+    padding: 6px 4px;
 }
 
-.flash.success {
-    background-color: #d1fae5;
-    color: #065f46;
+.rules-list strong {
+    color: var(--ink);
+    font-size: 11px;
 }
 
-.flash.danger {
-    background-color: #fee2e2;
-    color: #991b1b;
+.rules-list p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.6;
 }
 
-.flash.warning,
-.flash.info {
-    background-color: #eff6ff;
-    color: #1d4ed8;
+.settings-hero {
+    min-height: 148px;
 }
 
-@media (max-width: 980px) {
-    .package-grid,
-    .growth-grid.three {
+.settings-hero > span {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.settings-hero > span::before {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    content: "";
+}
+
+.settings-grid {
+    align-items: start;
+}
+
+.settings-card h3 {
+    margin-bottom: 17px;
+}
+
+.settings-card input {
+    margin: 0 0 13px;
+    background: var(--panel-soft);
+    color: var(--muted);
+}
+
+.settings-card .password-change-intro {
+    margin: -8px 0 15px;
+}
+
+.password-change-form {
+    display: grid;
+    gap: 8px;
+}
+
+.password-change-form label {
+    margin-top: 3px;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.password-change-form input {
+    margin: 0;
+    background: var(--panel);
+    color: var(--ink);
+}
+
+.settings-card .password-change-hint {
+    margin: -1px 0 5px;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.password-change-form button {
+    width: 100%;
+}
+
+.settings-action {
+    width: 100%;
+    margin-top: 3px;
+}
+
+.setting-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 0;
+    border-top: 1px solid var(--line);
+}
+
+.setting-row strong {
+    color: var(--ink);
+    font-size: 11px;
+}
+
+.setting-row p {
+    margin-top: 3px;
+}
+
+.setting-row > span {
+    flex: 0 0 auto;
+    padding: 4px 7px;
+    border-radius: 5px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-size: 9px;
+    font-weight: 700;
+}
+
+@media (max-width: 900px) {
+    .agent-program-fee-panel {
         grid-template-columns: 1fr;
     }
 
-    .selection-panel,
+    .agent-fee-form {
+        max-width: none;
+    }
+
+    .growth-grid,
+    .reward-grid,
+    .settings-grid,
+    .package-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .growth-grid.three > :last-child,
+    .settings-grid > :last-child {
+        grid-column: 1 / -1;
+    }
+
+    .rules-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 620px) {
+    .growth-hero,
+    .rewards-hero,
+    .settings-hero {
+        min-height: 0;
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 17px;
+        padding: 21px;
+    }
+
+    .hero-stat {
+        min-width: 0;
+        width: 100%;
+        padding: 12px 15px;
+    }
+
+    .hero-stat strong {
+        font-size: 20px;
+    }
+
+    .growth-grid,
+    .reward-grid,
+    .settings-grid,
+    .package-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .growth-grid.three > :last-child,
+    .settings-grid > :last-child {
+        grid-column: auto;
+    }
+
+    .growth-card,
+    .reward-card,
+    .package-card,
+    .settings-card {
+        padding: 17px;
+    }
+
     .action-panel {
         grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 19px;
+    }
+
+    .growth-form {
+        max-width: none;
+    }
+
+    .selection-panel {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 18px;
+    }
+
+    .rewards-hero > strong {
+        width: 100%;
     }
 }
 
-@media (max-width: 720px) {
-    .growth-hero {
-        align-items: flex-start;
+/* The Control Center has its own horizontal navigation, separate from the member sidebar. */
+.dashboard-layout.control-center-layout {
+    display: block;
+    min-height: 100vh;
+}
+
+.control-center-layout .main-app-content {
+    width: 100%;
+}
+
+.control-center-topnav {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    min-height: 68px;
+    align-items: center;
+    gap: clamp(18px, 3vw, 42px);
+    padding: 10px clamp(18px, 4vw, 56px);
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--panel) 96%, transparent);
+    box-shadow: 0 4px 16px rgba(35, 35, 74, 0.035);
+    backdrop-filter: blur(12px);
+}
+
+.control-center-brand {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 9px;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.control-center-brand span {
+    padding-left: 9px;
+    border-left: 1px solid var(--line-strong);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.control-center-navlinks,
+.control-center-nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.control-center-navlinks {
+    flex: 1 1 auto;
+}
+
+.control-center-navlinks a,
+.control-center-nav-actions > a {
+    display: inline-flex;
+    min-height: 39px;
+    align-items: center;
+    padding: 0 13px;
+    border-radius: 9px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.control-center-navlinks a:hover,
+.control-center-nav-actions > a:hover {
+    background: var(--panel-soft);
+    color: var(--ink);
+}
+
+.control-center-navlinks a.active {
+    background: var(--primary-soft);
+    color: var(--primary-deep);
+}
+
+.control-center-notice-count {
+    display: inline-flex;
+    min-width: 19px;
+    height: 19px;
+    align-items: center;
+    justify-content: center;
+    margin-left: 7px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.control-center-nav-actions {
+    margin-left: auto;
+}
+
+.control-center-nav-actions .logout-form {
+    margin: 0;
+}
+
+.control-center-layout > .main-app-content > header {
+    position: relative;
+    top: auto;
+}
+
+@media (max-width: 760px) {
+    .control-center-topnav {
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        padding: 10px 15px;
+    }
+
+    .control-center-brand {
+        flex: 1 1 auto;
+    }
+
+    .control-center-navlinks {
+        order: 3;
+        flex: 1 0 100%;
+        overflow-x: auto;
+    }
+
+    .control-center-nav-actions {
+        margin-left: auto;
+    }
+}
+
+@media (max-width: 900px) {
+    .loan-admin-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-loan-details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 901px) and (max-width: 1250px) {
+    .loan-admin-metrics-seven {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 620px) {
+    .loan-history-panel {
+        padding: 16px;
+    }
+
+    .agent-appeal-panel {
+        padding: 18px 15px;
+    }
+
+    .agent-activity-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .agent-appeal-heading {
         flex-direction: column;
     }
 
-    .hero-stat,
-    .hero-actions,
-    .hero-actions a,
-    .primary-link {
-        width: 100%;
+    .admin-request-list {
+        padding: 0;
+    }
+
+    .loan-admin-metrics {
+        gap: 8px;
+    }
+
+    .loan-admin-metric {
+        padding: 13px;
+        font-size: 12px;
+    }
+
+    .loan-admin-metric strong {
+        font-size: 19px;
+    }
+
+    .admin-loan-card {
+        gap: 14px;
+        padding: 17px 15px;
+    }
+
+    .admin-request-list > .loan-section-heading {
+        padding: 17px 15px;
+    }
+
+    .admin-loan-main {
+        align-items: flex-start;
+    }
+
+    .admin-loan-main > .loan-status {
+        margin-top: 3px;
+    }
+
+    .admin-loan-details {
+        gap: 13px 10px;
+    }
+
+    .loan-review-actions button {
+        flex: 1 1 145px;
     }
 }

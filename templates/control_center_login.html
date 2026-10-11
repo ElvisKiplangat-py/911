@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Control Center Sign In · Sky View Agency</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/control_center_auth.css') }}">
+</head>
+<body>
+    <main class="auth-shell">
+        <a class="brand" href="{{ url_for('form2') }}"><span>S</span> Sky View Agency</a>
+        <section class="auth-card" aria-labelledby="page-title">
+            <p class="eyebrow">Restricted workspace</p>
+            <h1 id="page-title">Control Center</h1>
+            <p class="intro">Sign in with an admin account and its authenticator code.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-list" role="status">
+                    {% for category, message in messages %}
+                        <p class="flash {{ category }}">{{ message }}</p>
+                    {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <form method="post" action="{{ url_for('control_center') }}" autocomplete="on">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="email">Admin email</label>
+                <input id="email" name="email" type="email" autocomplete="username" required autofocus>
+
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+                <label for="authenticator_code">Authenticator code</label>
+                <input id="authenticator_code" name="authenticator_code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code">
+                <p class="field-help">First-time admin sign-in will guide you through setting up an authenticator app.</p>
+
+                <button type="submit">Sign in securely</button>
+            </form>
+            <p class="back-link"><a href="{{ url_for('form2') }}">Return to the main site</a></p>
+        </section>
+        <p class="security-note">Admin access is role-checked and requires multi-factor authentication.</p>
+    </main>
+</body>
+</html>
