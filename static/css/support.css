@@ -150,6 +150,7 @@
 
 .message p {
     margin: 0;
+    white-space: pre-line;
 }
 
 .bot-message {
@@ -166,6 +167,47 @@
     border-bottom-right-radius: 3px;
     background: var(--primary);
     color: #fff;
+}
+
+.chat-quick-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 11px;
+}
+
+.chat-quick-reply,
+.chat-action-link {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.chat-quick-reply:hover,
+.chat-action-link:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.chat-quick-reply:disabled {
+    cursor: wait;
+    opacity: .6;
+}
+
+.chat-action-link {
+    margin-top: 10px;
 }
 
 .chat-input-form {

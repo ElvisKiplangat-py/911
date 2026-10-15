@@ -45,19 +45,24 @@
     <div class="chat-container">
         <div class="chat-header">
             <div>
-                <h3>Support Chat</h3>
-                <p>Automated first response. Complex account issues may need manual follow-up.</p>
+                <h3>Website Support Assistant</h3>
+                <p>Choose a topic for a guided answer. For private account issues, contact support directly.</p>
             </div>
             <a href="{{ url_for('contact') }}">Contact details</a>
         </div>
-        <div class="chat-window" id="chat-window">
+        <div class="chat-window" id="chat-window" aria-live="polite" aria-label="Support conversation">
             <div class="message bot-message">
-                <p>Hello! I can help with wallet balances, deposits, withdrawals, referrals, packages, loans, and account questions. Do not share passwords or M-PESA PINs.</p>
+                <p>Hi! I can help with Sky View Agency website and account questions. Choose a topic below or type a short question about the site. Never share your password, M-PESA PIN, card CVV, reset link, or one-time code.</p>
+                <div class="chat-quick-replies">
+                    {% for topic in support_chat_menu %}
+                    <button type="button" class="chat-quick-reply" data-topic="{{ topic.key }}">{{ topic.label }}</button>
+                    {% endfor %}
+                </div>
             </div>
         </div>
-        <form class="chat-input-form" id="chat-form">
+        <form class="chat-input-form" id="chat-form" data-ask-url="{{ url_for('ask') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input type="text" id="chat-input" placeholder="Ask a wallet support question..." autocomplete="off">
+            <input type="text" id="chat-input" placeholder="Ask a website support question..." autocomplete="off" maxlength="4000">
             <button type="submit">Send</button>
         </form>
     </div>
@@ -73,8 +78,8 @@
                 <p>Send the M-PESA receipt, amount, phone number used, and approximate payment time to support.</p>
             </article>
             <article>
-                <strong>Are packages or loans guaranteed?</strong>
-                <p>Yes. Package activation, cashback claims and agent applications are. Loans are subject to review.</p>
+                <strong>Are task rewards or loans guaranteed?</strong>
+                <p>No. Task rewards are paid only for approved work, and loan applications are reviewed before a decision.</p>
             </article>
             <article>
                 <strong>How do I update account details?</strong>

@@ -61,14 +61,6 @@ try:
 except ImportError:
     OAuth = None
 
-try:
-    from xai_sdk import Client
-    from xai_sdk.chat import user, system
-except ImportError:
-    Client = None
-    user = None
-    system = None
-
 # ----------------- LOAD ENV -----------------
 load_dotenv()
 
@@ -3793,51 +3785,150 @@ def legacy_api_key_delete_redirect(key_id):
     return redirect(url_for("delete_referral_code", key_id=key_id), code=308)
 
 
-try:
-    from openai import OpenAI
-except ImportError:
-    OpenAI = None
-
 # ----------------- CHATBOT ROUTES -----------------
 
-# Initialize a client for model listing, using the OpenAI library
-grok_model_client = None
-xai_api_key_for_models = env_first("XAI_API_KEY")
-if xai_api_key_for_models and OpenAI:
-    grok_model_client = OpenAI(
-        api_key=xai_api_key_for_models,
-        base_url="https://api.x.ai/v1",
-        timeout=180,
+SUPPORT_CHAT_MENU = (
+    {"key": "deposits", "label": "Deposits"},
+    {"key": "withdrawals", "label": "Withdrawals"},
+    {"key": "packages", "label": "Packages & tasks"},
+    {"key": "cashback", "label": "Wallet & cashback"},
+    {"key": "referrals", "label": "Referrals & agents"},
+    {"key": "loans", "label": "Loans"},
+    {"key": "account", "label": "Login & account"},
+    {"key": "contact", "label": "Contact support"},
+)
+
+SUPPORT_CHAT_ANSWERS = {
+    "deposits": {
+        "response": (
+            "To add money: open Deposit, choose an available payment method, enter at least KES 500 (or its displayed USD equivalent outside Kenya), and follow the provider’s steps. "
+            "For M-PESA, approve the prompt on your phone. Card and PayPal checkouts are handled by their payment providers. "
+            "Your wallet is credited after the provider confirms payment. If a payment is still pending or missing, keep its receipt or reference and contact support. "
+            "Never send your M-PESA PIN, card CVV, password, or one-time code in chat."
+        ),
+        "endpoint": "deposit",
+        "action": "Open Deposit",
+    },
+    "withdrawals": {
+        "response": (
+            "Open Withdrawals, choose one of the listed amounts, enter the payout details requested on the page, and submit the request. "
+            "The amount must be covered by your available wallet balance. New requests appear in your withdrawal history as pending. "
+            "We aim to review and process them within 12 hours; that is a target, not an instant payout guarantee."
+        ),
+        "endpoint": "withdrawals",
+        "action": "Open Withdrawals",
+    },
+    "packages": {
+        "response": (
+            "Task passes are one-time purchases from your available wallet balance: Starter costs KES 6,000 and pays KES 450 per approved task; "
+            "Growth costs KES 12,500 and pays KES 1,100 per approved task; Pro costs KES 25,000 and pays KES 3,750 per approved task. Outside Kenya, the page shows USD equivalents. "
+            "Confirm the purchase when prompted. You can submit tasks only for a pass you own, and only tasks available to your country with open slots will show. "
+            "A reward is added after the submitted work is approved, so earnings are not guaranteed."
+        ),
+        "endpoint": "packages",
+        "action": "Open Packages & Tasks",
+    },
+    "cashback": {
+        "response": (
+            "Open the Wallet dashboard to see the deposit requirement, your qualifying paid deposits, and whether cashback is ready for review. "
+            "Only successful wallet deposits count toward that requirement; loan credits do not. If the dashboard says your claim is ready but you need help with review, contact support."
+        ),
+        "endpoint": "dashboard",
+        "action": "Open Wallet",
+    },
+    "referrals": {
+        "response": (
+            "Only approved agents can create and share referral links. When an invited member makes their first successful deposit, both the member and the referring agent receive KES 1,000. "
+            "For agents, the 85% share is calculated from tracked paid deposits cumulatively, including installments; the initial KES 1,000 agent credit counts toward that share. "
+            "Open Referral Code to see your tracked totals."
+        ),
+        "endpoint": "referral_code",
+        "action": "Open Referral Code",
+    },
+    "loans": {
+        "response": (
+            "Open Loans to check eligibility and submit a request. The account balance must be above KES 3,500 (or the displayed USD equivalent); requests start at KES 1,000, "
+            "and Kenyan requests use KES 500 increments. We aim to review requests within 24 hours, and applying does not guarantee approval. "
+            "You can follow the status on the Loans page."
+        ),
+        "endpoint": "loans",
+        "action": "Open Loans",
+    },
+    "account": {
+        "response": (
+            "If you cannot sign in, use Forgot Password on the login page. Account Settings lets you manage supported profile and security details. "
+            "Your country is selected during registration and cannot be changed in Account Settings. Never share your password, reset link, or one-time code."
+        ),
+        "endpoint": "account_settings",
+        "action": "Open Account Settings",
+    },
+    "contact": {
+        "response": (
+            f"For a person to help, email {app.config['SUPPORT_EMAIL']} during {app.config['SUPPORT_HOURS']}. "
+            "For payment questions, include the amount, approximate time, payment method, and receipt/reference. Do not include passwords, PINs, CVVs, or one-time codes."
+        ),
+        "endpoint": "contact",
+        "action": "Open Contact Details",
+    },
+}
+
+
+def detect_support_chat_topic(message):
+    normalized = re.sub(r"[^a-z0-9$]+", " ", message.lower()).strip()
+    topic_terms = (
+        ("cashback", ("cashback", "claim", "deposit requirement")),
+        ("withdrawals", ("withdraw", "payout")),
+        ("packages", ("package", "task", "pass", "per task")),
+        ("referrals", ("referral", "refer", "invite", "agent", "commission", "85")),
+        ("loans", ("loan", "borrow")),
+        ("deposits", ("deposit", "top up", "topup", "recharge", "m pesa", "mpesa", "paystack", "paypal", "card payment")),
+        ("account", ("login", "log in", "sign in", "register", "account", "password", "reset", "country")),
+        ("contact", ("contact support", "human", "support email", "talk to support")),
     )
+    for topic, terms in topic_terms:
+        if any(re.search(rf"\b{re.escape(term)}\b", normalized) for term in terms):
+            return topic
+    return None
 
 
-def get_offline_chat_response(message):
-    normalized = message.lower()
+def support_chat_menu_reply(response_text=None):
+    return {
+        "response": response_text or (
+            "Hi! I can help with Sky View Agency website and account questions. Choose a topic below or type a short question about the site. "
+            "Never share your password, M-PESA PIN, card CVV, reset link, or one-time code."
+        ),
+        "quick_replies": [
+            {"label": item["label"], "topic": item["key"]}
+            for item in SUPPORT_CHAT_MENU
+        ],
+    }
 
-    if any(term in normalized for term in ("deposit", "recharge", "top up", "topup")):
-        return (
-            "Open your wallet dashboard and use Deposit Now to add funds. "
-            "Your deposit balance must meet the required amount before cashback can be released."
+
+def support_chat_reply(message, requested_topic=None):
+    if requested_topic == "menu":
+        return support_chat_menu_reply()
+
+    topic = requested_topic if requested_topic in SUPPORT_CHAT_ANSWERS else detect_support_chat_topic(message)
+    if topic not in SUPPORT_CHAT_ANSWERS:
+        greeting = re.sub(r"[^a-z]+", " ", message.lower()).strip()
+        if greeting in {"hi", "hello", "hey", "good morning", "good afternoon", "good evening", "habari", "niaje"}:
+            return support_chat_menu_reply()
+        return support_chat_menu_reply(
+            "I can only help with Sky View Agency website and account topics. Choose one below, or ask a question about deposits, withdrawals, packages, cashback, referrals, loans, or account access."
         )
 
-    if any(term in normalized for term in ("cashback", "claim", "reward", "earning")):
-        return (
-            "Cashback becomes claimable after your wallet meets the required deposit threshold. "
-            "Check the Wallet Overview page for claimable cashback, deposit balance, and amount needed."
-        )
-
-    if any(term in normalized for term in ("referral", "refer", "invite", "code")):
-        return (
-            "Use the Referral Code page to generate your code. Share it with new members and verified activity will count toward referral rewards."
-        )
-
-    if any(term in normalized for term in ("login", "register", "account", "password", "reset")):
-        return "Use Account Settings for profile details, or the reset password link on the login screen if you cannot access your account."
-
-    return (
-        "I can help with deposits, cashback claims, referral codes, withdrawals, and account access. "
-        "Tell me which wallet action you are trying to complete."
-    )
+    answer = SUPPORT_CHAT_ANSWERS[topic]
+    return {
+        "response": answer["response"],
+        "action": {
+            "label": answer["action"],
+            "href": url_for(answer["endpoint"]),
+        },
+        "quick_replies": [
+            {"label": "Help menu", "topic": "menu"},
+            {"label": "Contact support", "topic": "contact"},
+        ],
+    }
 
 
 @app.route("/rewards")
@@ -5407,7 +5498,7 @@ def review_loan_request(loan_id):
 @app.route("/support")
 @login_required
 def support():
-    return render_template("support.html")
+    return render_template("support.html", support_chat_menu=SUPPORT_CHAT_MENU)
 
 
 @app.route("/chatbot")
@@ -5433,30 +5524,8 @@ def ask():
         return jsonify({"error": "No message provided"}), 400
     if len(user_message) > 4000:
         return jsonify({"error": "Message must be 4,000 characters or fewer."}), 413
-
-    try:
-        xai_api_key = env_first("XAI_API_KEY")
-        if not xai_api_key or not Client:
-            return jsonify({
-                "response": get_offline_chat_response(user_message),
-                "mode": "offline"
-            })
-
-        client = Client(api_key=xai_api_key, timeout=20)
-
-        model_name = "grok-1.5-flash"
-        app.logger.info(f"Attempting to use Grok model: {model_name}")
-        chat = client.chat.create(model=model_name)
-        chat.append(system("You are a helpful assistant."))
-        chat.append(user(user_message))
-        response = chat.sample()
-        bot_response = response.content
-
-    except Exception:
-        app.logger.exception("Support chat provider failed")
-        bot_response = get_offline_chat_response(user_message)
-
-    return jsonify({"response": bot_response})
+    requested_topic = data.get("topic") if isinstance(data.get("topic"), str) else None
+    return jsonify(support_chat_reply(user_message, requested_topic=requested_topic))
 
 
 
