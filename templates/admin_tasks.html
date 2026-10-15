@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Task management · Control Center{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+{% endblock %}
+
+{% block page_title %}Task management{% endblock %}
+
+{% block content %}
+<section class="growth-page admin-tasks-page">
+    <div class="growth-hero compact-hero">
+        <div>
+            <p class="eyebrow">Administrator workspace</p>
+            <h2>Publish and review tasks</h2>
+            <p>Choose a task pass bracket. Its payout is fixed automatically, and approved submissions credit that amount to the member’s wallet.</p>
+        </div>
+        <div class="hero-stat"><span>Waiting for review</span><strong>{{ counts.pending }}</strong></div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages" role="status" aria-live="polite">
+            {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <section class="task-admin-create">
+        <div class="task-admin-heading">
+            <div><p class="eyebrow">Task supply</p><h3>Publish a task</h3></div>
+            <p>Only publish rewards from a business budget already set aside for member payouts.</p>
+        </div>
+        <form class="task-admin-form" action="{{ url_for('admin_tasks') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label>Task title<input name="title" type="text" maxlength="120" minlength="4" required placeholder="For example, Visit our partner page"></label>
+            <label>Task type<select name="task_type" required>
+                {% for task_type, label in task_types.items() %}<option value="{{ task_type }}">{{ label }}</option>{% endfor %}
+            </select></label>
+            <label>Target package bracket<select name="package_key" id="task-package-bracket" required>
+                {% for package_key, package in packages.items() %}
+                <option value="{{ package_key }}" data-reward="{{ package.reward }}">{{ package.name }} · KES {{ "{:,}".format(package.price) }} · KES {{ "{:,}".format(package.reward) }} per approved task</option>
+                {% endfor %}
+            </select><span>Only members who bought this pass can submit the task.</span></label>
+            <div class="task-admin-country-field">
+                <label for="task-country-target">Available in</label>
+                <input id="task-country-search" class="country-search" type="search" placeholder="Search by country name or code" aria-label="Search countries by name or code" aria-controls="task-country-target" autocomplete="off">
+                <select id="task-country-target" name="target_country" data-country-picker data-search-input="task-country-search" required>
+                <option value="ALL">All countries</option>
+                {% for code, name in countries %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+                </select>
+                <span>Members in other countries will not see this task.</span>
+            </div>
+            <label>Reward per approved member<output id="task-reward-preview" aria-live="polite">KES {{ "{:,}".format(packages['whatsapp-earn'].reward) }}</output><span>This fixed rate is set by the selected bracket.</span></label>
+            <label>Total funded task budget (KES)<input name="budget_amount" id="task-budget-amount" type="number" min="{{ packages['whatsapp-earn'].reward }}" max="10000000" step="1" required><span>Must cover at least one reward; it limits how many approvals can be issued.</span></label>
+            <label class="task-admin-wide">Short description<textarea name="description" minlength="20" maxlength="3000" rows="3" required placeholder="Explain the task and any requirements."></textarea></label>
+            <label class="task-admin-wide">Completion instructions<textarea name="instructions" minlength="10" maxlength="3000" rows="3" required placeholder="Tell members exactly what to do and what proof to submit."></textarea></label>
+            <label class="task-admin-wide">Task link (optional)<input name="destination_url" type="url" maxlength="500" placeholder="https://example.com/partner-page"><span>Use a trusted HTTP or HTTPS destination.</span></label>
+            <div class="task-admin-submit"><button class="button-primary" type="submit">Publish task</button><span>Submissions are reviewed manually before wallet credit.</span></div>
+        </form>
+    </section>
+
+    <section class="loan-history-panel task-admin-offers">
+        <div class="loan-section-heading"><div><p class="eyebrow">Task catalog</p><h3>Published tasks</h3></div><span>{{ tasks|length }} total</span></div>
+        {% if tasks %}
+        <div class="task-admin-offer-grid">
+            {% for task in tasks %}
+            {% set capacity = task_capacities[task.id] %}
+            <article class="task-admin-offer">
+                <div class="task-offer-meta"><span>{{ packages[task.package_key].name }} · {{ task_types.get(task.task_type, 'Task') }} · {{ 'All countries' if task.target_country == 'ALL' else dict(countries).get(task.target_country, task.target_country) }}</span><span class="loan-status {{ 'approved' if task.status == 'active' else 'declined' }}">{{ task.status|title }}</span></div>
+                <h4>{{ task.title }}</h4>
+                <p>{{ task.description }}</p>
+                <div class="task-budget-stats">
+                    <div><span>Reward</span><strong>KES {{ "{:,}".format(task.reward_amount) }}</strong></div>
+                    <div><span>Budget</span><strong>KES {{ "{:,}".format(capacity.budget) }}</strong></div>
+                    <div><span>Reserved payout</span><strong>KES {{ "{:,}".format(capacity.spent) }}</strong></div>
+                    <div><span>Budget remaining</span><strong>KES {{ "{:,}".format(capacity.remaining_budget) }}</strong></div>
+                    <div><span>Slots remaining</span><strong>{{ capacity.remaining }}</strong></div>
+                </div>
+                <form action="{{ url_for('update_task_offer_status', task_id=task.id) }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="status" value="{{ 'paused' if task.status == 'active' else 'active' }}">
+                    <button type="submit" class="task-status-button">{{ 'Pause task' if task.status == 'active' else 'Resume task' }}</button>
+                </form>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="task-empty-state"><span aria-hidden="true">＋</span><strong>No tasks published yet</strong><p>Publish a funded task above to make it available on the member task board.</p></div>
+        {% endif %}
+    </section>
+
+    <section class="loan-history-panel task-admin-submissions">
+        <div class="loan-section-heading"><div><p class="eyebrow">Member submissions</p><h3>Review task work</h3></div><span>{{ submissions|length }} shown</span></div>
+        <div class="loan-admin-metrics loan-admin-metrics-four task-review-filters">
+            {% for status, label in [('all', 'All'), ('pending', 'Pending'), ('approved', 'Approved'), ('declined', 'Declined')] %}
+            <a class="loan-admin-metric {{ 'selected' if selected_status == status else '' }}" href="{{ url_for('admin_tasks', status=status) }}"><span>{{ label }}</span><strong>{{ counts[status] }}</strong></a>
+            {% endfor %}
+        </div>
+        {% if submissions %}
+        <div class="task-submission-list">
+            {% for submission in submissions %}
+            <article class="task-submission-card">
+                <div class="task-submission-card-heading">
+                    <div><p class="eyebrow">{{ submission.task.task_type|replace('_', ' ')|title }}</p><h4>{{ submission.task.title }}</h4></div>
+                    <span class="loan-status {{ submission.status }}">{{ submission.status|title }}</span>
+                </div>
+                <div class="task-submitter-details"><strong>{{ submission.submitter.full_name }}</strong><a href="mailto:{{ submission.submitter.email }}">{{ submission.submitter.email }}</a><span>{{ dict(countries).get(submission.submitter.country_code, 'Country not selected') }}</span><span>Submitted {{ submission.submitted_at|strftime('%d %b %Y, %H:%M') }} EAT</span></div>
+                <div class="task-proof-copy"><strong>Completion details / proof</strong><p>{{ submission.proof }}</p></div>
+                {% if submission.status == 'pending' %}
+                <form class="task-review-form" action="{{ url_for('review_task_submission', submission_id=submission.id) }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label for="task-review-note-{{ submission.id }}">Review note <span>(required for declines)</span></label>
+                    <textarea id="task-review-note-{{ submission.id }}" name="review_note" rows="2" maxlength="500" placeholder="Explain the decision or decline reason"></textarea>
+                    <div class="loan-review-actions">
+                        <button type="submit" name="decision" value="approved" class="loan-approve-button">Approve · credit KES {{ "{:,}".format(submission.reward_amount) }}</button>
+                        <button type="submit" name="decision" value="declined" class="loan-decline-button">Decline submission</button>
+                    </div>
+                </form>
+                {% else %}
+                <p class="task-review-result {{ 'approved' if submission.status == 'approved' else '' }}">Reviewed {{ submission.reviewed_at|strftime('%d %b %Y, %H:%M') if submission.reviewed_at else '' }} EAT{% if submission.status == 'approved' %} · KES {{ "{:,}".format(submission.reward_amount) }} credited{% endif %}{% if submission.review_note %}<br>{{ submission.review_note }}{% endif %}</p>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="task-empty-state"><span aria-hidden="true">✓</span><strong>No {{ selected_status if selected_status != 'all' else '' }} submissions</strong><p>Member task submissions will appear here.</p></div>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const bracket = document.getElementById('task-package-bracket');
+    const rewardPreview = document.getElementById('task-reward-preview');
+    const budget = document.getElementById('task-budget-amount');
+    if (!bracket || !rewardPreview || !budget) return;
+
+    const formatter = new Intl.NumberFormat('en-KE');
+    const updateReward = () => {
+        const reward = Number(bracket.selectedOptions[0]?.dataset.reward || 0);
+        rewardPreview.value = `KES ${formatter.format(reward)}`;
+        budget.min = String(reward);
+    };
+    bracket.addEventListener('change', updateReward);
+    updateReward();
+})();
+
+document.querySelectorAll('.task-review-form').forEach((form) => {
+    const note = form.querySelector('[name="review_note"]');
+    form.addEventListener('submit', (event) => {
+        if (event.submitter?.value === 'declined' && note.value.trim().length < 10) {
+            event.preventDefault();
+            note.setCustomValidity('Add a decline reason of at least 10 characters.');
+            note.reportValidity();
+        }
+    });
+    note.addEventListener('input', () => note.setCustomValidity(''));
+});
+</script>
+{% endblock %}

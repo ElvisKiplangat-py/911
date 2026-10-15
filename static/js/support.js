@@ -2,6 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
     const chatWindow = document.getElementById('chat-window');
+    const csrfToken = chatForm?.querySelector('[name="csrf_token"]')?.value || '';
 
     if (!chatForm || !chatInput || !chatWindow) {
         return;
@@ -24,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
                 },
                 body: JSON.stringify({ message: userMessage }),
             });

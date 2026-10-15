@@ -3,7 +3,7 @@
 {% block title %}Agent applications · Control Center{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
 {% endblock %}
 
 {% block page_title %}Agent applications{% endblock %}
@@ -82,7 +82,8 @@
 
                     <div class="admin-loan-details">
                         <div><span>Agent location</span><strong>{{ appeal.application.location }}</strong></div>
-                        <div><span>Phone</span><a href="tel:+{{ appeal.application.phone }}">+{{ appeal.application.phone }}</a></div>
+                        <div><span>Contact phone</span><a href="tel:+{{ appeal.application.phone }}">+{{ appeal.application.phone }}</a></div>
+                        <div><span>WhatsApp support</span>{% if appeal.application.whatsapp_phone %}<a href="https://wa.me/{{ appeal.application.whatsapp_phone }}" target="_blank" rel="noopener noreferrer">+{{ appeal.application.whatsapp_phone }}</a>{% else %}<strong>Not set</strong>{% endif %}</div>
                         <div><span>Original revocation (EAT)</span><strong>{{ appeal.application.reviewed_at|strftime('%d %b %Y, %H:%M') if appeal.application.reviewed_at else 'Date unavailable' }}</strong></div>
                         <div><span>Appeal submitted (EAT)</span><strong>{{ appeal.submitted_at|strftime('%d %b %Y, %H:%M') }}</strong></div>
                     </div>
@@ -134,7 +135,8 @@
                 </div>
 
                 <div class="admin-loan-details">
-                    <div><span>Contact</span><a href="tel:+{{ application.phone }}">+{{ application.phone }}</a></div>
+                    <div><span>Contact phone</span><a href="tel:+{{ application.phone }}">+{{ application.phone }}</a></div>
+                    <div><span>WhatsApp support</span>{% if application.whatsapp_phone %}<a href="https://wa.me/{{ application.whatsapp_phone }}" target="_blank" rel="noopener noreferrer">+{{ application.whatsapp_phone }}</a>{% else %}<strong>Not set</strong>{% endif %}</div>
                     <div><span>Primary location</span><strong>{{ application.location }}</strong></div>
                     <div><span>Expected referrals</span><strong>{{ '1 to 10' if application.network == '1-10' else ('11 to 30' if application.network == '11-30' else '31+') }} per month</strong></div>
                     <div><span>Submitted (EAT)</span><strong>{{ application.created_at|strftime('%d %b %Y, %H:%M') }}</strong></div>

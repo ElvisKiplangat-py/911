@@ -1,0 +1,40 @@
+<footer class="site-footer">
+    <div class="site-footer-grid">
+        <div class="site-footer-identity">
+            <a class="site-footer-brand" href="{{ url_for('form2') }}" aria-label="{{ company_profile.legal_name }} home">
+                <span class="brand-emblem-window brand-emblem-window--footer" aria-hidden="true">
+                    <img src="{{ url_for('static', filename='logo.jpeg') }}" alt="">
+                </span>
+                <strong>{{ company_profile.legal_name }}</strong>
+            </a>
+            <p>Wallet, rewards and account services with clear review and support processes.</p>
+        </div>
+
+        <nav class="site-footer-group" aria-label="Platform links">
+            <h2>Services</h2>
+            <a href="{{ url_for('dashboard') }}">Wallet</a>
+            <a href="{{ url_for('deposit') }}">Deposits</a>
+            <a href="{{ url_for('packages') }}">Packages &amp; tasks</a>
+            <a href="{{ url_for('loans') }}">Loans</a>
+        </nav>
+
+        <nav class="site-footer-group" aria-label="Support links">
+            <h2>Support</h2>
+            <a href="{{ url_for('contact') }}">Contact us</a>
+            <a href="mailto:{{ company_profile.support_email }}">{{ company_profile.support_email }}</a>
+            {% if current_user.is_authenticated %}<a href="{{ url_for('support') }}">Account support</a>{% endif %}
+        </nav>
+
+        <nav class="site-footer-group" aria-label="Company links">
+            <h2>Company</h2>
+            <a href="{{ url_for('trust_center') }}">About &amp; trust</a>
+            <a href="{{ url_for('terms') }}">Terms</a>
+            <a href="{{ url_for('privacy') }}">Privacy</a>
+        </nav>
+    </div>
+
+    <div class="site-footer-bottom">
+        <span>&copy; {{ current_year }} {{ company_profile.legal_name }}. All rights reserved.</span>
+        <a href="{{ url_for('contact') }}">Get in touch</a>
+    </div>
+</footer>

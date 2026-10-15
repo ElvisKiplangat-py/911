@@ -1,8 +1,12 @@
 .env
 __pycache__/
+*.py[cod]
+.pytest_cache/
 *.save
 .venv/
+/.venv313-backup/
 .vscode/
 instance/
 .curl
+.marscode/
 

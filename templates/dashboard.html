@@ -25,63 +25,83 @@
         <div class="hero-balance">
             <div class="balance-icon" aria-hidden="true">↗</div>
             <span>Account Balance</span>
-            <strong>KES {{ "{:,}".format(wallet.account_balance) }}.00</strong>
-            <small>{% if wallet.loan_credits %}Includes KES {{ "{:,}".format(wallet.loan_credits) }} in approved loans{% else %}Deposits plus any approved loan awards{% endif %}</small>
+            <strong>{{ wallet.account_balance|money }}</strong>
+            <small>Deposits, approved loans, and earned wallet credits</small>
         </div>
     </div>
 
-    <div class="wallet-grid">
+    <div class="wallet-grid{{ ' wallet-grid-agent' if wallet.agent_deposit_commission_credits else '' }}">
         <article class="wallet-card">
             <span class="metric-icon cashback" aria-hidden="true">↗</span>
             <span>Cashback Wallet</span>
-            <strong>KES {{ "{:,}".format(wallet.cashback) }}.00</strong>
+            <strong>{{ wallet.cashback|money }}</strong>
             <p>Eligible rewards waiting for claim approval.</p>
         </article>
         <article class="wallet-card">
             <span class="metric-icon required" aria-hidden="true">↓</span>
             <span>Deposit Required</span>
-            <strong>KES {{ "{:,}".format(wallet.deposit_required) }}.00</strong>
+            <strong>{{ wallet.deposit_required|money }}</strong>
             <p>Minimum deposit needed to unlock claiming.</p>
         </article>
         <article class="wallet-card">
             <span class="metric-icon balance" aria-hidden="true">≋</span>
             <span>Loan Credits</span>
-            <strong>KES {{ "{:,}".format(wallet.loan_credits) }}.00</strong>
+            <strong>{{ wallet.loan_credits|money }}</strong>
             <p>Approved awards included in your account balance.</p>
         </article>
         <article class="wallet-card {{ 'ready' if wallet.claim_ready else 'urgent' }}">
             <span class="metric-icon status" aria-hidden="true">{{ '✓' if wallet.claim_ready else '!' }}</span>
             <span>{{ 'Claim Ready' if wallet.claim_ready else 'Amount Needed' }}</span>
-            <strong>KES {{ "{:,}".format(wallet.amount_needed) }}.00</strong>
+            <strong>{{ wallet.amount_needed|money }}</strong>
             <p>{{ 'Your deposit threshold is complete.' if wallet.claim_ready else 'Top up this amount to unlock your claim.' }}</p>
         </article>
+        {% if wallet.agent_deposit_commission_credits %}
+        <article class="wallet-card agent-deposit-share-card">
+            <span class="metric-icon balance" aria-hidden="true">↗</span>
+            <span>Agent Deposit Share</span>
+            <strong>{{ wallet.agent_deposit_commission_credits|money }}</strong>
+            <p>Additional credits from successful deposits made by members you referred.</p>
+        </article>
+        {% endif %}
     </div>
 
-    <section class="withdrawal-ticker" aria-label="Sample withdrawal activity">
+    <section class="withdrawal-ticker" aria-label="Withdrawal activity">
         <div class="withdrawal-ticker-heading">
             <div>
-                <p class="eyebrow">Sample withdrawal activity</p>
-                <span>Example transactions</span>
+                <p class="eyebrow">Withdrawal activity</p>
+                <span>Your requests and sample examples</span>
             </div>
             <button type="button" id="withdrawal-feed-toggle" aria-pressed="false">Pause</button>
         </div>
         <div class="withdrawal-feed-window" aria-hidden="true">
-            <div class="withdrawal-feed-track" id="withdrawal-feed-track">
+            <div class="withdrawal-feed-track" id="withdrawal-feed-track" data-withdrawal-packages="{{ withdrawal_packages|join(',') }}">
+                {% for withdrawal in withdrawal_activity %}
+                <div class="withdrawal-sample-row withdrawal-request-row" data-withdrawal-kind="request">
+                    <div class="withdrawal-sample-person">
+                        <strong class="withdrawal-sample-name">{{ withdrawal.name }}</strong>
+                        <span class="withdrawal-sample-phone">{{ withdrawal.phone }}</span>
+                    </div>
+                    <div class="withdrawal-sample-details">
+                        <strong class="withdrawal-sample-amount">{{ withdrawal.amount|money }}</strong>
+                        <span><span class="withdrawal-sample-status {{ withdrawal.status }}">{{ withdrawal.status_label }}</span><time>{{ withdrawal.created_at|strftime('%d %b, %H:%M') }} EAT</time></span>
+                    </div>
+                </div>
+                {% endfor %}
                 {% for sample in [
-                    {'name': 'A. Mwangi', 'phone': '071 **** 248', 'amount': 'KES 8,200', 'time': 'Just now'},
-                    {'name': 'B. Otieno', 'phone': '072 **** 631', 'amount': 'KES 12,500', 'time': '2 min ago'},
-                    {'name': 'C. Wanjiku', 'phone': '074 **** 905', 'amount': 'KES 6,400', 'time': '4 min ago'},
-                    {'name': 'D. Kamau', 'phone': '075 **** 117', 'amount': 'KES 18,000', 'time': '6 min ago'},
-                    {'name': 'E. Njeri', 'phone': '079 **** 482', 'amount': 'KES 9,750', 'time': '8 min ago'}
+                    {'name': 'A. Mwangi', 'phone': '071 **** 248', 'amount': withdrawal_packages[0], 'status': 'pending', 'status_label': 'Pending', 'time': 'Just now'},
+                    {'name': 'B. Otieno', 'phone': '072 **** 631', 'amount': withdrawal_packages[1], 'status': 'paid', 'status_label': 'Withdrawn successfully', 'time': '2 min ago'},
+                    {'name': 'C. Wanjiku', 'phone': '074 **** 905', 'amount': withdrawal_packages[2], 'status': 'declined', 'status_label': 'Rejected', 'time': '4 min ago'},
+                    {'name': 'D. Kamau', 'phone': '075 **** 117', 'amount': withdrawal_packages[3], 'status': 'processing', 'status_label': 'Processing', 'time': '6 min ago'},
+                    {'name': 'E. Njeri', 'phone': '079 **** 482', 'amount': withdrawal_packages[4], 'status': 'pending', 'status_label': 'Pending', 'time': '8 min ago'}
                 ] %}
-                <div class="withdrawal-sample-row">
+                <div class="withdrawal-sample-row" data-withdrawal-kind="sample">
                     <div class="withdrawal-sample-person">
                         <strong class="withdrawal-sample-name">{{ sample.name }}</strong>
                         <span class="withdrawal-sample-phone">{{ sample.phone }}</span>
                     </div>
                     <div class="withdrawal-sample-details">
-                        <strong class="withdrawal-sample-amount">{{ sample.amount }}</strong>
-                        <span><span class="withdrawal-sample-success">Withdrawn successfully</span><time>{{ sample.time }}</time></span>
+                        <strong class="withdrawal-sample-amount">{{ sample.amount|money }}</strong>
+                        <span><span class="withdrawal-sample-status {{ sample.status }}">{{ sample.status_label }}</span><time>{{ sample.time }}</time></span>
                     </div>
                 </div>
                 {% endfor %}
@@ -102,7 +122,7 @@
                             <th scope="col">Activity</th>
                             <th scope="col">Amount</th>
                             <th scope="col">Date (EAT)</th>
-                            <th scope="col">Phone Number</th>
+                            <th scope="col">Payment method / phone</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -115,9 +135,9 @@
                                     <strong>{{ payment.status|title }} deposit</strong>
                                 </span>
                             </td>
-                            <td class="activity-amount">KES {{ "{:,}".format(payment.amount) }}</td>
+                            <td class="activity-amount">{{ payment.amount|money }}</td>
                             <td><time datetime="{{ payment.created_at.isoformat() }}Z">{{ payment.created_at|strftime('%Y-%m-%d %H:%M') }}</time></td>
-                            <td class="activity-phone">{{ payment.phone }}</td>
+                            <td class="activity-phone">{{ 'PayPal' if payment.payment_method == 'paypal' else ('Paystack card' if payment.payment_method == 'paystack' else payment.phone) }}</td>
                         </tr>
                     {% endfor %}
                 {% else %}
@@ -140,8 +160,8 @@
                     <span style="--progress: {{ wallet.progress }}%; width: {{ wallet.progress }}%;"></span>
                 </div>
                 <div class="meter-labels">
-                    <span>KES {{ "{:,}".format(wallet.deposit_balance) }} funded</span>
-                    <strong>KES {{ "{:,}".format(wallet.deposit_required) }} target</strong>
+                    <span>{{ wallet.deposit_balance|money }} funded</span>
+                    <strong>{{ wallet.deposit_required|money }} target</strong>
                 </div>
             </div>
             <button type="button" class="secondary-action" id="claim-details-toggle" aria-expanded="false" aria-controls="claim-details">
@@ -150,25 +170,25 @@
             <div class="claim-details" id="claim-details" hidden>
                 <div class="claim-detail-row">
                     <span>Claimable Cashback</span>
-                    <strong>KES {{ "{:,}".format(wallet.cashback) }}.00</strong>
+                    <strong>{{ wallet.cashback|money }}</strong>
                 </div>
                 <div class="claim-detail-row">
                     <span>Required Deposit</span>
-                    <strong>KES {{ "{:,}".format(wallet.deposit_required) }}.00</strong>
+                    <strong>{{ wallet.deposit_required|money }}</strong>
                 </div>
                 <div class="claim-detail-row">
                     <span>Deposit Balance</span>
-                    <strong>KES {{ "{:,}".format(wallet.deposit_balance) }}.00</strong>
+                    <strong>{{ wallet.deposit_balance|money }}</strong>
                 </div>
                 <div class="claim-detail-row">
                     <span>Amount Needed</span>
-                    <strong>KES {{ "{:,}".format(wallet.amount_needed) }}.00</strong>
+                    <strong>{{ wallet.amount_needed|money }}</strong>
                 </div>
                 <p class="claim-detail-message" id="claim-detail-message">
                     {% if wallet.claim_ready %}
                         Your cashback is ready for claim review.
                     {% else %}
-                        Add KES {{ "{:,}".format(wallet.amount_needed) }}.00 more to unlock cashback claims.
+                        Add {{ wallet.amount_needed|money }} more to unlock cashback claims.
                     {% endif %}
                 </p>
                 <button type="button" class="claim-action" id="claim-action" {% if not wallet.claim_ready %}disabled{% endif %}>

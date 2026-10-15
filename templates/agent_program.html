@@ -3,7 +3,7 @@
 {% block title %}Agent Program{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
 {% endblock %}
 
 {% block page_title %}Agent Program{% endblock %}
@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">Growth network</p>
             <h2>Become a Sky View Agency agent</h2>
-            <p>Pay the one-time KES {{ "{:,}".format(agent_program_fee) }} program fee, then your application can be reviewed for Agent access.</p>
+            <p>Pay the one-time {{ agent_program_fee|money }} program fee, then your application can be reviewed for Agent access.</p>
         </div>
         <div class="hero-stat">
             <span>Status</span>
@@ -36,11 +36,11 @@
         <article class="growth-card">
             <span>Step 1</span>
             <strong>Apply</strong>
-            <p>Enter your phone, location, and expected referral range.</p>
+            <p>Enter your contact number, WhatsApp support number, location, and expected referral range.</p>
         </article>
         <article class="growth-card">
             <span>Step 2</span>
-            <strong>Pay KES {{ "{:,}".format(agent_program_fee) }}</strong>
+            <strong>Pay {{ agent_program_fee|money }}</strong>
             <p>Request a secure M-PESA prompt and approve it with your PIN.</p>
         </article>
         <article class="growth-card">
@@ -58,11 +58,11 @@
                 <p>Submitted for {{ agent_application.location }} on {{ agent_application.created_at|strftime('%d %b %Y') }} EAT.</p>
                 <span class="loan-status {{ agent_application.status }}">{{ agent_application.status|title }}</span>
                 {% if agent_application.status == 'approved' %}
-                    <p>Your agent application is approved. Your account now has the Agent role and its elevated program privileges. Contact support if you need to update your details.</p>
+                    <p>Your agent application is approved. Your account now has the Agent role and its elevated program privileges. You can manage the WhatsApp number shown to people who join through your invite below.</p>
                 {% elif agent_application.status == 'revoked' %}
                     <p>Your agent program has been revoked, so Agent privileges are inactive. You can appeal the decision below.</p>
                 {% elif agent_application.status == 'awaiting_payment' %}
-                    <p>Your details are saved. Complete the KES {{ "{:,}".format(agent_program_fee) }} payment below to submit your application for review.</p>
+                    <p>Your details are saved. Complete the {{ agent_program_fee|money }} payment below to submit your application for review.</p>
                 {% elif agent_application.status == 'pending' %}
                     <p>Your program fee is confirmed. Your application is awaiting review; we aim to respond within 24 hours.</p>
                 {% elif agent_application.status == 'declined' %}
@@ -80,8 +80,16 @@
         {% if not agent_application or agent_application.status not in ['approved', 'revoked'] %}
         <form class="growth-form" action="{{ url_for('agent_program') }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <label for="agent-phone">Phone Number</label>
+            <input type="hidden" name="action" value="apply">
+            <label for="agent-phone">Contact / M-PESA phone number</label>
             <input id="agent-phone" name="phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ '+' ~ agent_application.phone if agent_application else '' }}" maxlength="20" required>
+            <label for="agent-whatsapp-phone">WhatsApp number</label>
+            <input id="agent-whatsapp-phone" name="whatsapp_phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ '+' ~ agent_application.whatsapp_phone if agent_application and agent_application.whatsapp_phone else '' }}" maxlength="20" required>
+            <p class="agent-whatsapp-hint">This number is added to your invite link so people you refer can message you directly for deposit, sign-in, or account help. WhatsApp Business is recommended.</p>
+            <label class="agent-whatsapp-consent">
+                <input type="checkbox" name="whatsapp_contact_consent" value="yes" {% if agent_application and agent_application.whatsapp_contact_consent_at %}checked{% endif %} required>
+                <span>I understand that people who join through my invite may contact me on WhatsApp for help.</span>
+            </label>
             <label for="agent-location">Primary Location</label>
             <input id="agent-location" name="location" type="text" placeholder="Town or estate" value="{{ agent_application.location if agent_application else '' }}" minlength="2" maxlength="100" required>
             <label for="agent-network">Expected Monthly Referrals</label>
@@ -93,18 +101,41 @@
             </select>
             <button type="submit">{{ 'Update and resubmit' if agent_application and agent_application.status == 'declined' else ('Update application' if agent_application else 'Submit application') }}</button>
         </form>
+        {% elif agent_application %}
+        <div class="growth-form agent-whatsapp-management">
+            <form action="{{ url_for('agent_program') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="update_whatsapp">
+                <label for="agent-whatsapp-phone">WhatsApp support number</label>
+                <input id="agent-whatsapp-phone" name="whatsapp_phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ '+' ~ agent_application.whatsapp_phone if agent_application.whatsapp_phone else '' }}" maxlength="20" required>
+                <p class="agent-whatsapp-hint">People who join through your invite may use this number to message you about deposits and account help. WhatsApp Business is recommended.</p>
+                <label class="agent-whatsapp-consent">
+                    <input type="checkbox" name="whatsapp_contact_consent" value="yes" {% if agent_application.whatsapp_contact_consent_at %}checked{% endif %} required>
+                    <span>I agree to share this number with people who join through my invite so they can ask me for help.</span>
+                </label>
+                <button type="submit">Save WhatsApp support</button>
+            </form>
+            {% if agent_application.whatsapp_phone or agent_application.whatsapp_contact_consent_at %}
+            <form action="{{ url_for('agent_program') }}" method="POST" class="agent-whatsapp-remove-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="remove_whatsapp">
+                <button type="submit" class="loan-decline-button">Remove my number from invites</button>
+            </form>
+            {% endif %}
+        </div>
         {% endif %}
     </section>
 
     {% if agent_application and agent_application.status == 'awaiting_payment' and not agent_application.fee_paid_at %}
     <section class="agent-program-fee-panel" aria-labelledby="agent-fee-title">
+        {% if current_country_code == 'KE' %}
         <div class="agent-program-fee-copy">
             <p class="eyebrow">Secure M-PESA payment</p>
             <h3 id="agent-fee-title">Pay the agent program fee</h3>
-            <p>The one-time fee is <strong>KES {{ "{:,}".format(agent_program_fee) }}</strong>. We will send an STK prompt to the number below. Confirm the business name and amount on your phone, then enter your M-PESA PIN. Your application moves to review only after M-PESA confirms the payment. Payment unlocks review; Agent privileges and a referral code are available after approval.</p>
+            <p>The one-time fee is <strong>{{ agent_program_fee|money }}</strong>. We will send an STK prompt to the number below. Confirm the business name and amount on your phone, then enter your M-PESA PIN. Your application moves to review only after M-PESA confirms the payment. Payment unlocks review; Agent privileges and a referral code are available after approval.</p>
             <ol class="agent-fee-steps">
                 <li>Check that the phone can receive an M-PESA prompt.</li>
-                <li>Select the payment button and approve KES {{ "{:,}".format(agent_program_fee) }} on your phone.</li>
+                <li>Select the payment button and approve {{ agent_program_fee|money }} on your phone.</li>
                 <li>Keep this page open while we verify the payment and submit your application.</li>
             </ol>
             <p class="agent-fee-disclosure">A payment request or screenshot alone does not count as paid. If the prompt expires or is declined, you can try again.</p>
@@ -117,10 +148,17 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label for="agent-fee-phone">M-PESA phone number</label>
             <input id="agent-fee-phone" name="phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ '+' ~ latest_fee_payment.phone if latest_fee_payment else '+' ~ agent_application.phone }}" maxlength="20" required>
-            <div class="agent-fee-amount"><span>Amount due</span><strong>KES {{ "{:,}".format(agent_program_fee) }}</strong></div>
-            <button type="submit">Pay KES {{ "{:,}".format(agent_program_fee) }} with M-PESA</button>
+            <div class="agent-fee-amount"><span>Amount due</span><strong>{{ agent_program_fee|money }}</strong></div>
+            <button type="submit">Pay {{ agent_program_fee|money }} with M-PESA</button>
             <p id="agent-fee-message" class="agent-fee-message" role="status" aria-live="polite">{% if latest_fee_payment and latest_fee_payment.status == 'failed' %}Previous attempt was not completed. You can try again.{% endif %}</p>
         </form>
+        {% else %}
+        <div class="agent-program-fee-copy">
+            <p class="eyebrow">Payment method unavailable</p>
+            <h3>Agent applications require Kenyan M-PESA</h3>
+            <p>Your fee is shown in USD for your account, but the Agent Program currently accepts payment through Kenyan M-PESA only. Your saved application will remain awaiting payment.</p>
+        </div>
+        {% endif %}
     </section>
     {% endif %}
 
@@ -145,8 +183,11 @@
             <article><span>Members invited</span><strong>{{ agent_stats.referrals }}</strong></article>
             <article><span>Qualified</span><strong>{{ agent_stats.qualified }}</strong></article>
             <article><span>Pending</span><strong>{{ agent_stats.pending }}</strong></article>
-            <article><span>Referral rewards</span><strong>KES {{ "{:,}".format(agent_stats.rewards) }}</strong></article>
+            <article><span>First-deposit bonuses</span><strong>{{ agent_stats.bonuses|money }}</strong></article>
+            <article><span>Extra 85% share credits</span><strong>{{ agent_stats.deposit_share|money }}</strong></article>
+            <article><span>Total agent credits</span><strong>{{ agent_stats.total_earnings|money }}</strong></article>
         </div>
+        <p class="agent-activity-note">The first {{ 1000|money }} bonus counts toward the 85% lifetime share. These credits are added to your wallet; the referred member keeps their full deposit.</p>
     </section>
     {% endif %}
 

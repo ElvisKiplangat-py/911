@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <title>Confirming PayPal payment · Sky View Agency</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261015-business-logo-v2') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
+</head>
+<body class="payment-success-body">
+    <main class="success-shell">
+        <a class="success-brand" href="{{ url_for('dashboard') }}" aria-label="Sky View Agency home">
+            <img class="success-brand-image" src="{{ url_for('static', filename='logo.jpeg') }}" alt="Sky View Agency">
+        </a>
+        <section class="success-card paypal-confirm-card" aria-labelledby="paypal-confirm-title">
+            <div class="success-status"><span></span>Secure payment check</div>
+            <div class="paypal-confirm-icon" aria-hidden="true"><img src="{{ url_for('static', filename='img/payments/paypal-logo.jpeg') }}" alt=""></div>
+            <h1 id="paypal-confirm-title">Confirming your payment</h1>
+            <p class="success-summary" id="paypal-confirm-message" role="status" aria-live="polite">
+                We are checking the payment directly with PayPal. Your wallet is only credited after confirmation.
+            </p>
+            <dl class="success-details">
+                <div><dt>Wallet deposit</dt><dd>{{ payment.amount|money }}</dd></div>
+                <div><dt>PayPal charge</dt><dd>USD {{ payment.provider_amount }}</dd></div>
+                <div><dt>Payment reference</dt><dd>SVA-{{ payment.id }}</dd></div>
+            </dl>
+            <button class="success-primary paypal-check-button" id="paypal-check-button" type="button">Checking with PayPal…</button>
+            <a class="success-secondary paypal-back-link" href="{{ url_for('dashboard') }}">Back to wallet</a>
+        </section>
+        <p class="success-support">Need help? <a href="{{ url_for('support') }}">Contact support</a></p>
+    </main>
+    <script>
+        (() => {
+            const message = document.getElementById('paypal-confirm-message');
+            const button = document.getElementById('paypal-check-button');
+            const captureUrl = {{ capture_url|tojson }};
+            const csrfToken = {{ csrf_token|tojson }};
+            const paymentId = {{ payment.id|tojson }};
+            const orderId = {{ payment.checkout_request_id|tojson }};
+            let checking = false;
+
+            const checkPayment = async () => {
+                if (checking) return;
+                checking = true;
+                button.disabled = true;
+                button.textContent = 'Checking with PayPal…';
+                message.textContent = 'We are verifying the payment with PayPal. Please keep this page open.';
+                message.className = 'success-summary';
+                try {
+                    const response = await fetch(captureUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({ payment_id: paymentId, order_id: orderId })
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        message.textContent = 'Payment confirmed. Opening your updated wallet…';
+                        window.location.assign(`/payments/${paymentId}/success`);
+                        return;
+                    }
+                    if (result.status === 'failed') {
+                        message.textContent = result.message || 'This payment was not confirmed within 20 minutes. If PayPal charged you, do not pay again; contact support with the transaction reference.';
+                        message.className = 'success-summary error';
+                        return;
+                    }
+                    message.textContent = result.message || result.error || 'PayPal has not confirmed this payment yet. You can check again shortly.';
+                    message.className = 'success-summary payment-check-note';
+                } catch {
+                    message.textContent = 'We could not reach PayPal right now. Your wallet has not been credited; check again in a moment.';
+                    message.className = 'success-summary payment-check-note';
+                } finally {
+                    checking = false;
+                    button.disabled = false;
+                    button.textContent = 'Check payment again';
+                }
+            };
+
+            button.addEventListener('click', checkPayment);
+            checkPayment();
+        })();
+    </script>
+</body>
+</html>

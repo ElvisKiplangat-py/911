@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Set Up Admin Authenticator · Sky View Agency</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/control_center_auth.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/control_center_auth.css', v='20261015-business-logo-v2') }}">
 </head>
 <body>
     <main class="auth-shell">
-        <a class="brand" href="{{ url_for('form2') }}"><span>S</span> Sky View Agency</a>
+        <a class="brand" href="{{ url_for('form2') }}" aria-label="Sky View Agency home"><img class="brand-image" src="{{ url_for('static', filename='logo.jpeg') }}" alt="Sky View Agency"></a>
         <section class="auth-card" aria-labelledby="page-title">
             <p class="eyebrow">One-time setup</p>
             <h1 id="page-title">Protect your admin sign-in</h1>

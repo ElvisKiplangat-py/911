@@ -4,14 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if page == 'trust' %}Trust Center{% elif page == 'terms' %}Terms{% elif page == 'privacy' %}Privacy{% else %}Contact{% endif %} - Sky View Agency</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">
-    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/public.css', v='20261015-site-footer') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261015-footer-contrast') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body>
     <main class="public-shell">
         <nav class="public-nav" aria-label="Public navigation">
             <a class="brand-mark" href="{{ url_for('form2') }}" aria-label="Sky View Agency home">
-                <span>SVA</span>
+                <span class="brand-emblem-window brand-emblem-window--nav" aria-hidden="true"><img src="{{ url_for('static', filename='logo.jpeg') }}" alt=""></span>
                 <strong>Sky View Agency</strong>
             </a>
             <div>
@@ -124,9 +125,7 @@
             </section>
         {% endif %}
 
-        <footer class="public-footer">
-            <p>&copy; {{ company_profile.legal_name }}. Cashback, packages, agent status, and loan requests are subject to review.</p>
-        </footer>
+        {% include 'site_footer.html' %}
     </main>
 </body>
 </html>

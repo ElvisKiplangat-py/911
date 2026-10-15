@@ -3,7 +3,7 @@
 {% block title %}{{ 'Referral Code' if has_agent_role else 'Referral Rewards' }}{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/api_keys.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/api_keys.css', v='20261014-dark-green-approval') }}">
 {% endblock %}
 
 {% block page_title %}{{ 'Referral Code' if has_agent_role else 'Referral Rewards' }}{% endblock %}
@@ -15,7 +15,7 @@
             <p class="eyebrow">{{ 'Agent referrals' if has_agent_role else 'Referral rewards' }}</p>
             <h2>{{ 'Grow your community together' if has_agent_role else 'Track your referral rewards' }}</h2>
             {% if has_agent_role %}
-            <p>When a new member joins with your code and makes their first successful deposit, KES {{ "{:,}".format(referral_reward_amount) }} is credited to each of you.</p>
+            <p>You and the member first receive {{ referral_reward_amount|money }} after their first successful deposit. Your bonus counts toward 85% of their cumulative successful wallet deposits. Extra credits fill the gap to that target, while the member keeps their full deposit. If the bonus is already above 85% of early deposits, extra share starts when later deposits raise the target.</p>
             {% else %}
             <p>Referral codes are available to approved agents. You can still review rewards from invitations linked to your account.</p>
             {% endif %}
@@ -42,7 +42,7 @@
         {% endif %}
     {% endwith %}
 
-    <div class="referral-grid">
+    <div class="referral-grid{{ ' has-agent-share' if has_agent_role or agent_deposit_commission_balance else '' }}">
         <article class="referral-card main-code-card">
             <span>{{ 'Your referral code' if has_agent_role else 'Agent referral code' }}</span>
             {% if keys %}
@@ -50,8 +50,18 @@
                 <strong class="referral-code-value">{{ active_code }}</strong>
                 <div class="referral-actions">
                     <button class="copy-btn" type="button" data-copy-value="{{ active_code }}">Copy code</button>
-                    <button class="copy-btn" type="button" data-copy-value="{{ url_for('form2', referral_code=active_code, _external=True) }}">Copy invite link</button>
+                    {% if invite_link %}
+                    <button class="copy-btn" type="button" data-copy-value="{{ invite_link }}">Copy invite link</button>
+                    {% else %}
+                    <a class="copy-btn" href="{{ url_for('agent_program') }}">Set WhatsApp support</a>
+                    {% endif %}
                 </div>
+                {% if agent_support_contact %}
+                <p class="referral-whatsapp-disclosure">Your invite link opens a WhatsApp chat with you. People who join through your link may message you about deposits, sign-in, or account questions. They choose whether to send the message. WhatsApp Business is recommended.</p>
+                <p class="referral-whatsapp-contact">Support number: <a href="{{ agent_support_contact.url }}" target="_blank" rel="noopener noreferrer">+{{ agent_support_contact.phone }}</a></p>
+                {% else %}
+                <p class="referral-whatsapp-disclosure">Set and confirm your WhatsApp support number in the Agent Program before copying an invite link.</p>
+                {% endif %}
             {% else %}
                 <strong class="empty-code">{{ 'Not generated' if has_agent_role else 'Agent approval required' }}</strong>
                 <p>{{ 'Generate a code to start inviting new members.' if has_agent_role else 'Submit an application in the Agent Program to become eligible for a code.' }}</p>
@@ -62,11 +72,29 @@
             <strong>{{ referrals|length }}</strong>
             <p>{{ qualified_referrals }} completed a first successful deposit.</p>
         </article>
+        {% if has_agent_role or agent_deposit_commission_balance %}
+        <article class="referral-card">
+            <span>First-deposit agent bonuses</span>
+            <strong>{{ agent_bonus_balance|money }}</strong>
+            <p>{{ referral_reward_amount|money }} for each referred member’s first successful deposit.</p>
+        </article>
+        <article class="referral-card agent-deposit-earnings-card">
+            <span>Extra 85% share credits</span>
+            <strong>{{ agent_deposit_commission_balance|money }}</strong>
+            <p>Additional wallet credits from later successful deposits by your referrals.</p>
+        </article>
+        <article class="referral-card">
+            <span>Total agent credits</span>
+            <strong>{{ total_agent_credits|money }}</strong>
+            <p>Your first-deposit bonuses plus your additional share credits.</p>
+        </article>
+        {% else %}
         <article class="referral-card">
             <span>Referral credits</span>
-            <strong>KES {{ "{:,}".format(reward_balance) }}</strong>
-            <p>Credits awarded to your account, including your own signup reward.</p>
+            <strong>{{ reward_balance|money }}</strong>
+            <p>Credits awarded to your account, including your own referral reward.</p>
         </article>
+        {% endif %}
     </div>
 
     {% if incoming_referral %}
@@ -75,9 +103,12 @@
         <div>
             <strong>You joined through {{ incoming_referral.referrer.full_name }}’s invite</strong>
             {% if incoming_reward %}
-                <p>Your KES {{ "{:,}".format(referral_reward_amount) }} referral credit was awarded on {{ incoming_reward.created_at|strftime('%d %b %Y') }}.</p>
+                <p>Your {{ referral_reward_amount|money }} referral credit was awarded on {{ incoming_reward.created_at|strftime('%d %b %Y') }}.</p>
             {% else %}
-                <p>Make your first successful deposit to receive your KES {{ "{:,}".format(referral_reward_amount) }} credit. Your inviter receives KES {{ "{:,}".format(referral_reward_amount) }} at the same time.</p>
+                <p>Make your first successful deposit to receive your {{ referral_reward_amount|money }} credit. Your inviter receives {{ referral_reward_amount|money }} at the same time.</p>
+            {% endif %}
+            {% if referral_support_whatsapp_url %}
+                <p>Need help? The WhatsApp button on the page opens a message to your inviter.</p>
             {% endif %}
         </div>
         <span class="referral-status {{ 'rewarded' if incoming_reward else 'pending' }}">{{ 'Credited' if incoming_reward else 'Waiting for first deposit' }}</span>
@@ -100,7 +131,10 @@
                             <th scope="col">Member</th>
                             <th scope="col">Joined</th>
                             <th scope="col">First deposit</th>
-                            <th scope="col">Your credit</th>
+                            <th scope="col">Member deposits</th>
+                            <th scope="col">First-deposit bonus</th>
+                            <th scope="col">Extra share credit</th>
+                            <th scope="col">Total agent credits</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -113,7 +147,10 @@
                                 </td>
                                 <td>{{ referral.created_at|strftime('%d %b %Y') }}</td>
                                 <td><span class="referral-status {{ 'rewarded' if referral.status == 'rewarded' else 'pending' }}">{{ 'Completed' if referral.status == 'rewarded' else 'Not yet made' }}</span></td>
-                                <td class="referral-credit-cell">KES {{ "{:,}".format(referral_reward_amount) }} {{ 'credited' if item.reward else 'pending' }}</td>
+                                <td>{{ item.deposit_total|money }}</td>
+                                <td class="referral-credit-cell">{% if item.reward %}{{ item.reward.amount|money }} credited{% else %}{{ referral_reward_amount|money }} pending{% endif %}</td>
+                                <td class="referral-credit-cell">{{ item.deposit_share|money }}</td>
+                                <td class="referral-credit-cell">{{ item.total_agent_credits|money }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

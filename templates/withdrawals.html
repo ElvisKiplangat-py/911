@@ -3,7 +3,7 @@
 {% block title %}Withdrawals{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
 {% endblock %}
 
 {% block page_title %}Withdrawals{% endblock %}
@@ -18,7 +18,7 @@
         </div>
         <div class="hero-stat">
             <span>Available now</span>
-            <strong>KES {{ "{:,}".format(wallet.available_balance) }}</strong>
+            <strong>{{ wallet.available_balance|money }}</strong>
         </div>
     </div>
 
@@ -35,17 +35,17 @@
     <div class="growth-grid three withdrawal-balance-grid">
         <article class="growth-card">
             <span>Account balance</span>
-            <strong>KES {{ "{:,}".format(wallet.account_balance) }}</strong>
+            <strong>{{ wallet.account_balance|money }}</strong>
             <p>After completed withdrawals.</p>
         </article>
         <article class="growth-card ready">
             <span>Available to withdraw</span>
-            <strong>KES {{ "{:,}".format(wallet.available_balance) }}</strong>
+            <strong>{{ wallet.available_balance|money }}</strong>
             <p>Pending requests reserve funds until they are paid or declined.</p>
         </article>
         <article class="growth-card">
             <span>Reserved for requests</span>
-            <strong>KES {{ "{:,}".format(wallet.withdrawal_reserved) }}</strong>
+            <strong>{{ wallet.withdrawal_reserved|money }}</strong>
             <p>Currently in review or processing.</p>
         </article>
     </div>
@@ -55,6 +55,7 @@
             <p class="eyebrow">Withdrawal packages</p>
             <h3>Select an amount</h3>
             <p>Only the listed package amounts are accepted. Requested funds are reserved while your request is pending or processing, so the same balance cannot be requested twice.</p>
+            {% if currency_code == 'USD' %}<p class="withdrawal-form-hint">Amounts are shown in USD and reserved from your KES wallet at the configured rate. Payouts currently require a Kenyan M-PESA number.</p>{% endif %}
             <div class="withdrawal-process-note">
                 <strong>What happens next?</strong>
                 <ol>
@@ -71,16 +72,16 @@
             <select id="withdrawal-amount" name="amount" required>
                 <option value="" disabled selected>Select a package</option>
                 {% for amount in withdrawal_packages %}
-                    <option value="{{ amount }}" {% if amount > wallet.available_balance %}disabled{% endif %}>KES {{ "{:,}".format(amount) }}{% if amount > wallet.available_balance %} · balance too low{% endif %}</option>
+                    <option value="{{ amount }}" {% if amount > wallet.available_balance %}disabled{% endif %}>{{ amount|money }}{% if amount > wallet.available_balance %} · balance too low{% endif %}</option>
                 {% endfor %}
             </select>
             <label for="withdrawal-phone">M-PESA phone number</label>
             <input id="withdrawal-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" maxlength="20" required>
             <p class="loan-form-hint">Enter a Kenyan mobile number, for example 0712 345 678.</p>
             {% if wallet.available_balance < withdrawal_packages[0] %}
-                <p class="withdrawal-form-hint">Your available balance must be at least KES {{ "{:,}".format(withdrawal_packages[0]) }} for the smallest package.</p>
+                <p class="withdrawal-form-hint">Your available balance must be at least {{ withdrawal_packages[0]|money }} for the smallest package.</p>
             {% endif %}
-            <button type="submit" {% if wallet.available_balance < withdrawal_packages[0] %}disabled{% endif %}>Submit withdrawal request</button>
+            <button type="submit" {% if wallet.available_balance < withdrawal_packages[0] or (currency_code == 'USD' and not usd_display_ready) %}disabled{% endif %}>Submit withdrawal request</button>
         </form>
     </section>
 
@@ -108,7 +109,7 @@
                     {% for withdrawal in withdrawal_requests %}
                     <tr>
                         <td><strong>#{{ withdrawal.id }}</strong><span>{{ withdrawal.phone }}</span></td>
-                        <td class="loan-amount-cell">KES {{ "{:,}".format(withdrawal.amount) }}</td>
+                        <td class="loan-amount-cell">{{ withdrawal.amount|money }}</td>
                         <td>{{ withdrawal.created_at|strftime('%d %b %Y, %H:%M') }}</td>
                         <td>
                             <span class="loan-status {{ withdrawal.status }}">{{ withdrawal.status|title }}</span>

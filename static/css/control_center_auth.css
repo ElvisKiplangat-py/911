@@ -22,7 +22,7 @@ body {
 .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    width: fit-content;
     margin: 0 0 22px 4px;
     color: #252944;
     font-size: 15px;
@@ -30,14 +30,15 @@ body {
     text-decoration: none;
 }
 
-.brand span {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    place-items: center;
-    border-radius: 11px;
-    color: white;
-    background: #655eea;
+.brand-image {
+    display: block;
+    width: 170px;
+    height: 60px;
+    object-fit: cover;
+    object-position: center;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #242424;
 }
 
 .auth-card {

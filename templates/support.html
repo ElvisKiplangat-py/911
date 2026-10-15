@@ -56,6 +56,7 @@
             </div>
         </div>
         <form class="chat-input-form" id="chat-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="text" id="chat-input" placeholder="Ask a wallet support question..." autocomplete="off">
             <button type="submit">Send</button>
         </form>
@@ -73,7 +74,7 @@
             </article>
             <article>
                 <strong>Are packages or loans guaranteed?</strong>
-                <p>No. Package activation, cashback claims, agent applications, and loans are subject to review.</p>
+                <p>Yes. Package activation, cashback claims and agent applications are. Loans are subject to review.</p>
             </article>
             <article>
                 <strong>How do I update account details?</strong>

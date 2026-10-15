@@ -14,8 +14,14 @@ The Control Center uses multiple layers of protection. Its URL is not treated as
 ## Rate limiting
 
 - Main-site password login is limited to 10 attempts per account in 15 minutes and 100 attempts per IP in one hour.
+- Registration is limited to 5 attempts per email and 30 per IP each hour. Password reset requests are limited to 3 per email and 10 per IP each hour; reset submissions are separately limited by reset token and IP.
+- Deposit prompt requests are limited to 5 per signed-in account and 20 per IP each hour. Support chat is limited to 5 requests per account each minute and 60 per IP each hour. JSON and form requests have a 2 MB body ceiling; chat messages are capped at 4,000 characters and the model call times out after 20 seconds.
+- State-changing account, payment, package, and support requests require a session CSRF token. Password reset responses do not disclose whether an email address has an account.
 - Control Center sign-in is limited to 8 attempts per account and 30 per IP in 15 minutes. MFA enrollment, loan review, the review queue, and admin logout have their own limits.
 - Flask-Limiter uses `RATELIMIT_STORAGE_URI`. The in-memory default is for local development only. Production and multi-worker deployments should set this to a shared Redis service so workers enforce the same limits.
+- The production container sets `APP_ENV=production` and refuses to start with in-memory rate limiting, SQLite, a missing `SECRET_KEY`, an HTTP `BASE_URL`, or a missing/short M-PESA callback token. Live M-PESA credentials are also refused unless production mode is enabled. Set a random `MPESA_CALLBACK_TOKEN` of at least 32 characters. The app adds it to the configured Daraja callback URL and checks each successful callback's amount and phone against the pending payment before crediting. Redact callback query strings in proxy/access logs.
+- The Docker build excludes `.env`, local database files, git metadata, and developer-only files. Local Compose explicitly uses development mode and maps host port 5000 to the container's port 8080.
+- Database connection pool size and overflow can be tuned with `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, and `DB_POOL_TIMEOUT`. Gunicorn uses two workers and four threads by default; scale these against the database connection budget and host CPU/memory.
 - Per-account limits reduce password guessing even when an attacker changes IPs. IP limits are intentionally higher to reduce lockouts for people sharing a school, office, or carrier network.
 
 ## DDoS protection
@@ -24,12 +30,28 @@ Put the public site behind Cloudflare with its proxy enabled, DDoS protection, a
 
 Cloudflare and origin firewall settings must be applied in the hosting and DNS accounts. Application-level rate limiting cannot absorb a network-level flood.
 
+## Registration location checks
+
+In production, new accounts must select the country Cloudflare reports for their public IP. This check runs when a country is first saved during registration or OAuth account setup; the saved country cannot be changed in Account Settings. The app uses Cloudflare's `CF-IPCountry` header, which requires Cloudflare IP Geolocation to be enabled. Configure the domain to use Cloudflare's proxy, enable **Network > IP Geolocation**, restrict the origin firewall to Cloudflare's published IP ranges, and set `TRUST_CLOUDFLARE_IP_HEADER=true`. Production startup fails if this trusted-header setting is absent. See [Cloudflare's header reference](https://developers.cloudflare.com/fundamentals/reference/http-headers/) and [IP geolocation guide](https://developers.cloudflare.com/network/ip-geolocation/).
+
+This is an IP-based location estimate, not GPS or proof of nationality. VPNs and proxies can change the detected country. If Cloudflare cannot provide a supported country code, registration is blocked until the location can be checked. Local development leaves this check off unless explicitly enabled, because localhost has no public location.
+
+The app also sends basic browser security headers, including content-type sniffing protection, clickjacking protection, a restrictive referrer policy, and HSTS in production. These headers reduce browser-side exposure; they do not prevent volumetric DDoS attacks.
+
 ## Logging and monitoring
 
-The app writes security events to its normal application logger, including failed logins, MFA failures, denied admin access, expired sessions, and rate-limit breaches. These entries include the request path and client IP, and exclude passwords and authenticator codes.
+The app writes security events to its normal application logger, including failed logins, MFA failures, denied admin access, expired sessions, and rate-limit breaches. These entries include the route pattern and client IP, and exclude passwords, reset tokens, and authenticator codes.
 
 Export application and Cloudflare security logs to a monitored log service. Configure alerts for repeated login/MFA failures, repeated 429 responses, admin access denials, and unusual traffic spikes. The application emits events; alert delivery is configured in the hosting/log-monitoring service.
 
 ## Existing database deployment
 
-Before deploying this change to an existing MySQL/MariaDB database, apply `db-init/upgrade-admin-security.sql`. Then install dependencies from `requirements.txt`, configure `ADMIN_EMAILS`, `SECRET_KEY`, and a shared `RATELIMIT_STORAGE_URI`, and restart the application. On the first admin sign-in at `/control-center`, follow the TOTP enrollment steps.
+Before deploying this change to an existing MySQL/MariaDB database, apply `db-init/upgrade-admin-security.sql` and `db-init/upgrade-user-search-index.sql`. Then install dependencies from `requirements.txt`, configure `APP_ENV=production`, `BASE_URL` with the public HTTPS site address, `ADMIN_EMAILS`, a unique `SECRET_KEY`, a 32-character-or-longer `MPESA_CALLBACK_TOKEN`, and a shared `RATELIMIT_STORAGE_URI` such as a private Redis service, and restart the application. On the first admin sign-in at `/control-center`, follow the TOTP enrollment steps.
+
+## Capacity expectations
+
+Thousands of registered accounts do not by themselves imply a crash. Capacity depends on simultaneous requests, database size and connection limits, host resources, and external service latency. The default container has two Gunicorn workers with four threads each and synchronously waits on M-PESA and model-provider requests. Use a managed SQL database, Redis, a reverse proxy/load balancer, metrics and alerts, and scale worker/instance counts within the database connection budget. No representative production load test has been run, so concurrency limits still need to be measured in a staging environment before a large launch.
+
+## Task previews
+
+The three task formats shown on Packages are previews only. No advertiser/video/survey provider or reward payout integration is connected. They are unavailable and their timers/rating controls do not credit the wallet. Do not advertise or accept payment for task earnings until the provider, verification, and payout flows exist and have been tested.

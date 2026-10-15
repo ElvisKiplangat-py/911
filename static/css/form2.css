@@ -102,6 +102,27 @@ input {
     box-shadow: 0 5px 12px rgba(105, 101, 232, .2);
 }
 
+.brand-mark .brand-emblem-window,
+.form-heading .brand-emblem-window {
+    display: inline-block;
+    padding: 0;
+    border-radius: 8px;
+    background: #242424;
+    box-shadow: none;
+}
+
+.brand-mark .brand-emblem-window--nav {
+    width: 42px;
+    height: 38px;
+    flex: 0 0 42px;
+}
+
+.form-heading .brand-emblem-window--mini {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+}
+
 .brand-mark strong {
     font-family: Manrope, "DM Sans", sans-serif;
     font-size: 14px;
@@ -213,6 +234,11 @@ input {
     box-shadow: 0 13px 38px rgba(43, 42, 83, .055);
 }
 
+.mobile-auth-actions,
+.mobile-auth-back {
+    display: none;
+}
+
 .form-heading {
     display: flex;
     align-items: center;
@@ -242,7 +268,8 @@ input {
     font-weight: 600;
 }
 
-.input-box input {
+.input-box input,
+.input-box select {
     display: block;
     width: 100%;
     height: 42px;
@@ -256,9 +283,18 @@ input {
     transition: border-color .15s ease, box-shadow .15s ease;
 }
 
-.input-box input:focus {
+.input-box input:focus,
+.input-box select:focus {
     border-color: var(--primary);
     box-shadow: 0 0 0 3px rgba(105, 101, 232, .12);
+}
+
+.input-box small {
+    display: block;
+    margin-top: 6px;
+    color: #85869a;
+    font-size: 10px;
+    line-height: 1.45;
 }
 
 .input-box input::placeholder {
@@ -473,6 +509,10 @@ input {
     margin-top: 7px;
 }
 
+.auth-shell {
+    min-height: 100vh;
+}
+
 .flash {
     margin: 0 0 14px;
     padding: 10px 12px;
@@ -547,21 +587,23 @@ input {
     }
 
     .topbar {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 13px;
+        align-items: center;
+        flex-direction: row;
     }
 
     .top-actions {
-        width: 100%;
+        display: none;
     }
 
-    .top-actions > * {
-        flex: 1;
+    .auth-shell--mobile-home .brand-panel {
+        min-height: 100vh;
+        min-height: 100svh;
+        justify-content: space-between;
+        padding: max(18px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
     }
 
     .hero-copy {
-        padding: 30px 0 24px;
+        padding: 30px 0 26px;
     }
 
     .hero-copy h1 {
@@ -570,17 +612,84 @@ input {
 
     .trust-strip {
         grid-template-columns: 1fr;
+        gap: 7px;
     }
 
     .trust-strip span {
         min-height: 0;
+        padding: 10px 12px;
     }
 
-    .auth-panel {
-        padding: 14px;
+    .auth-shell--mobile-home .mobile-auth-actions {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin: 0 0 24px;
     }
 
-    .auth-card {
-        padding: 23px 19px;
+    .mobile-auth-link {
+        display: inline-flex;
+        min-height: 48px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--primary);
+        border-radius: 9px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .mobile-auth-link--primary {
+        background: var(--primary);
+        color: #fff;
+    }
+
+    .mobile-auth-link--secondary {
+        background: rgba(255, 255, 255, .75);
+        color: var(--primary-dark);
+    }
+
+    .auth-shell--mobile-home .auth-panel {
+        display: none;
+    }
+
+    .auth-shell--mobile-form .brand-panel {
+        display: none;
+    }
+
+    .auth-shell--mobile-form .auth-panel {
+        display: flex;
+        min-height: 100vh;
+        min-height: 100svh;
+        align-items: flex-start;
+        padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+    }
+
+    .auth-shell--mobile-form .auth-card {
+        width: 100%;
+        max-width: 430px;
+        max-height: none;
+        padding: 20px 18px;
+    }
+
+    .mobile-auth-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0 0 18px;
+        padding: 7px 0;
+        border: 0;
+        background: transparent;
+        color: var(--primary-dark);
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .auth-shell--mobile-form + .site-footer {
+        display: none;
     }
 }

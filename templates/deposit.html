@@ -3,7 +3,7 @@
 {% block title %}Deposit{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261015-payment-choice-required') }}">
 {% endblock %}
 
 {% block page_title %}Deposit{% endblock %}
@@ -20,21 +20,26 @@
         <div>
             <p class="eyebrow">Wallet funding</p>
             <h2>Add funds to your wallet</h2>
-            <p>Choose how you’d like to add funds. M-PESA is available now; card payments are coming soon.</p>
+            <p>{% if current_country_code == 'KE' %}Choose M-PESA, card, or PayPal to add funds. Wallet records are stored in KES.{% else %}Choose card or PayPal to add funds in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>
         </div>
-        <div class="payment-method-badge">
-            <span id="selected-payment-method-symbol" aria-hidden="true">M</span>
+        <div class="payment-method-badge" data-payment-method="">
+            <span id="selected-payment-method-symbol" class="payment-method-badge-icon" aria-hidden="true">
+                <svg class="payment-default-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></svg>
+                <img class="payment-brand-svg brand-mpesa" src="{{ url_for('static', filename='img/payments/mpesa-logo.svg') }}" alt="">
+                <img class="payment-brand-svg brand-card" src="{{ url_for('static', filename='img/payments/visa-current.png') }}" alt="">
+                <img class="payment-brand-svg brand-paypal" src="{{ url_for('static', filename='img/payments/paypal-logo.jpeg') }}" alt="">
+            </span>
             <div>
-                <strong id="selected-payment-method-name">M-PESA</strong>
-                <small id="selected-payment-method-description">Available now</small>
+                <strong id="selected-payment-method-name">Select a payment method</strong>
+                <small id="selected-payment-method-description">Choose one below to continue.</small>
             </div>
         </div>
     </header>
 
     {% if failure_notice %}
-    <div class="payment-alert error" role="alert">
+            <div class="payment-alert error" role="alert">
         <strong>Payment not completed</strong>
-        <span>The M-PESA request was not completed. Check your phone or try again.</span>
+                <span>No funds were added. You can choose a payment method and try again.</span>
     </div>
     {% endif %}
 
@@ -42,10 +47,11 @@
     <div class="payment-pending" role="status" aria-live="polite">
         <span class="pending-spinner" aria-hidden="true"></span>
         <div>
-            <strong>Waiting for M-PESA confirmation</strong>
-            <p>Approve the prompt on +{{ pending_payment.phone }}. We’ll update this page as soon as Safaricom confirms your payment.</p>
+            <strong>Waiting for {{ 'PayPal' if pending_payment.payment_method == 'paypal' else ('Paystack' if pending_payment.payment_method == 'paystack' else 'M-PESA') }} confirmation</strong>
+            <p>{% if pending_payment.payment_method == 'paypal' %}PayPal is processing your payment. Your wallet will update after PayPal confirms it.{% elif pending_payment.payment_method == 'paystack' %}Paystack is processing your card payment. Your wallet updates only after we verify the payment.{% else %}Approve the prompt on +{{ pending_payment.phone }}. We’ll update this page as soon as Safaricom confirms your payment.{% endif %}</p>
+            <small class="payment-pending-expiry">If it is not confirmed, this {{ 'M-PESA' if pending_payment.payment_method == 'mpesa' else pending_payment.payment_method|title }} request is marked failed after {{ '4 minutes' if pending_payment.payment_method == 'mpesa' else '20 minutes' }}. If you were charged, do not pay again; contact support with your receipt or transaction reference.</small>
         </div>
-        <span class="pending-amount">KES {{ "{:,}".format(pending_payment.amount) }}</span>
+        <span class="pending-amount">{{ pending_payment.amount|money }}</span>
     </div>
     {% endif %}
 
@@ -55,7 +61,7 @@
                 <div class="wallet-progress-heading">
                     <div>
                         <span>Your deposit balance</span>
-                        <strong>KES {{ "{:,}".format(wallet.deposit_balance) }}</strong>
+                        <strong>{{ wallet.deposit_balance|money }}</strong>
                     </div>
                     <span class="balance-icon" aria-hidden="true">↗</span>
                 </div>
@@ -64,7 +70,7 @@
                 </div>
                 <div class="wallet-progress-labels">
                     <span>Current balance</span>
-                    <strong>KES {{ "{:,}".format(wallet.deposit_required) }} target</strong>
+                    <strong>{{ wallet.deposit_required|money }} target</strong>
                 </div>
             </section>
 
@@ -105,16 +111,28 @@
             <div id="card-guide-panel" class="method-guide-panel" hidden>
                 <section class="deposit-steps card-guide">
                     <h3>Card payments</h3>
-                    <div class="card-guide-brands" aria-label="Planned card networks">
-                        <span class="card-brand-visa" role="img" aria-label="Visa">VISA</span>
-                        <span class="card-brand-mastercard" role="img" aria-label="Mastercard"><i></i><i></i></span>
+                    <div class="card-guide-brands" aria-label="Card networks accepted by Paystack">
+                        <span class="card-brand-visa" role="img" aria-label="Visa"><img src="{{ url_for('static', filename='img/payments/visa-current.png') }}" alt=""></span>
+                        <span class="card-brand-mastercard-full" role="img" aria-label="Mastercard"><img src="{{ url_for('static', filename='img/payments/mastercard.svg') }}" alt=""></span>
                     </div>
-                    <p>Visa and Mastercard payments will be available here soon. No card details are collected on this page.</p>
+                    <p>Enter the amount here, then Paystack opens its secure checkout for Visa or Mastercard. Card details and any bank verification stay on Paystack.</p>
                 </section>
                 <p class="payment-help card-coming-note">
                     <span aria-hidden="true">i</span>
-                    Choose M-PESA to make a deposit today.
+                    We credit your wallet only after Paystack confirms the exact amount and currency.
                 </p>
+            </div>
+
+            <div id="paypal-guide-panel" class="method-guide-panel" hidden>
+                <section class="deposit-steps paypal-guide">
+                    <h3>How PayPal works</h3>
+                    <ol>
+                        <li><span>1</span><div><strong>Choose an amount in {{ currency_code }}</strong><p>We show the USD checkout amount using the configured exchange quote.</p></div></li>
+                        <li><span>2</span><div><strong>Review it on PayPal</strong><p>Sign in to PayPal and approve the payment on PayPal’s secure checkout page.</p></div></li>
+                        <li><span>3</span><div><strong>Wait for confirmation</strong><p>We verify the completed payment with PayPal before updating your wallet.</p></div></li>
+                    </ol>
+                </section>
+                <p class="payment-help paypal-help"><span aria-hidden="true">i</span>PayPal checkout is charged in USD. The equivalent ledger amount is added to your wallet.</p>
             </div>
         </aside>
 
@@ -128,14 +146,10 @@
             </div>
 
             <div class="payment-method-picker" role="group" aria-label="Choose a deposit payment method">
-                <button class="payment-method-option selected" type="button" data-payment-method="mpesa" aria-pressed="true">
-                    <span class="payment-option-icon mpesa-option-icon" aria-hidden="true">M</span>
-                    <span class="payment-option-copy">
-                        <strong>M-PESA</strong>
-                        <small>STK prompt to your phone</small>
-                    </span>
+                {% if current_country_code == 'KE' %}<button class="payment-method-option mpesa-method-option" type="button" data-payment-method="mpesa" aria-label="M-PESA" aria-pressed="false" {% if pending_payment %}disabled{% endif %}>
+                    <span class="payment-option-icon mpesa-option-icon" aria-hidden="true"><img src="{{ url_for('static', filename='img/payments/mpesa-logo.svg') }}" alt=""></span>
                     <span class="payment-option-status available">Available</span>
-                </button>
+                </button>{% endif %}
                 <button class="payment-method-option card-method-option" type="button" data-payment-method="card" aria-pressed="false" {% if pending_payment %}disabled{% endif %}>
                     <span class="payment-option-icon card-option-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-13 6h4"/></svg>
@@ -143,15 +157,25 @@
                     <span class="payment-option-copy">
                         <strong>Debit or credit card</strong>
                         <small class="card-brand-inline">
-                            <span class="card-brand-visa" role="img" aria-label="Visa">VISA</span>
-                            <span class="card-brand-mastercard" role="img" aria-label="Mastercard"><i></i><i></i></span>
+                            <span class="card-brand-visa" role="img" aria-label="Visa"><img src="{{ url_for('static', filename='img/payments/visa-current.png') }}" alt=""></span>
+                            <span class="card-brand-mastercard" role="img" aria-label="Mastercard"><img src="{{ url_for('static', filename='img/payments/mastercard.svg') }}" alt=""></span>
                         </small>
                     </span>
-                    <span class="payment-option-status coming-soon">Coming soon</span>
+                    <span class="payment-option-status {{ 'available' if paystack_configured else 'coming-soon' }}">{{ 'Available' if paystack_configured else 'Setup needed' }}</span>
+                </button>
+                <button class="payment-method-option paypal-method-option" type="button" data-payment-method="paypal" aria-pressed="false" {% if pending_payment %}disabled{% endif %}>
+                    <span class="payment-option-icon paypal-option-icon" aria-hidden="true"><img src="{{ url_for('static', filename='img/payments/paypal-logo.jpeg') }}" alt=""></span>
+                    <span class="payment-option-copy">
+                        <strong class="paypal-wordmark">Pay<span>Pal</span></strong>
+                        <small>Secure checkout in USD</small>
+                    </span>
+                    <span class="payment-option-status {{ 'available' if paypal_configured else 'coming-soon' }}">{{ 'Available' if paypal_configured else 'Setup needed' }}</span>
                 </button>
             </div>
 
-            <div class="method-panel" id="mpesa-payment-panel">
+            <p class="payment-selection-prompt" id="payment-selection-prompt" role="status">{% if pending_payment %}A deposit is already pending. Wait for its status before starting another deposit.{% else %}Select a payment method above to see the deposit options.{% endif %}</p>
+
+            <div class="method-panel" id="mpesa-payment-panel" hidden>
                 <form
                     class="deposit-form"
                     id="deposit-form"
@@ -161,16 +185,17 @@
                     data-page-url="{{ url_for('deposit') }}"
                     data-pending-payment-id="{{ pending_payment.id if pending_payment else '' }}"
                 >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <label for="deposit-amount">Amount to deposit</label>
                     <div class="deposit-input">
-                        <span>KES</span>
+                        <span>{{ currency_code }}</span>
                         <input
                             id="deposit-amount"
                             name="amount"
                             type="number"
-                            min="50"
+                            min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}"
                             step="1"
-                            value="{{ wallet.amount_needed if wallet.amount_needed else wallet.deposit_required }}"
+                            value="{{ suggested_deposit_display if suggested_deposit_display is not none else suggested_deposit_amount }}"
                             required
                         >
                     </div>
@@ -186,7 +211,7 @@
                         value="{{ ('+' ~ pending_payment.phone) if pending_payment else '' }}"
                         required
                     >
-                    <p class="deposit-note">You’ll receive an STK push on this phone. Minimum deposit is KES 50.</p>
+                    <p class="deposit-note">You’ll receive an STK push on this phone. Minimum deposit is {{ minimum_deposit|money }}.</p>
                     <p class="deposit-message {{ 'pending' if pending_payment else '' }}" id="deposit-message" role="status" aria-live="polite">{% if pending_payment %}Checking payment status…{% endif %}</p>
                     <button type="submit" {% if pending_payment %}disabled{% endif %}>
                         {% if pending_payment %}Waiting for confirmation…{% else %}Send M-PESA prompt{% endif %}
@@ -195,39 +220,56 @@
             </div>
 
             <section class="card-method-panel" id="card-payment-panel" aria-labelledby="card-panel-title" hidden>
-                <div class="card-preview" role="img" aria-label="Preview of a Sky View payment card with masked number and Visa and Mastercard marks">
-                    <div class="card-preview-header">
-                        <span class="card-preview-brand">SKY VIEW <small>WALLET</small></span>
-                        <svg class="card-chip" viewBox="0 0 38 29" aria-hidden="true">
-                            <rect x="1" y="1" width="36" height="27" rx="6" />
-                            <path d="M13 1v27M25 1v27M1 10h12m-12 9h12m12-9h12m-12 9h12M13 10h12m-12 9h12" />
-                        </svg>
-                        <span class="card-contactless" aria-hidden="true">)))</span>
-                    </div>
-                    <p class="card-preview-number" aria-label="Card number hidden">•••• &nbsp;•••• &nbsp;•••• &nbsp;••••</p>
-                    <div class="card-preview-footer">
-                        <div class="card-preview-holder">
-                            <span>Cardholder</span>
-                            <strong>YOUR NAME</strong>
-                        </div>
-                        <div class="card-preview-expiry">
-                            <span>Expires</span>
-                            <strong>MM/YY</strong>
-                        </div>
-                        <div class="card-brand-row" aria-label="Visa and Mastercard">
-                            <span class="card-brand-visa" role="img" aria-label="Visa">VISA</span>
-                            <span class="card-brand-mastercard" role="img" aria-label="Mastercard"><i></i><i></i></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-coming-message" role="status">
-                    <span class="card-coming-icon" aria-hidden="true">⌁</span>
+                <div class="card-provider-heading">
+                    <span class="card-provider-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.8 20 6v5.2c0 5.1-3.5 8.3-8 10-4.5-1.7-8-4.9-8-10V6l8-3.2Z"/><path d="m8.3 12.2 2.3 2.3 5.2-5.3"/></svg></span>
                     <div>
-                        <h4 id="card-panel-title">Card payments are coming soon</h4>
-                        <p>We’re preparing card deposits. You can use M-PESA to fund your wallet in the meantime.</p>
+                        <h4 id="card-panel-title">Secure card checkout with Paystack</h4>
+                        <p>Paystack collects your card details on its secure checkout page. We never see or store your card number or PIN.</p>
                     </div>
                 </div>
-                <button class="card-coming-button" type="button" disabled>Card deposits coming soon</button>
+                <form class="deposit-form" id="paystack-deposit-form" method="POST" action="{{ url_for('initialize_paystack_payment') }}"
+                    data-initialize-url="{{ url_for('initialize_paystack_payment') }}"
+                    data-configured="{{ 'true' if paystack_configured else 'false' }}"
+                    data-minimum="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}"
+                    data-display-currency="{{ currency_code }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label for="paystack-deposit-amount">Amount to add to your wallet</label>
+                    <div class="deposit-input">
+                        <span>{{ currency_code }}</span>
+                        <input id="paystack-deposit-amount" name="amount" type="number" min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}" step="{{ '0.01' if currency_code == 'USD' else '1' }}" value="{{ suggested_deposit_display if suggested_deposit_display is not none else suggested_deposit_amount }}" required {% if not paystack_configured or pending_payment %}disabled{% endif %}>
+                    </div>
+                    <p class="deposit-note">Minimum deposit is {{ minimum_deposit|money }}. Paystack checkout uses {{ currency_code }}; wallet records remain in KES.</p>
+                    <p class="deposit-message" id="paystack-deposit-message" role="status" aria-live="polite">{% if not paystack_configured %}Paystack test mode is not ready yet. The administrator must add a test secret key{% if currency_code == 'USD' %}, enable USD card payments, and set the KES-to-USD rate{% endif %}.{% elif pending_payment %}Finish or check the pending deposit before starting another payment.{% endif %}</p>
+                    <button type="submit" id="paystack-deposit-submit" {% if not paystack_configured or pending_payment %}disabled{% endif %}>{% if paystack_configured %}Continue to secure card checkout{% else %}Paystack setup needed{% endif %}</button>
+                </form>
+            </section>
+
+            <section class="paypal-method-panel" id="paypal-payment-panel" aria-labelledby="paypal-panel-title" hidden>
+                <div class="paypal-panel-heading">
+                    <span class="paypal-mark" aria-hidden="true"><img src="{{ url_for('static', filename='img/payments/paypal-logo.jpeg') }}" alt=""></span>
+                    <div><h4 id="paypal-panel-title">Pay securely with PayPal</h4><p>You’ll approve the payment on PayPal. We never ask for your PayPal password here.</p></div>
+                </div>
+                <form class="deposit-form" id="paypal-deposit-form" method="POST" action="{{ url_for('create_paypal_order') }}"
+                    data-order-url="{{ url_for('create_paypal_order') }}"
+                    data-kes-per-usd="{{ paypal_kes_per_usd }}"
+                    data-configured="{{ 'true' if paypal_configured else 'false' }}"
+                    data-minimum="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}"
+                    data-display-currency="{{ currency_code }}"
+                    data-display-rate="{{ kes_per_usd_display }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label for="paypal-deposit-amount">Amount to add to your wallet</label>
+                    <div class="deposit-input">
+                        <span>{{ currency_code }}</span>
+                        <input id="paypal-deposit-amount" name="amount" type="number" min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}" step="{{ '0.01' if currency_code == 'USD' else '1' }}" value="{{ suggested_deposit_display if suggested_deposit_display is not none else suggested_deposit_amount }}" required {% if not paypal_configured or pending_payment or (currency_code == 'USD' and not usd_display_ready) %}disabled{% endif %}>
+                    </div>
+                    <div class="paypal-quote" aria-live="polite">
+                        <span>Approximate PayPal charge</span>
+                        <strong id="paypal-usd-quote">{% if paypal_configured %}USD —{% else %}Setup required{% endif %}</strong>
+                    </div>
+                    <p class="deposit-note">Minimum deposit is {{ minimum_deposit|money }}. PayPal charges in USD; the wallet receives the equivalent value in KES.</p>
+                    <p class="deposit-message" id="paypal-deposit-message" role="status" aria-live="polite">{% if not paypal_configured %}PayPal sandbox credentials and a KES-per-USD quote must be added to the server settings before checkout is enabled.{% elif pending_payment %}Finish or check the pending deposit before starting another payment.{% endif %}</p>
+                    <button type="submit" id="paypal-deposit-submit" {% if not paypal_configured or pending_payment %}disabled{% endif %}>{% if paypal_configured %}Continue to PayPal{% else %}PayPal setup needed{% endif %}</button>
+                </form>
             </section>
         </section>
     </div>

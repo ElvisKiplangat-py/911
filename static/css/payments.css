@@ -88,6 +88,11 @@
     background: #f4fbf7;
 }
 
+.payment-method-badge[data-payment-method=""] {
+    border-color: var(--line-strong);
+    background: var(--panel);
+}
+
 .payment-method-badge > span {
     display: grid;
     width: 34px;
@@ -97,6 +102,61 @@
     background: #20a873;
     color: white;
     font-weight: 800;
+}
+
+.payment-method-badge-icon {
+    padding: 4px;
+    background: #e9f8ef;
+}
+
+.payment-method-badge[data-payment-method=""] .payment-method-badge-icon {
+    background: var(--panel-soft);
+    color: var(--muted);
+}
+
+.payment-default-icon {
+    display: none;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+
+.payment-method-badge[data-payment-method="mpesa"] .payment-method-badge-icon {
+    box-sizing: border-box;
+    width: 124px;
+    height: 66px;
+    flex: 0 0 124px;
+    padding: 2px;
+    background: transparent;
+}
+
+.payment-method-badge[data-payment-method="mpesa"] small {
+    margin-top: 0;
+}
+
+.payment-method-badge[data-payment-method="mpesa"] #selected-payment-method-name {
+    display: none;
+}
+
+.payment-brand-svg {
+    display: none;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.payment-method-badge[data-payment-method=""] .payment-default-icon {
+    display: block;
+}
+
+.payment-method-badge[data-payment-method="mpesa"] .brand-mpesa,
+.payment-method-badge[data-payment-method="card"] .brand-card,
+.payment-method-badge[data-payment-method="paypal"] .brand-paypal {
+    display: block;
 }
 
 .payment-method-badge strong,
@@ -122,7 +182,15 @@
 }
 
 .payment-method-badge.card > span {
-    background: linear-gradient(145deg, #847fff, #5753d7);
+    background: #f0efff;
+}
+
+.payment-method-badge.card > .payment-method-badge-icon {
+    box-sizing: border-box;
+    width: 52px;
+    height: 34px;
+    flex: 0 0 52px;
+    padding: 3px;
 }
 
 .payment-method-badge.card strong {
@@ -133,9 +201,37 @@
     color: #7773b3;
 }
 
+.payment-method-badge.paypal {
+    border-color: #d9e3f6;
+    background: #f3f7ff;
+}
+
+.payment-method-badge.paypal > span,
+.paypal-option-icon {
+    background: #edf6ff;
+}
+
+.payment-method-badge.paypal strong {
+    color: #164879;
+}
+
+.paypal-wordmark {
+    color: #003087;
+    font-style: italic;
+    letter-spacing: -.025em;
+}
+
+.paypal-wordmark span {
+    color: #009cde;
+}
+
+.payment-method-badge.paypal small {
+    color: #587b9d;
+}
+
 .deposit-form-card .payment-method-picker {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
     margin: 0 0 20px;
 }
@@ -168,6 +264,21 @@
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
+.payment-selection-prompt {
+    margin: 0;
+    padding: 18px 16px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 9px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.payment-selection-prompt[hidden] {
+    display: none;
+}
+
 .payment-method-option:focus-visible {
     outline: 3px solid color-mix(in srgb, var(--primary) 28%, transparent);
     outline-offset: 2px;
@@ -185,7 +296,40 @@
 }
 
 .mpesa-option-icon {
-    background: linear-gradient(145deg, #26b77d, #128657);
+    box-sizing: border-box;
+    width: 112px;
+    height: 60px;
+    border: 0;
+    background: transparent;
+}
+
+.payment-method-option[data-payment-method="mpesa"] {
+    min-height: 96px;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 20px 12px 12px;
+}
+
+.payment-method-option[data-payment-method="mpesa"] .payment-option-copy {
+    display: none;
+}
+
+.payment-option-icon img {
+    display: block;
+    width: 25px;
+    height: 25px;
+    object-fit: contain;
+}
+
+.mpesa-option-icon img,
+.payment-method-badge[data-payment-method="mpesa"] .brand-mpesa {
+    width: 100%;
+    height: 100%;
+}
+
+.paypal-option-icon {
+    border: 1px solid #d6e8fb;
+    background: #edf6ff;
 }
 
 .card-option-icon {
@@ -264,56 +408,37 @@
 .card-brand-visa {
     display: inline-flex;
     align-items: center;
-    color: #1646a0;
-    font-family: Arial, sans-serif;
-    font-size: 14px;
-    font-style: italic;
-    font-weight: 900;
-    letter-spacing: -.09em;
-    line-height: 1;
+    width: 42px;
+    height: 24px;
+    flex: 0 0 auto;
+}
+
+.card-brand-visa img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 .card-brand-mastercard {
     position: relative;
     display: inline-block;
     width: 34px;
-    height: 22px;
+    height: 24px;
     flex: 0 0 34px;
 }
 
-.card-brand-mastercard i {
-    position: absolute;
-    top: 2px;
-    width: 19px;
-    height: 19px;
-    border-radius: 50%;
-}
-
-.card-brand-mastercard i:first-child {
-    left: 1px;
-    background: #eb001b;
-}
-
-.card-brand-mastercard i:last-child {
-    right: 1px;
-    background: #f79e1b;
-}
-
-.card-brand-mastercard::after {
-    position: absolute;
-    top: 2px;
-    left: 14px;
-    z-index: 1;
-    width: 6px;
-    height: 19px;
-    border-radius: 50%;
-    background: #ff5f00;
-    content: "";
+.card-brand-mastercard img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 .method-panel[hidden],
 .method-guide-panel[hidden],
-.card-method-panel[hidden] {
+.card-method-panel[hidden],
+.paypal-method-panel[hidden] {
     display: none !important;
 }
 
@@ -330,11 +455,73 @@
     margin-bottom: 9px;
 }
 
+.card-guide .card-brand-visa {
+    width: 116px;
+    height: 73px;
+}
+
+.card-brand-mastercard-full {
+    display: inline-flex;
+    width: 78px;
+    height: 68px;
+    flex: 0 0 auto;
+}
+
+.card-brand-mastercard-full img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
 .card-guide > p {
     margin: 0;
     color: var(--muted);
     font-size: 11px;
     line-height: 1.6;
+}
+
+.paypal-guide ol {
+    display: grid;
+    gap: 14px;
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.paypal-guide li {
+    display: grid;
+    grid-template-columns: 25px minmax(0, 1fr);
+    gap: 10px;
+}
+
+.paypal-guide li > span {
+    display: grid;
+    width: 25px;
+    height: 25px;
+    place-items: center;
+    border-radius: 50%;
+    background: #e8f1fc;
+    color: #164c7c;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.paypal-guide li strong {
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.paypal-guide li p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.paypal-help {
+    border-color: #dce6f5;
+    background: #f7faff;
+    color: #4d6d8b;
 }
 
 .card-coming-note {
@@ -350,8 +537,121 @@
 
 .card-method-panel {
     display: grid;
-    justify-items: center;
-    gap: 17px;
+    gap: 16px;
+}
+
+.card-provider-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 15px;
+    border: 1px solid #dce6f5;
+    border-radius: 11px;
+    background: #f7faff;
+}
+
+.card-provider-icon {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    place-items: center;
+    border: 1px solid #d6e8fb;
+    border-radius: 10px;
+    background: #edf6ff;
+    color: #164879;
+}
+
+.card-provider-icon svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.card-provider-heading h4 {
+    margin: 0;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.card-provider-heading p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.paypal-method-panel {
+    display: grid;
+    gap: 16px;
+}
+
+.paypal-panel-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 15px;
+    border: 1px solid #dce6f5;
+    border-radius: 11px;
+    background: #f7faff;
+}
+
+.paypal-mark,
+.paypal-confirm-icon {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 10px;
+    border: 1px solid #d6e8fb;
+    background: #edf6ff;
+}
+
+.paypal-mark img {
+    width: 25px;
+    height: 25px;
+    object-fit: contain;
+}
+
+.paypal-mark {
+    width: 38px;
+    height: 38px;
+}
+
+.paypal-panel-heading h4 {
+    margin: 0;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.paypal-panel-heading p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.paypal-quote {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel-soft);
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.paypal-quote strong {
+    color: #154c7d;
+    font-size: 13px;
+    font-weight: 750;
 }
 
 .card-preview {
@@ -476,7 +776,8 @@
 }
 
 .card-brand-row .card-brand-visa {
-    font-size: 17px;
+    width: 48px;
+    height: 27px;
 }
 
 .card-coming-message {
@@ -574,6 +875,14 @@
 
 .payment-pending p {
     margin-top: 3px;
+}
+
+.payment-pending-expiry {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.5;
 }
 
 .pending-amount {
@@ -917,16 +1226,15 @@
     text-decoration: none;
 }
 
-.success-brand > span {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    place-items: center;
-    border-radius: 10px;
-    background: linear-gradient(145deg, #8b87ff, #5d59df);
-    color: #fff;
-    font-size: 14px;
-    font-weight: 800;
+.success-brand-image {
+    display: block;
+    width: 170px;
+    height: 60px;
+    object-fit: cover;
+    object-position: center;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #242424;
 }
 
 .success-brand strong {
@@ -966,6 +1274,12 @@
     background: #22a56f;
 }
 
+.success-status strong {
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+}
+
 .success-mark {
     display: grid;
     width: 78px;
@@ -976,6 +1290,19 @@
     border-radius: 50%;
     background: #e2f6ea;
     animation: success-pop .45s cubic-bezier(.2, .8, .3, 1.2) both;
+}
+
+.paypal-confirm-icon {
+    width: 66px;
+    height: 66px;
+    margin: 22px auto 17px;
+    border-radius: 18px;
+}
+
+.paypal-confirm-icon img {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
 }
 
 .success-mark svg {
@@ -1012,6 +1339,10 @@
     color: #26263a;
     font-weight: 700;
     white-space: nowrap;
+}
+
+.success-summary.error {
+    color: #b44d5a;
 }
 
 .success-details {
@@ -1087,6 +1418,29 @@
     background: #1d835a;
     color: #fff;
     text-decoration: none;
+}
+
+.paypal-check-button {
+    width: 100%;
+    margin-top: 20px;
+    cursor: pointer;
+}
+
+.paypal-check-button:disabled {
+    cursor: wait;
+    opacity: .7;
+}
+
+.paypal-back-link {
+    width: 100%;
+    margin-top: 9px;
+}
+
+.payment-check-note {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #fff8e7;
+    color: #80632a;
 }
 
 .success-secondary {
@@ -1226,6 +1580,11 @@
         margin-bottom: 16px;
     }
 
+    .success-brand-image {
+        width: 154px;
+        height: 54px;
+    }
+
     .success-card {
         padding: 26px 18px;
         border-radius: 14px;
@@ -1253,4 +1612,94 @@
     .success-mark {
         animation: none;
     }
+}
+
+body.dark-mode .payment-hero {
+    border-color: var(--line);
+    background: var(--panel);
+}
+
+body.dark-mode .payment-method-option.selected {
+    border-color: #777777;
+    background: #111111;
+    box-shadow: 0 0 0 1px #3a3a3a;
+}
+
+body.dark-mode .payment-method-badge,
+body.dark-mode .payment-method-badge.card,
+body.dark-mode .payment-method-badge.paypal,
+body.dark-mode .card-provider-heading,
+body.dark-mode .paypal-panel-heading,
+body.dark-mode .paypal-help,
+body.dark-mode .card-coming-note,
+body.dark-mode .card-coming-message,
+body.dark-mode .payment-pending,
+body.dark-mode .payment-help {
+    border-color: var(--line);
+    background: var(--panel-soft);
+    color: var(--muted);
+}
+
+body.dark-mode .payment-method-badge strong,
+body.dark-mode .payment-method-badge.card strong,
+body.dark-mode .payment-method-badge.paypal strong,
+body.dark-mode .paypal-quote strong,
+body.dark-mode .card-coming-message h4,
+body.dark-mode .card-coming-icon,
+body.dark-mode .payment-method-option .payment-option-status.coming-soon {
+    color: var(--ink);
+}
+
+body.dark-mode .payment-method-badge > span,
+body.dark-mode .payment-method-badge.card > span,
+body.dark-mode .payment-method-badge.paypal > span,
+body.dark-mode .card-provider-icon,
+body.dark-mode .paypal-mark,
+body.dark-mode .paypal-confirm-icon,
+body.dark-mode .card-coming-icon {
+    border-color: var(--line-strong);
+    background: #202020;
+}
+
+body.dark-mode .payment-pending-expiry {
+    color: var(--muted);
+}
+
+body.dark-mode .card-option-icon {
+    background: #303030;
+}
+
+body.dark-mode .card-preview {
+    border-color: #393939;
+    background: linear-gradient(135deg, #080808 0%, #202020 100%);
+    box-shadow: none;
+}
+
+body.dark-mode .wallet-progress-card .meter-track > span {
+    background: #a6a6a6;
+}
+
+body.dark-mode .payment-help > span,
+body.dark-mode .deposit-steps li > span {
+    border-color: var(--line-strong);
+    background: #202020;
+    color: var(--ink);
+}
+
+body.dark-mode .deposit-form-card .deposit-form button {
+    border-color: #d8d8d8;
+    background: #d8d8d8;
+    color: #080808;
+}
+
+body.dark-mode .deposit-form-card .deposit-form button:hover {
+    border-color: #ffffff;
+    background: #ffffff;
+    color: #000000;
+}
+
+body.dark-mode .deposit-form-card .deposit-form input:focus,
+body.dark-mode .deposit-form-card .deposit-input:focus-within {
+    border-color: #707070;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, .07);
 }

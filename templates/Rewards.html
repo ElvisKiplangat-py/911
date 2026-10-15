@@ -1,65 +1,62 @@
 {% extends "base.html" %}
 
-{% block title %}Rewards{% endblock %}
+{% block title %}Earnings & Rewards{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
 {% endblock %}
 
-{% block page_title %}Rewards{% endblock %}
+{% block page_title %}Earnings & Rewards{% endblock %}
 
 {% block content %}
 <section class="rewards-page">
     <div class="rewards-hero">
         <div>
-            <p class="eyebrow">Wallet rewards</p>
-            <h2>Choose an earning package</h2>
-            <p>Simple reward tiers for members who want clearer cashback targets and withdrawal milestones.</p>
+            <p class="eyebrow">How you can earn</p>
+            <h2>Clear steps</h2>
+            <p>Money is credited only for an approved task or a qualifying referral. Buying a package guarantees daily rewards</p>
         </div>
-        <strong>KES 0 active earnings</strong>
+        <a class="primary-link" href="{{ url_for('packages') }}">View task access options</a>
     </div>
 
     <div class="reward-grid">
         <article class="reward-card">
-            <span>Starter</span>
-            <h3>WhatsApp Earn</h3>
-            <strong>KES 6,000</strong>
-            <p>Entry package for first-time members and referral testing.</p>
-            <a href="{{ url_for('packages') }}">View Package</a>
+            <span>Task rewards</span>
+            <h3>Complete a task for your pass</h3>
+            <strong>{{ packages['whatsapp-earn'].reward|money }} · {{ packages['authorized-agent'].reward|money }} · {{ packages['investment-plan'].reward|money }} per approved task</strong>
+            <p>Your pass decides which tasks you can submit: {{ packages['whatsapp-earn'].price|money }} pass tasks pay {{ packages['whatsapp-earn'].reward|money }}, {{ packages['authorized-agent'].price|money }} pass tasks pay {{ packages['authorized-agent'].reward|money }}, and {{ packages['investment-plan'].price|money }} pass tasks pay {{ packages['investment-plan'].reward|money }}. The task shows its reward before you start. An admin reviews your work, and approved rewards are credited to your wallet.</p>
         </article>
         <article class="reward-card featured">
-            <span>Popular</span>
-            <h3>Authorized Agent</h3>
-            <strong>KES 12,500</strong>
-            <p>Higher cashback ceiling with agent-level activity tracking.</p>
-            <a href="{{ url_for('packages') }}">View Package</a>
+            <span>Agent referral reward</span>
+            <h3>Invite a new member</h3>
+            <strong>{{ referral_reward_amount|money }} each</strong>
+            <p>Only approved agents can share referral codes. When the invited member makes their first successful deposit, {{ referral_reward_amount|money }} is credited to each person’s wallet.</p>
         </article>
         <article class="reward-card">
-            <span>Growth</span>
-            <h3>Investment Plan</h3>
-            <strong>KES 25,000</strong>
-            <p>For members building long-term wallet and referral rewards.</p>
-            <a href="{{ url_for('packages') }}">View Package</a>
+            <span>Package fee</span>
+            <h3>Task Board Pass</h3>
+            <strong>From {{ packages['whatsapp-earn'].price|money }}</strong>
+            <p>This is a one-time access fee, not a deposit or reward. Higher-priced passes unlock higher-paying tasks. Tasks may be unavailable, and there is no guarantee you will earn back the pass fee.</p>
         </article>
     </div>
 
     <section class="rules-panel">
         <div class="panel-heading">
-            <h3>Reward Rules</h3>
-            <span>Transparent claiming</span>
+            <h3>Before you buy or start</h3>
+            <span>Simple rules</span>
         </div>
         <div class="rules-list">
             <article>
-                <strong>1. Fund deposit wallet</strong>
-                <p>Your deposit balance must meet the required percentage before a cashback claim is released.</p>
+                <strong>Tasks may not always be available</strong>
+                <p>Only tasks currently listed on the task board can be completed. Each one shows its reward and instructions before you start.</p>
             </article>
             <article>
-                <strong>2. Keep referrals verified</strong>
-                <p>Referral rewards count after invited members complete registration and eligible account activity.</p>
+                <strong>Work is reviewed before payment</strong>
+                <p>Submitting proof does not guarantee approval. The reward is added to your wallet only if the admin approves the work.</p>
             </article>
             <article>
-                <strong>3. Withdraw with code</strong>
-                <p>Withdrawal codes protect reward payouts and help keep wallet transactions traceable.</p>
+                <strong>Agent access is a separate application</strong>
+                <p>The Agent Program fee is {{ agent_program_fee|money }}. Payment lets you apply; you receive agent access and a referral code only after admin approval.</p>
             </article>
         </div>
     </section>

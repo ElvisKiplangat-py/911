@@ -1,0 +1,42 @@
+input.country-search {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 41px;
+    margin: 0 0 8px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong, var(--line, #dedfea));
+    border-radius: 9px;
+    background: var(--panel, #fff);
+    color: var(--ink, #26263a);
+    font: inherit;
+    font-size: 13px;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+input.country-search:focus {
+    border-color: var(--primary, #6965e8);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #6965e8) 12%, transparent);
+}
+
+input.country-search::placeholder {
+    color: var(--soft-muted, #9293a5);
+}
+
+.country-search-status {
+    display: block;
+    min-height: 0;
+    margin: -3px 0 8px;
+    color: var(--muted, #77788c);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.country-search-status:empty {
+    display: none;
+}
+
+.country-search-status[data-no-results="true"] {
+    color: var(--red, #e06875);
+}

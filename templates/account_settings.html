@@ -3,7 +3,7 @@
 {% block title %}Account Settings{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
 {% endblock %}
 
 {% block page_title %}Account Settings{% endblock %}
@@ -36,6 +36,14 @@
             <input type="text" value="{{ current_user.full_name }}" readonly>
             <label>Email Address</label>
             <input type="email" value="{{ current_user.email }}" readonly>
+            <label>Country set at registration</label>
+            <input type="text" value="{{ dict(countries).get(current_user.country_code, 'Not selected') }}" readonly>
+            <label>Display currency</label>
+            <input type="text" value="{{ currency_code }}" readonly>
+            <p class="password-change-hint">Your country is checked against your network location during registration and cannot be changed here. Contact support if it was detected incorrectly.</p>
+            {% if current_user.country_code != 'KE' and not usd_display_ready %}
+            <p class="password-change-hint">USD display needs a KES-per-USD exchange quote in the server settings.</p>
+            {% endif %}
         </article>
 
         <article class="settings-card">
@@ -43,6 +51,7 @@
             <p class="password-change-intro">Use your current password to securely update your sign-in details. If you use Google sign-in and have not set a password, <a href="{{ url_for('form2', next='forgot') }}">request a password reset</a> first.</p>
             <form class="password-change-form" method="post" action="{{ url_for('account_settings') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="password">
                 <label for="current-password">Current Password</label>
                 <input id="current-password" type="password" name="current_password" autocomplete="current-password" required>
 

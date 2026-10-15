@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <title>Confirming card payment · Sky View Agency</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261015-business-logo-v2') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
+</head>
+<body class="payment-success-body">
+    <main class="success-shell">
+        <a class="success-brand" href="{{ url_for('dashboard') }}" aria-label="Sky View Agency home">
+            <img class="success-brand-image" src="{{ url_for('static', filename='logo.jpeg') }}" alt="Sky View Agency">
+        </a>
+        <section class="success-card" id="paystack-confirmation" aria-labelledby="paystack-confirm-title"
+            data-payment-id="{{ payment.id }}"
+            data-reference="{{ reference }}"
+            data-verify-url="{{ verify_url }}"
+            data-csrf-token="{{ csrf_token }}">
+            <div class="success-status"><span></span><strong id="paystack-confirm-status">Secure payment check</strong></div>
+            <div class="pending-spinner" aria-hidden="true" style="width:42px;height:42px;margin:24px auto;border-width:3px;"></div>
+            <h1 id="paystack-confirm-title">Confirming your card payment</h1>
+            <p class="success-summary" id="paystack-confirm-message" role="status" aria-live="polite">
+                We’re checking the payment directly with Paystack. Your wallet is credited only after confirmation.
+            </p>
+            <dl class="success-details">
+                <div><dt>Wallet deposit</dt><dd>{{ payment.amount|money }}</dd></div>
+                <div><dt>Payment method</dt><dd>Paystack card</dd></div>
+                <div><dt>Checkout currency</dt><dd>{{ payment.provider_currency }} {{ payment.provider_amount }}</dd></div>
+                <div><dt>Payment reference</dt><dd>{{ payment.checkout_request_id }}</dd></div>
+            </dl>
+            <button class="success-primary" id="paystack-check-button" type="button" style="margin-top:22px;border:0;cursor:pointer;">Check payment status</button>
+            <a class="success-secondary" href="{{ url_for('dashboard') }}">Back to wallet</a>
+        </section>
+        <p class="success-support">Need help? <a href="{{ url_for('support') }}">Contact support</a></p>
+    </main>
+    <script>
+        (() => {
+            const card = document.getElementById('paystack-confirmation');
+            const message = document.getElementById('paystack-confirm-message');
+            const status = document.getElementById('paystack-confirm-status');
+            const button = document.getElementById('paystack-check-button');
+            const attemptsLimit = 15;
+            let attempts = 0;
+            let checking = false;
+
+            const checkPayment = async () => {
+                if (checking) return;
+                checking = true;
+                attempts += 1;
+                button.disabled = true;
+                button.textContent = 'Checking with Paystack…';
+                message.textContent = 'We’re checking the transaction securely. Do not pay again while this check is running.';
+                try {
+                    const response = await fetch(card.dataset.verifyUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-Token': card.dataset.csrfToken
+                        },
+                        body: JSON.stringify({
+                            payment_id: Number(card.dataset.paymentId),
+                            reference: card.dataset.reference
+                        })
+                    });
+                    const result = await response.json();
+                    if (result.status === 'paid' && result.redirect_url) {
+                        window.location.assign(result.redirect_url);
+                        return;
+                    }
+                    if (result.status === 'failed' && result.redirect_url) {
+                        window.location.assign(result.redirect_url);
+                        return;
+                    }
+                    if (result.status === 'review') {
+                        status.textContent = 'Payment needs a manual check';
+                        message.textContent = result.message;
+                        message.classList.add('error');
+                        button.textContent = 'Check again';
+                        button.disabled = false;
+                        checking = false;
+                        return;
+                    }
+                    if (!response.ok && response.status !== 202 && response.status !== 502) {
+                        throw new Error(result.error || 'Could not check the payment.');
+                    }
+                    status.textContent = 'Payment confirmation pending';
+                    message.textContent = result.message || 'Paystack has not confirmed the payment yet. We’ll check again shortly.';
+                    if (attempts < attemptsLimit) {
+                        setTimeout(() => {
+                            checking = false;
+                            checkPayment();
+                        }, 5000);
+                        return;
+                    }
+                    button.textContent = 'Check again';
+                    button.disabled = false;
+                } catch (error) {
+                    status.textContent = 'We could not reach Paystack';
+                    message.textContent = error.message || 'Your payment has not been marked as successful. Please try checking again.';
+                    button.textContent = 'Try again';
+                    button.disabled = false;
+                }
+                checking = false;
+            };
+
+            button.addEventListener('click', () => {
+                if (attempts >= attemptsLimit) attempts = 0;
+                checkPayment();
+            });
+            checkPayment();
+        })();
+    </script>
+</body>
+</html>

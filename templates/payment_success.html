@@ -5,14 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#ffffff">
     <title>Deposit successful · Sky View Agency</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css') }}">
-    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261015-business-logo-v2') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body class="payment-success-body">
     <main class="success-shell">
         <a class="success-brand" href="{{ url_for('dashboard') }}" aria-label="Sky View Agency home">
-            <span>S</span>
-            <strong>Sky View Agency</strong>
+            <img class="success-brand-image" src="{{ url_for('static', filename='logo.jpeg') }}" alt="Sky View Agency">
         </a>
 
         <section class="success-card" aria-labelledby="success-title">
@@ -30,18 +29,18 @@
             <h1 id="success-title">Deposit successful</h1>
             <p class="success-summary">
                 We’ve received your deposit of
-                <strong>KES {{ "{:,}".format(payment.amount) }}</strong>.
+                <strong>{{ payment.amount|money }}</strong>.
                 Your wallet activity has been updated.
             </p>
 
             <dl class="success-details">
                 <div>
                     <dt>Amount</dt>
-                    <dd>KES {{ "{:,}".format(payment.amount) }}</dd>
+                    <dd>{{ payment.amount|money }}</dd>
                 </div>
                 <div>
-                    <dt>Phone number</dt>
-                    <dd>+{{ payment.phone }}</dd>
+                    <dt>{{ 'Phone number' if payment.payment_method == 'mpesa' else 'Payment method' }}</dt>
+                    <dd>{{ '+' ~ payment.phone if payment.payment_method == 'mpesa' else ('PayPal' if payment.payment_method == 'paypal' else 'Paystack card') }}</dd>
                 </div>
                 <div>
                     <dt>Date and time</dt>
@@ -49,8 +48,14 @@
                 </div>
                 <div>
                     <dt>Confirmation reference</dt>
-                    <dd>{{ payment.mpesa_receipt_number or ('SVA-' ~ payment.id) }}</dd>
+                    <dd>{{ payment.provider_reference if payment.payment_method in ['paypal', 'paystack'] else (payment.mpesa_receipt_number or ('SVA-' ~ payment.id)) }}</dd>
                 </div>
+                {% if payment.payment_method in ['paypal', 'paystack'] %}
+                <div>
+                    <dt>{{ 'PayPal charge' if payment.payment_method == 'paypal' else 'Card charge' }}</dt>
+                    <dd>{{ payment.provider_currency }} {{ payment.provider_amount }}</dd>
+                </div>
+                {% endif %}
             </dl>
 
             <div class="success-actions">

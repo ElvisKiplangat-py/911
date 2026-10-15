@@ -1,4 +1,5 @@
 const authForm = document.querySelector("form");
+const authShell = document.querySelector(".auth-shell");
 const passwordInput = document.getElementById("password");
 const confirmPasswordInput = document.getElementById("confirmPassword");
 const passwordMessage = document.getElementById("password-message");
@@ -28,6 +29,8 @@ const visualMessages = {
     // SHOW SECTION LOGIC
     function showSection(section) {
     document.getElementById("formAction").value = section;
+    authShell.classList.remove("auth-shell--mobile-home");
+    authShell.classList.add("auth-shell--mobile-form");
     const sections = ["register", "login", "forgot"];
     
     sections.forEach(s => {
@@ -37,7 +40,7 @@ const visualMessages = {
 
         // IMPORTANT FIX: Disable inputs in hidden sections 
         // This prevents the browser from sending 3 different "email" values
-        const inputs = div.querySelectorAll("input");
+        const inputs = div.querySelectorAll("input, select, textarea");
         inputs.forEach(input => {
             if (isCurrent) {
                 input.removeAttribute("disabled");
@@ -57,6 +60,15 @@ const visualMessages = {
     const message = visualMessages[section] || visualMessages.register;
     visualTitle.textContent = message.title;
     visualText.textContent = message.text;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function showMobileHome() {
+    authShell.classList.remove("auth-shell--mobile-form");
+    authShell.classList.add("auth-shell--mobile-home");
+    visualTitle.textContent = "Claim cashback with a clear deposit wallet.";
+    visualText.textContent = "Track claimable cashback, required deposits, and wallet balance from one simple account.";
+    window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function setReferralMessage(message, type) {
@@ -197,12 +209,21 @@ async function validateReferralCode() {
         this.textContent = type === "password" ? "Show" : "Hide";
     });
 
-    // INITIALIZE SECTION
-window.onload = () => {
+// INITIALIZE THE FORM OR THE MOBILE LANDING VIEW
+window.addEventListener("load", () => {
     const initialSection = authForm.dataset.initialSection || "register";
-    showSection(initialSection);
+    const requestedSection = new URLSearchParams(window.location.search).get("next");
+    const isPhoneLayout = window.matchMedia("(max-width: 560px)").matches;
+    const hasFeedback = Boolean(authForm.querySelector(".flash"));
+
+    if (isPhoneLayout && !hasFeedback && (!requestedSection || requestedSection === "register")) {
+        showSection("register");
+        showMobileHome();
+    } else {
+        showSection(initialSection);
+    }
     syncReferralCodeToOAuthLinks();
     if (referralCodeInput && referralCodeInput.value.trim()) {
         validateReferralCode();
     }
-};
+});

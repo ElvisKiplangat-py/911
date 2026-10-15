@@ -58,6 +58,10 @@
     gap: 13px;
 }
 
+.referral-grid.has-agent-share {
+    grid-template-columns: 1.15fr repeat(4, minmax(0, 1fr));
+}
+
 .referral-card {
     position: relative;
     min-width: 0;
@@ -165,6 +169,7 @@
 }
 
 .referral-panel table {
+    min-width: 1040px;
     width: 100%;
     border-collapse: collapse;
     text-align: left;
@@ -328,8 +333,17 @@
     border-color: var(--red);
 }
 
+body.dark-mode .main-code-card {
+    border-color: var(--line);
+    background: var(--panel);
+}
+
 @media (max-width: 760px) {
     .referral-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .referral-grid.has-agent-share {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -355,6 +369,10 @@
         grid-template-columns: 1fr;
     }
 
+    .referral-grid.has-agent-share {
+        grid-template-columns: 1fr;
+    }
+
     .main-code-card {
         grid-column: auto;
     }
@@ -365,7 +383,7 @@
     }
 
     .referral-panel table {
-        min-width: 650px;
+        min-width: 1040px;
     }
 
     .referral-notice {

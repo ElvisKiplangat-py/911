@@ -1,29 +1,31 @@
 {% extends "base.html" %}
 
-{% block title %}Packages{% endblock %}
+{% block title %}Packages & Tasks{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
 {% endblock %}
 
-{% block page_title %}Packages{% endblock %}
+{% block page_title %}Packages & Tasks{% endblock %}
 
 {% block content %}
 <section class="growth-page packages-page">
-    <div class="growth-hero">
+    <div class="growth-hero package-wallet-hero">
         <div>
-            <p class="eyebrow">Earning packages</p>
-            <h2>Choose a wallet growth package</h2>
-            <p>Compare member packages, select a tier, and continue to deposit when you are ready to activate it.</p>
+            <p class="eyebrow">Task access</p>
+            <h2>Choose a task board pass</h2>
+            <p>The pass fee is deducted from your wallet. Paying does not earn money by itself; you earn only when an available task is approved.</p>
         </div>
-        <div class="hero-actions">
-            <a href="{{ url_for('deposit') }}">Fund Wallet</a>
+        <div class="package-wallet-balance">
+            <span>Available balance</span>
+            <strong>{{ wallet.available_balance|money }}</strong>
+            <a href="{{ url_for('withdrawals') }}">View wallet</a>
         </div>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            <div class="flash-messages">
+            <div class="flash-messages" role="status" aria-live="polite">
             {% for category, message in messages %}
                 <div class="flash {{ category }}">{{ message }}</div>
             {% endfor %}
@@ -31,66 +33,221 @@
         {% endif %}
     {% endwith %}
 
+    <section class="task-earning-explainer" aria-labelledby="task-earning-title">
+        <div>
+            <p class="eyebrow">How you earn</p>
+            <h3 id="task-earning-title">Task rewards, made simple</h3>
+        </div>
+        <ol>
+            <li>Your pass decides which tasks you can submit.</li>
+            <li>{{ packages['whatsapp-earn'].price|money }} pass: {{ packages['whatsapp-earn'].reward|money }} per approved task; {{ packages['authorized-agent'].price|money }} pass: {{ packages['authorized-agent'].reward|money }}; {{ packages['investment-plan'].price|money }} pass: {{ packages['investment-plan'].reward|money }}.</li>
+            <li>Follow the steps and send the requested proof. If an admin approves it, the displayed amount is added to your wallet.</li>
+        </ol>
+        <p class="task-earning-disclosure">Higher-priced passes unlock higher-paying tasks. Tasks may be limited, and submitted work must be approved before it earns a reward. The one-time pass fee is not automatically refunded. Check each task’s requirements and reward before you start.</p>
+        <div class="referral-earning-note">
+            <strong>Referral rewards are separate.</strong>
+            <span>Only approved agents can share referral codes. After an invited member makes their first successful deposit, both people receive {{ 1000|money }} in wallet credit. Applying to the Agent Program costs {{ 2000|money }} and requires admin approval.</span>
+        </div>
+    </section>
+
     <div class="package-grid">
+        {% for package_key, package in packages.items() %}
+        {% set owned = package_key in purchased_package_keys %}
         <article class="package-card">
-            <span>Starter</span>
-            <h3>WhatsApp Earn</h3>
-            <strong>KES 6,000</strong>
-            <p>Entry level cashback targets and referral tracking.</p>
+            <span>{{ 'Purchased' if owned else (package.reward|money ~ ' per approved task') }}</span>
+            <h3>{{ package.name }}</h3>
+            <strong>{{ package.price|money }}</strong>
+            <p>One-time fee. Tasks for this pass pay {{ package.reward|money }} for each approved task.</p>
             <ul>
-                <li>Basic wallet progress</li>
-                <li>Referral code access</li>
-                <li>Cashback claim tracking</li>
+                <li>Work on tasks for this pass</li>
+                <li>Submit your work for admin review</li>
+                <li>Approved rewards are added to your wallet</li>
             </ul>
-            <form action="{{ url_for('packages') }}" method="POST">
-                <input type="hidden" name="package" value="whatsapp-earn">
-                <button type="submit" class="select-package">{{ 'Selected' if selected_package == 'WhatsApp Earn' else 'Select Package' }}</button>
+            {% if owned %}
+            <button type="button" class="select-package package-owned-button" disabled>Purchased</button>
+            {% else %}
+            <form class="package-purchase-form" action="{{ url_for('packages') }}" method="POST"
+                  data-package-name="{{ package.name }}" data-package-price="{{ package.price }}" data-package-price-label="{{ package.price|money }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="package" value="{{ package_key }}">
+                <button type="submit" class="select-package" {% if wallet.available_balance < package.price %}title="Available balance is below the package price"{% elif currency_code == 'USD' and not usd_display_ready %}disabled title="USD conversion is not configured"{% endif %}>
+                    Buy pass · {{ package.price|money }}
+                </button>
             </form>
+            {% endif %}
         </article>
-        <article class="package-card featured">
-            <span>Popular</span>
-            <h3>Authorized Agent</h3>
-            <strong>KES 12,500</strong>
-            <p>Higher wallet goals for active referral builders.</p>
-            <ul>
-                <li>Agent-level package target</li>
-                <li>Priority support queue</li>
-                <li>Loan readiness profile</li>
-            </ul>
-            <form action="{{ url_for('packages') }}" method="POST">
-                <input type="hidden" name="package" value="authorized-agent">
-                <button type="submit" class="select-package">{{ 'Selected' if selected_package == 'Authorized Agent' else 'Select Package' }}</button>
-            </form>
-        </article>
-        <article class="package-card">
-            <span>Growth</span>
-            <h3>Investment Plan</h3>
-            <strong>KES 25,000</strong>
-            <p>Designed for members building bigger wallet activity.</p>
-            <ul>
-                <li>Expanded cashback target</li>
-                <li>Advanced referral tracking</li>
-                <li>Manual account review</li>
-            </ul>
-            <form action="{{ url_for('packages') }}" method="POST">
-                <input type="hidden" name="package" value="investment-plan">
-                <button type="submit" class="select-package">{{ 'Selected' if selected_package == 'Investment Plan' else 'Select Package' }}</button>
-            </form>
-        </article>
+        {% endfor %}
     </div>
 
-    <section class="selection-panel">
-        <div>
-            <p class="eyebrow">Selected package</p>
-            <h3 id="selected-package-name">{{ selected_package or 'No package selected' }}</h3>
-            <p id="selected-package-copy">{{ selected_package ~ ' is selected. Continue to deposit to activate your wallet package.' if selected_package else 'Choose a package above to prepare your wallet activation.' }}</p>
+    <dialog class="package-confirm-dialog" id="package-confirm-dialog" aria-labelledby="package-confirm-title" aria-describedby="package-confirm-message">
+        <div class="package-confirm-content">
+            <span class="package-confirm-icon" aria-hidden="true">?</span>
+            <p class="eyebrow">Review before purchase</p>
+            <h2 id="package-confirm-title">Confirm package purchase</h2>
+            <p id="package-confirm-message">Check the package and amount before continuing.</p>
+            <p class="package-confirm-safety">Nothing is charged if you cancel. Your wallet is checked again before payment is recorded.</p>
+            <div class="package-confirm-actions">
+                <button type="button" class="package-confirm-cancel" id="package-confirm-cancel">Cancel purchase</button>
+                <button type="button" class="package-confirm-continue" id="package-confirm-continue">Confirm and purchase</button>
+            </div>
         </div>
-        <a class="primary-link" href="{{ url_for('deposit') }}">Continue to Deposit</a>
-    </section>
+    </dialog>
 
-    <section class="review-note">
-        <strong>Important review note</strong>
-        <p>Package selection does not guarantee earnings, cashback release, or account approval. Wallet activity, deposits, and referral activity may be reviewed before benefits are activated.</p>
+    {% if purchases %}
+    <section class="loan-history-panel package-purchase-history">
+        <div class="loan-section-heading">
+            <div><p class="eyebrow">Wallet ledger</p><h3>Task pass purchases</h3></div>
+            <span>{{ purchases|length }} purchased</span>
+        </div>
+        <div class="loan-table-wrap">
+            <table class="loan-table">
+                <thead><tr><th>Package</th><th>Amount</th><th>Purchased (EAT)</th><th>Status</th></tr></thead>
+                <tbody>
+                {% for purchase in purchases %}
+                    <tr>
+                        <td>{{ purchase.package_name }}</td>
+                        <td>{{ purchase.amount|money }}</td>
+                        <td>{{ purchase.created_at|strftime('%d %b %Y, %H:%M') }}</td>
+                        <td><span class="loan-status approved">Active</span></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="tasking-hub task-board" id="task-center">
+        <div class="tasking-hub-header">
+            <div>
+                <p class="eyebrow">Member task board</p>
+                <h3>Available tasks</h3>
+                <p>Submit your completion details for review. Approved task rewards are credited to your wallet.</p>
+            </div>
+            <span class="task-board-access {{ 'unlocked' if purchased_package_keys else 'locked' }}">
+                {{ 'Tasks unlocked for your pass' if purchased_package_keys else 'Buy a task pass to submit' }}
+            </span>
+        </div>
+
+        {% if task_offers %}
+        <div class="task-offer-grid">
+            {% for offer in task_offers %}
+            {% set submission = task_submissions.get(offer.id) %}
+            <article class="task-offer-card">
+                <div class="task-offer-meta">
+                    <span>{{ {'sponsored_visit': 'Sponsored visit', 'survey': 'Survey', 'other': 'Task'}[offer.task_type] }} · {{ packages[offer.package_key].name }}</span>
+                    <strong>{{ offer.reward_amount|money }}</strong>
+                </div>
+                <h4>{{ offer.title }}</h4>
+                <span class="task-slots-remaining">{{ task_capacities[offer.id].remaining }} funded spots remaining</span>
+                <p>{{ offer.description }}</p>
+                <div class="task-offer-instructions"><strong>What to do</strong><p>{{ offer.instructions }}</p></div>
+                {% if offer.destination_url %}
+                <a class="task-destination-link" href="{{ offer.destination_url }}" target="_blank" rel="noopener noreferrer">Open task link <span aria-hidden="true">↗</span></a>
+                {% endif %}
+
+                {% if submission %}
+                <div class="task-submission-status">
+                    <span class="loan-status {{ submission.status }}">{{ submission.status|title }}</span>
+                    {% if submission.status == 'approved' %}
+                    <strong>{{ submission.reward_amount|money }} credited</strong>
+                    {% elif submission.status == 'declined' and submission.review_note %}
+                    <p>{{ submission.review_note }}</p>
+                    {% else %}
+                    <p>Your submission is waiting for admin review.</p>
+                    {% endif %}
+                </div>
+                {% elif currency_code == 'USD' and not usd_display_ready %}
+                <p class="task-locked-note">Task submissions are paused until the USD exchange quote is configured, so you can see the reward value first.</p>
+                {% elif offer.package_key in purchased_package_keys %}
+                <form class="task-submission-form" action="{{ url_for('submit_task', task_id=offer.id) }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label for="task-proof-{{ offer.id }}">Completion details or proof</label>
+                    <textarea id="task-proof-{{ offer.id }}" name="proof" rows="3" minlength="10" maxlength="3000" required placeholder="Describe what you completed so the team can review it"></textarea>
+                    <button type="submit" class="task-action-btn">Submit for review</button>
+                </form>
+                {% else %}
+                <p class="task-locked-note">This task pays {{ offer.reward_amount|money }} per approved completion. Buy the {{ packages[offer.package_key].name }} ({{ packages[offer.package_key].price|money }}) above to submit it.</p>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="task-empty-state">
+            <span aria-hidden="true">✓</span>
+            <strong>No tasks are available right now</strong>
+            <p>New tasks will appear here when the team publishes them.</p>
+        </div>
+        {% endif %}
+        <div class="task-board-note">Task instructions and rewards are published by the Sky View team. Submissions are manually reviewed before any wallet credit is issued.</div>
     </section>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const dialog = document.getElementById('package-confirm-dialog');
+    const message = document.getElementById('package-confirm-message');
+    const cancelButton = document.getElementById('package-confirm-cancel');
+    const confirmButton = document.getElementById('package-confirm-continue');
+    if (!dialog || !message || !cancelButton || !confirmButton) return;
+
+    let pendingForm = null;
+    let confirmedForm = null;
+    const formatter = new Intl.NumberFormat('en-KE');
+
+    function ensureConfirmedField(form) {
+        let field = form.querySelector('[name="confirm_purchase"]');
+        if (!field) {
+            field = document.createElement('input');
+            field.type = 'hidden';
+            field.name = 'confirm_purchase';
+            form.appendChild(field);
+        }
+        field.value = 'yes';
+    }
+
+    document.querySelectorAll('.package-purchase-form').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            if (confirmedForm === form) {
+                confirmedForm = null;
+                return;
+            }
+
+            event.preventDefault();
+            pendingForm = form;
+            const packageName = form.dataset.packageName || 'this package';
+            const price = Number(form.dataset.packagePrice || 0);
+            const priceLabel = form.dataset.packagePriceLabel || `KES ${formatter.format(price)}`;
+            message.textContent = `You selected ${packageName} for ${priceLabel}. This amount will be deducted from your available wallet balance. Is this the package you intended to buy?`;
+
+            if (typeof dialog.showModal === 'function') {
+                dialog.showModal();
+                confirmButton.focus();
+            } else if (window.confirm(message.textContent)) {
+                ensureConfirmedField(form);
+                confirmedForm = form;
+                form.requestSubmit();
+            } else {
+                pendingForm = null;
+            }
+        });
+    });
+
+    cancelButton.addEventListener('click', () => dialog.close('cancel'));
+    dialog.addEventListener('close', () => {
+        pendingForm = null;
+    });
+    confirmButton.addEventListener('click', () => {
+        if (!pendingForm) return;
+        const form = pendingForm;
+        pendingForm = null;
+        ensureConfirmedField(form);
+        confirmedForm = form;
+        dialog.close('confirm');
+        form.requestSubmit();
+    });
+})();
+</script>
 {% endblock %}

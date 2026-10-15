@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Active Members | Control Center{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+{% endblock %}
+{% block page_title %}Active members{% endblock %}
+
+{% block content %}
+<section class="active-members-page" id="active-members-page"
+         data-refresh-url="{{ url_for('admin_active_members', format='json') }}">
+    <div class="active-members-overview">
+        <div>
+            <p class="eyebrow">MEMBER PRESENCE</p>
+            <h2>Who is online right now</h2>
+            <p>Members appear here while their signed-in page is active. The list updates automatically.</p>
+        </div>
+        <div class="active-members-count-card" aria-live="polite">
+            <span>Active members</span>
+            <strong id="active-member-count">{{ count }}</strong>
+            <small>Seen in the last 3 minutes</small>
+        </div>
+    </div>
+
+    <section class="active-members-table-card" aria-labelledby="active-members-table-title">
+        <div class="active-members-table-heading">
+            <div>
+                <h3 id="active-members-table-title">Current activity</h3>
+                <p>Last updated <time id="active-members-updated">{{ updated_at }}</time></p>
+            </div>
+            <span class="active-members-live"><span aria-hidden="true"></span> Live</span>
+        </div>
+        <div class="active-members-table-scroll">
+            <table class="active-members-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Member</th>
+                        <th scope="col">Account access</th>
+                        <th scope="col">Last activity (EAT)</th>
+                        <th scope="col">Presence</th>
+                    </tr>
+                </thead>
+                <tbody id="active-members-rows" aria-live="polite">
+                    {% for member in members %}
+                    <tr>
+                        <td>
+                            <strong>{{ member.name }}</strong>
+                            <span class="active-member-email">{{ member.email }}</span>
+                        </td>
+                        <td><span class="active-member-role">{{ member.role }}</span></td>
+                        <td>{{ member.last_seen }}</td>
+                        <td><span class="active-member-status"><span aria-hidden="true"></span> Active</span></td>
+                    </tr>
+                    {% else %}
+                    <tr class="active-members-empty">
+                        <td colspan="4">No members have an active page open right now.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="active-members-footnote">A member leaves this list after 3 minutes without a signal, or immediately after logging out. A browser that closes unexpectedly can take up to 3 minutes to disappear.</p>
+    </section>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin_active_members.js') }}"></script>
+{% endblock %}

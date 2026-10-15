@@ -1,7 +1,6 @@
 import os
 import json
 import smtplib
-import traceback
 import base64
 import time
 import hashlib
@@ -9,6 +8,8 @@ import hmac
 import struct
 import re
 import ipaddress
+import html
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from collections import defaultdict
 from threading import Lock
 from functools import wraps
@@ -44,6 +45,7 @@ from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 import secrets
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from country_data import COUNTRIES, COUNTRY_NAME_BY_CODE
 
 from dotenv import load_dotenv
 
@@ -167,6 +169,9 @@ if not database_uri:
             f"mysql+pymysql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}"
         )
 
+if is_production and database_uri.startswith("sqlite:"):
+    raise RuntimeError("Production requires a managed PostgreSQL or MySQL database; SQLite is for local use only.")
+
 base_url = env_first("BASE_URL")
 if not base_url:
     railway_domain = env_first("RAILWAY_PUBLIC_DOMAIN")
@@ -177,12 +182,17 @@ if not base_url:
     else:
         base_url = "http://localhost:5000"
 base_url = base_url.rstrip("/")
+if is_production and not base_url.startswith("https://"):
+    raise RuntimeError("Production requires BASE_URL to use the public HTTPS website address.")
 
 app.config["SQLALCHEMY_DATABASE_URI"] = database_uri
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_pre_ping": True,
     "pool_recycle": 280,
+    "pool_size": max(1, env_int("DB_POOL_SIZE", default=5)),
+    "max_overflow": max(0, env_int("DB_MAX_OVERFLOW", default=10)),
+    "pool_timeout": max(1, env_int("DB_POOL_TIMEOUT", default=30)),
 }
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -192,8 +202,6 @@ app.config["SESSION_COOKIE_SECURE"] = env_bool("SESSION_COOKIE_SECURE", default=
 app.config["REMEMBER_COOKIE_SECURE"] = env_bool("REMEMBER_COOKIE_SECURE", default=is_production)
 app.config["GOOGLE_CLIENT_ID"] = env_first("GOOGLE_CLIENT_ID")
 app.config["GOOGLE_CLIENT_SECRET"] = env_first("GOOGLE_CLIENT_SECRET")
-app.config["GITHUB_CLIENT_ID"] = env_first("GITHUB_CLIENT_ID")
-app.config["GITHUB_CLIENT_SECRET"] = env_first("GITHUB_CLIENT_SECRET")
 app.config["MPESA_ENV"] = env_first("MPESA_ENV", default="sandbox").lower()
 app.config["MPESA_CONSUMER_KEY"] = env_first("MPESA_CONSUMER_KEY", "DARAJA_CONSUMER_KEY")
 app.config["MPESA_CONSUMER_SECRET"] = env_first("MPESA_CONSUMER_SECRET", "DARAJA_CONSUMER_SECRET")
@@ -213,8 +221,50 @@ app.config["MPESA_TRANSACTION_DESC"] = env_first(
 )
 app.config["MPESA_CALLBACK_URL"] = env_first("MPESA_CALLBACK_URL", "DARAJA_CALLBACK_URL")
 app.config["MPESA_CALLBACK_TOKEN"] = env_first("MPESA_CALLBACK_TOKEN")
+live_mpesa_credentials_configured = bool(
+    app.config["MPESA_ENV"] == "production"
+    and app.config["MPESA_CONSUMER_KEY"]
+    and app.config["MPESA_CONSUMER_SECRET"]
+    and app.config["MPESA_SHORTCODE"]
+    and app.config["MPESA_PASSKEY"]
+)
+if live_mpesa_credentials_configured and not is_production:
+    raise RuntimeError("Set APP_ENV=production before configuring live M-PESA credentials.")
+if (
+    is_production
+    and app.config["MPESA_CALLBACK_URL"]
+    and urlsplit(app.config["MPESA_CALLBACK_URL"]).scheme != "https"
+):
+    raise RuntimeError("Production MPESA_CALLBACK_URL must use HTTPS.")
 app.config["MPESA_REQUEST_TIMEOUT"] = env_int("MPESA_REQUEST_TIMEOUT", default=20)
 app.config["MPESA_MAX_RETRIES"] = max(1, env_int("MPESA_MAX_RETRIES", default=3))
+app.config["PAYPAL_ENV"] = env_first("PAYPAL_ENV", default="sandbox").lower()
+app.config["PAYPAL_CLIENT_ID"] = env_first("PAYPAL_CLIENT_ID")
+app.config["PAYPAL_CLIENT_SECRET"] = env_first("PAYPAL_CLIENT_SECRET")
+app.config["PAYPAL_WEBHOOK_ID"] = env_first("PAYPAL_WEBHOOK_ID")
+app.config["PAYPAL_KES_PER_USD"] = env_first("PAYPAL_KES_PER_USD")
+app.config["DISPLAY_KES_PER_USD"] = env_first(
+    "DISPLAY_KES_PER_USD",
+    "CURRENCY_KES_PER_USD",
+    "PAYPAL_KES_PER_USD",
+)
+app.config["PAYPAL_REQUEST_TIMEOUT"] = max(5, env_int("PAYPAL_REQUEST_TIMEOUT", default=20))
+if app.config["PAYPAL_ENV"] not in {"sandbox", "live"}:
+    raise RuntimeError("PAYPAL_ENV must be either sandbox or live.")
+if app.config["PAYPAL_ENV"] == "live" and not is_production:
+    raise RuntimeError("Set APP_ENV=production before configuring live PayPal payments.")
+app.config["PAYSTACK_ENV"] = env_first("PAYSTACK_ENV", default="test").lower()
+app.config["PAYSTACK_SECRET_KEY"] = env_first("PAYSTACK_SECRET_KEY")
+app.config["PAYSTACK_USD_ENABLED"] = env_bool("PAYSTACK_USD_ENABLED", default=False)
+app.config["PAYSTACK_REQUEST_TIMEOUT"] = max(5, env_int("PAYSTACK_REQUEST_TIMEOUT", default=20))
+if app.config["PAYSTACK_ENV"] not in {"test", "live"}:
+    raise RuntimeError("PAYSTACK_ENV must be either test or live.")
+if app.config["PAYSTACK_ENV"] == "live" and not is_production:
+    raise RuntimeError("Set APP_ENV=production before configuring live Paystack payments.")
+if app.config["PAYSTACK_SECRET_KEY"]:
+    expected_paystack_prefix = "sk_live_" if app.config["PAYSTACK_ENV"] == "live" else "sk_test_"
+    if not app.config["PAYSTACK_SECRET_KEY"].startswith(expected_paystack_prefix):
+        raise RuntimeError(f"PAYSTACK_SECRET_KEY must be a {app.config['PAYSTACK_ENV']} secret key.")
 app.config["MPESA_RETRY_DELAY_SECONDS"] = max(0, env_int("MPESA_RETRY_DELAY_SECONDS", default=1))
 app.config["COMPANY_LEGAL_NAME"] = env_first("COMPANY_LEGAL_NAME", default="Sky View Agency")
 app.config["COMPANY_REGISTRATION_NUMBER"] = env_first("COMPANY_REGISTRATION_NUMBER", default="Certified by the County Government")
@@ -230,6 +280,9 @@ app.config["SUPPORT_HOURS"] = env_first("SUPPORT_HOURS", default="Monday to Frid
 app.config["POLICY_LAST_UPDATED"] = env_first("POLICY_LAST_UPDATED", default="July 8, 2026")
 app.config["ADMIN_EMAILS"] = env_first("ADMIN_EMAILS", default="")
 app.config["TRUST_CLOUDFLARE_IP_HEADER"] = env_bool("TRUST_CLOUDFLARE_IP_HEADER", default=False)
+app.config["COUNTRY_LOCATION_ENFORCEMENT"] = (
+    is_production or env_bool("COUNTRY_LOCATION_ENFORCEMENT", default=False)
+)
 app.config["RATELIMIT_STORAGE_URI"] = env_first(
     "RATELIMIT_STORAGE_URI",
     "REDIS_URL",
@@ -247,6 +300,31 @@ def get_client_ip():
             except ValueError:
                 pass
     return get_remote_address()
+
+
+def detected_country_code():
+    """Return Cloudflare's country only when its proxy headers are configured as trusted."""
+    if not app.config.get("TRUST_CLOUDFLARE_IP_HEADER"):
+        return None
+    country_code = request.headers.get("CF-IPCountry", "").strip().upper()
+    return country_code if country_code in COUNTRY_NAME_BY_CODE else None
+
+
+def validate_country_location(selected_country_code):
+    if not app.config.get("COUNTRY_LOCATION_ENFORCEMENT"):
+        return None, None
+    detected = detected_country_code()
+    if not detected:
+        return None, (
+            "We could not verify your location. Turn off any VPN or proxy and try again. "
+            "If the problem continues, contact support."
+        )
+    if selected_country_code != detected:
+        return detected, (
+            f"Your network location appears to be {COUNTRY_NAME_BY_CODE[detected]}. "
+            "Select that country to create your account. A VPN or proxy can affect this check."
+        )
+    return detected, None
 
 
 if Limiter is None:
@@ -318,20 +396,16 @@ else:
             "in-memory limits do not span workers or instances."
         )
 
-if (
-    is_production
-    and app.config["MPESA_ENV"] == "production"
-    and is_mpesa_credentials_configured := bool(
-        app.config["MPESA_CONSUMER_KEY"]
-        and app.config["MPESA_CONSUMER_SECRET"]
-        and app.config["MPESA_SHORTCODE"]
-        and app.config["MPESA_PASSKEY"]
-    )
-    and not app.config["MPESA_CALLBACK_TOKEN"]
-):
+if is_production and not app.config["TRUST_CLOUDFLARE_IP_HEADER"]:
     raise RuntimeError(
-        "Production M-PESA requires MPESA_CALLBACK_TOKEN to authenticate payment callbacks."
+        "Production country verification requires Cloudflare proxy headers. "
+        "Enable Cloudflare IP Geolocation, restrict the origin to Cloudflare IPs, "
+        "then set TRUST_CLOUDFLARE_IP_HEADER=true."
     )
+if (is_production or live_mpesa_credentials_configured) and not app.config["MPESA_CALLBACK_TOKEN"]:
+    raise RuntimeError("Production requires MPESA_CALLBACK_TOKEN to authenticate payment callbacks.")
+if (is_production or live_mpesa_credentials_configured) and len(app.config["MPESA_CALLBACK_TOKEN"]) < 32:
+    raise RuntimeError("MPESA_CALLBACK_TOKEN must contain at least 32 characters in production.")
 
 
 db = SQLAlchemy(app)
@@ -351,17 +425,6 @@ if oauth:
             client_kwargs={"scope": "openid email profile"},
         )
 
-    if app.config["GITHUB_CLIENT_ID"] and app.config["GITHUB_CLIENT_SECRET"]:
-        oauth.register(
-            name="github",
-            client_id=app.config["GITHUB_CLIENT_ID"],
-            client_secret=app.config["GITHUB_CLIENT_SECRET"],
-            access_token_url="https://github.com/login/oauth/access_token",
-            authorize_url="https://github.com/login/oauth/authorize",
-            api_base_url="https://api.github.com/",
-            client_kwargs={"scope": "read:user user:email"},
-        )
-
 # Custom Jinja2 filter to format timestamp
 @app.template_filter('strftime')
 def _jinja2_filter_datetime(timestamp, fmt='%Y-%m-%d %H:%M:%S'):
@@ -379,12 +442,84 @@ def _jinja2_filter_datetime(timestamp, fmt='%Y-%m-%d %H:%M:%S'):
     return timestamp.astimezone(NAIROBI_TIMEZONE).strftime(fmt)
 
 
+def current_currency_code(user=None):
+    user = user or current_user
+    if getattr(user, "is_authenticated", False):
+        endpoint = request.endpoint or ""
+        if endpoint.startswith("admin_") or endpoint.startswith("control_center"):
+            return "KES"
+        return "KES" if getattr(user, "country_code", None) == "KE" else "USD"
+    return "KES"
+
+
+def currency_kes_per_usd():
+    raw_rate = app.config.get("DISPLAY_KES_PER_USD")
+    try:
+        rate = Decimal(str(raw_rate))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return rate if rate.is_finite() and rate > 0 else None
+
+
+def user_currency_amount(value, user=None):
+    """Convert a KES ledger amount into the signed-in member's display currency."""
+    try:
+        amount = Decimal(str(value or 0))
+    except (InvalidOperation, TypeError, ValueError):
+        amount = Decimal("0")
+    if current_currency_code(user) == "KES":
+        return amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    rate = currency_kes_per_usd()
+    if rate is None:
+        return None
+    return (amount / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+@app.template_filter("money")
+def format_user_money(value):
+    currency = current_currency_code()
+    converted = user_currency_amount(value)
+    if converted is None:
+        return "USD —"
+    if currency == "KES":
+        return f"KES {converted:,.0f}"
+    return f"USD {converted:,.2f}"
+
+
+def parse_user_amount_to_kes(raw_value, *, allow_decimals=False):
+    """Parse an amount entered in the member's display currency into ledger KES."""
+    currency = current_currency_code()
+    pattern = r"\d{1,9}(?:\.\d{1,2})?" if allow_decimals and currency == "USD" else r"\d{1,9}"
+    raw_value = str(raw_value or "").strip()
+    if not re.fullmatch(pattern, raw_value):
+        raise ValueError("Enter a valid amount.")
+    amount = Decimal(raw_value)
+    if currency == "KES":
+        if amount != amount.to_integral_value():
+            raise ValueError("Enter a whole KES amount.")
+        return int(amount)
+    rate = currency_kes_per_usd()
+    if rate is None:
+        raise ValueError("USD conversion is not configured. Please contact support.")
+    converted = int((amount * rate).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    if converted > 999_999_999:
+        raise ValueError("That amount is above the maximum supported wallet transaction.")
+    return converted
+
+
 # Add security headers to prevent caching
 @app.after_request
 def add_security_headers(response):
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = "base-uri 'self'; object-src 'none'; frame-ancestors 'none'"
+    if is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     return response
 
 
@@ -399,6 +534,16 @@ def handle_rate_limit_exceeded(error):
 
 login_manager = LoginManager(app)
 login_manager.login_view = "form2"
+
+
+@app.before_request
+def require_member_country():
+    if (
+        current_user.is_authenticated
+        and not current_user.country_code
+        and request.endpoint not in {"country_selection", "logout", "static"}
+    ):
+        return redirect(url_for("country_selection"))
 
 serializer = URLSafeTimedSerializer(app.secret_key)
 
@@ -445,12 +590,13 @@ def grant_configured_admin_role(user):
 def log_security_event(event, email="", reason=""):
     safe_email = re.sub(r"[\r\n\t]", "", (email or "").strip().lower())[:254]
     safe_reason = re.sub(r"[\r\n\t]", "", (reason or "").strip())[:160]
+    safe_path = request.url_rule.rule if request.url_rule else request.path[:120]
     app.logger.warning(
         "security_event=%s ip=%s email=%s path=%s reason=%s",
         event,
         get_client_ip(),
         safe_email or "-",
-        request.path,
+        safe_path,
         safe_reason or "-",
     )
 
@@ -507,11 +653,13 @@ def consume_totp_counter(user_id, counter):
 def login_account_rate_key():
     account = request.form.get("email", "").strip().lower()[:254] or "unknown"
     matched_user = User.query.filter(
-        (db.func.lower(User.email) == account)
-        | (db.func.lower(User.full_name) == account)
+        (User.email == account)
+        | (User.full_name == request.form.get("email", "").strip()[:100])
     ).first()
     if matched_user:
         account = f"user:{matched_user.id}"
+    else:
+        account = "unknown:" + hashlib.sha256(account.encode("utf-8")).hexdigest()
     return f"login-account:{account}"
 
 
@@ -519,9 +667,48 @@ def is_login_attempt(response):
     return request.form.get("action", "").strip().lower() == "login"
 
 
+def is_registration_attempt(response):
+    return request.form.get("action", "").strip().lower() == "register"
+
+
+def is_forgot_password_attempt(response):
+    return request.form.get("action", "").strip().lower() == "forgot"
+
+
+def hashed_form_value_rate_key(prefix, field):
+    value = request.form.get(field, "").strip().lower()[:254] or "unknown"
+    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
+    return f"{prefix}:{digest}"
+
+
+def password_reset_rate_key():
+    token = (request.view_args or {}).get("token", "")
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return f"password-reset:{digest}"
+
+
+def authenticated_user_rate_key():
+    user_id = current_user.get_id() if current_user.is_authenticated else "anonymous"
+    return f"user:{user_id}"
+
+
+def password_policy_error(password):
+    if (
+        len(password) < 8
+        or len(password) > 128
+        or not re.search(r"[a-z]", password)
+        or not re.search(r"[A-Z]", password)
+        or not re.search(r"\d", password)
+        or not re.search(r"[^A-Za-z0-9]", password)
+    ):
+        return "Use 8 to 128 characters with an uppercase letter, a lowercase letter, a number, and a symbol."
+    return None
+
+
 def control_center_account_rate_key():
     account = request.form.get("email", "").strip().lower()[:254] or "unknown"
-    return f"control-center-account:{account}"
+    digest = hashlib.sha256(account.encode("utf-8")).hexdigest()
+    return f"control-center-account:{digest}"
 
 
 def admin_required(view):
@@ -559,7 +746,9 @@ def get_csrf_token():
 
 def valid_csrf_request():
     expected = session.get("csrf_token", "")
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
     submitted = (
         request.form.get("csrf_token", "")
         or data.get("csrf_token", "")
@@ -568,16 +757,71 @@ def valid_csrf_request():
     return bool(expected and submitted and secrets.compare_digest(expected, submitted))
 
 
+def presence_rate_key():
+    if current_user.is_authenticated:
+        return f"presence-session:{presence_session_key()}"
+    return get_client_ip()
+
+
+def presence_session_key():
+    session_token = session.get("presence_session_id")
+    if not session_token:
+        session_token = secrets.token_urlsafe(32)
+        session["presence_session_id"] = session_token
+    return hashlib.sha256(session_token.encode("utf-8")).hexdigest()
+
+
+def remove_current_presence_session():
+    session_token = session.pop("presence_session_id", None)
+    if not session_token:
+        return
+    session_key = hashlib.sha256(session_token.encode("utf-8")).hexdigest()
+    try:
+        ActiveSession.query.filter_by(session_key=session_key).delete(synchronize_session=False)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Could not remove presence record during logout")
+
+
 @app.context_processor
 def inject_company_profile():
     admin_access = is_admin_user()
+    referral_support_contact = None
+    if current_user.is_authenticated:
+        incoming_referral = Referral.query.filter_by(referred_user_id=current_user.id).first()
+        if incoming_referral:
+            referral_support_contact = agent_whatsapp_support_contact(
+                incoming_referral.referrer_user_id
+            )
+    else:
+        referral_key = find_referral_key(request.args.get("referral_code", ""))
+        if referral_key:
+            referral_support_contact = agent_whatsapp_support_contact(referral_key.user_id)
     return {
         "is_admin_user": admin_access,
         "pending_withdrawal_count": (
             WithdrawalRequest.query.filter_by(status="pending").count()
             if admin_access else 0
         ),
+        "pending_task_submission_count": (
+            TaskSubmission.query.filter_by(status="pending").count()
+            if admin_access else 0
+        ),
         "has_agent_role": user_has_role(current_user, "agent") if current_user.is_authenticated else False,
+        "countries": COUNTRIES,
+        "current_country_code": (
+            current_user.country_code if current_user.is_authenticated else "KE"
+        ),
+        "currency_code": current_currency_code(),
+        "kes_per_usd_display": str(currency_kes_per_usd() or ""),
+        "usd_display_ready": currency_kes_per_usd() is not None,
+        "referral_support_whatsapp_url": (
+            referral_support_contact["url"] if referral_support_contact else None
+        ),
+        "referral_support_name": (
+            referral_support_contact["name"] if referral_support_contact else None
+        ),
         "csrf_token": get_csrf_token(),
         "company_profile": {
             "legal_name": app.config["COMPANY_LEGAL_NAME"],
@@ -606,6 +850,11 @@ app.config["RESEND_FROM_EMAIL"] = env_first(
     "RESEND_FROM_EMAIL",
     "MAIL_DEFAULT_SENDER",
     "MAIL_USERNAME",
+)
+app.config["ADMIN_NOTIFICATION_EMAIL"] = env_first(
+    "ADMIN_NOTIFICATION_EMAIL",
+    "WITHDRAWAL_NOTIFICATION_EMAIL",
+    default="mymail9115@gmail.com",
 )
 
 if not app.config["EMAIL_BACKEND"]:
@@ -659,17 +908,21 @@ def send_reset_email(recipient_email, reset_link):
         </html>
     """
 
+    send_email(recipient_email, subject, text_body, html_body)
+
+
+def send_email(recipient_email, subject, text_body, html_body):
     backend = app.config["EMAIL_BACKEND"]
     if backend == "resend":
-        send_reset_email_via_resend(recipient_email, subject, text_body, html_body)
+        send_email_via_resend(recipient_email, subject, text_body, html_body)
         return
     if backend == "smtp":
-        send_reset_email_via_smtp(recipient_email, subject, text_body, html_body)
+        send_email_via_smtp(recipient_email, subject, text_body, html_body)
         return
     raise RuntimeError("Unsupported EMAIL_BACKEND. Use 'smtp' or 'resend'.")
 
 
-def send_reset_email_via_smtp(recipient_email, subject, text_body, html_body):
+def send_email_via_smtp(recipient_email, subject, text_body, html_body):
     sender = app.config["MAIL_DEFAULT_SENDER"] or app.config["MAIL_USERNAME"]
     if not sender:
         raise RuntimeError("MAIL_DEFAULT_SENDER or MAIL_USERNAME is required")
@@ -705,7 +958,7 @@ def send_reset_email_via_smtp(recipient_email, subject, text_body, html_body):
             smtp_conn.send_message(message)
 
 
-def send_reset_email_via_resend(recipient_email, subject, text_body, html_body):
+def send_email_via_resend(recipient_email, subject, text_body, html_body):
     api_key = app.config["RESEND_API_KEY"]
     sender = app.config["RESEND_FROM_EMAIL"] or app.config["MAIL_DEFAULT_SENDER"] or app.config["MAIL_USERNAME"]
     if not api_key:
@@ -752,6 +1005,121 @@ def is_email_service_configured():
         return bool(app.config["RESEND_API_KEY"] and sender)
     return False
 
+
+def send_withdrawal_notification(withdrawal):
+    recipient = app.config["ADMIN_NOTIFICATION_EMAIL"]
+    if not recipient:
+        app.logger.warning(
+            "withdrawal_email_skipped request_id=%s reason=no_recipient",
+            withdrawal.id,
+        )
+        return
+    if not is_email_service_configured():
+        app.logger.warning(
+            "withdrawal_email_skipped request_id=%s reason=email_service_not_configured",
+            withdrawal.id,
+        )
+        return
+
+    requested_at = withdrawal.created_at
+    if requested_at.tzinfo is None:
+        requested_at = requested_at.replace(tzinfo=timezone.utc)
+    requested_at = requested_at.astimezone(NAIROBI_TIMEZONE).strftime("%d %b %Y, %H:%M EAT")
+    review_url = f"{base_url}{url_for('admin_withdrawals')}"
+    user_name = withdrawal.user.full_name
+    phone = f"+{withdrawal.phone}" if withdrawal.phone.startswith("254") else withdrawal.phone
+    subject = f"Withdrawal request #{withdrawal.id} — KES {withdrawal.amount:,}"
+    text_body = (
+        "A new withdrawal request needs review.\n\n"
+        f"Request: #{withdrawal.id}\n"
+        f"User: {user_name} (account {withdrawal.user_id})\n"
+        f"Amount: KES {withdrawal.amount:,}\n"
+        f"M-PESA number: {phone}\n"
+        f"Status: Pending\n"
+        f"Requested: {requested_at}\n\n"
+        f"Review it in the control center: {review_url}"
+    )
+    escaped_name = html.escape(user_name)
+    escaped_phone = html.escape(phone)
+    escaped_url = html.escape(review_url, quote=True)
+    html_body = f"""
+        <html><body style="font-family:Arial,sans-serif;color:#20243a">
+          <h2>New withdrawal request</h2>
+          <p>Request <strong>#{withdrawal.id}</strong> is waiting for review.</p>
+          <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
+            <tr><td><strong>User</strong></td><td>{escaped_name} (account {withdrawal.user_id})</td></tr>
+            <tr><td><strong>Amount</strong></td><td>KES {withdrawal.amount:,}</td></tr>
+            <tr><td><strong>M-PESA number</strong></td><td>{escaped_phone}</td></tr>
+            <tr><td><strong>Status</strong></td><td>Pending</td></tr>
+            <tr><td><strong>Requested</strong></td><td>{requested_at}</td></tr>
+          </table>
+          <p><a href="{escaped_url}">Open withdrawal requests in the control center</a></p>
+        </body></html>
+    """
+    send_email(recipient, subject, text_body, html_body)
+
+
+def send_deposit_notification(payment):
+    recipient = app.config["ADMIN_NOTIFICATION_EMAIL"]
+    if not recipient:
+        app.logger.warning(
+            "deposit_email_skipped payment_id=%s reason=no_recipient",
+            payment.id,
+        )
+        return
+    if not is_email_service_configured():
+        app.logger.warning(
+            "deposit_email_skipped payment_id=%s reason=email_service_not_configured",
+            payment.id,
+        )
+        return
+
+    deposited_at = datetime.now(NAIROBI_TIMEZONE).strftime("%d %b %Y, %H:%M EAT")
+    user_name = payment.user.full_name
+    is_provider_checkout = payment.payment_method in {"paypal", "paystack"}
+    provider_label = {
+        "paypal": "PayPal",
+        "paystack": "Paystack card",
+        "mpesa": "M-PESA",
+    }.get(payment.payment_method, payment.payment_method.title())
+    phone = f"{provider_label} checkout" if is_provider_checkout else (
+        f"+{payment.phone}" if payment.phone.startswith("254") else payment.phone
+    )
+    receipt = payment.provider_reference if is_provider_checkout else payment.mpesa_receipt_number
+    receipt = receipt or "Not provided"
+    payment_method = provider_label
+    subject = f"Wallet deposit received — KES {payment.amount:,} (payment #{payment.id})"
+    text_body = (
+        "A wallet deposit was confirmed and credited.\n\n"
+        f"Payment: #{payment.id}\n"
+        f"User: {user_name} (account {payment.user_id})\n"
+        f"Amount: KES {payment.amount:,}\n"
+        f"Payment method: {payment_method}\n"
+        f"Payment contact: {phone}\n"
+        f"Provider reference: {receipt}\n"
+        f"Confirmed: {deposited_at}"
+    )
+    escaped_name = html.escape(user_name)
+    escaped_phone = html.escape(phone)
+    escaped_receipt = html.escape(receipt)
+    html_body = f"""
+        <html><body style="font-family:Arial,sans-serif;color:#20243a">
+          <h2>Wallet deposit received</h2>
+          <p>A deposit was confirmed and credited to the member's wallet.</p>
+          <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
+            <tr><td><strong>Payment</strong></td><td>#{payment.id}</td></tr>
+            <tr><td><strong>User</strong></td><td>{escaped_name} (account {payment.user_id})</td></tr>
+            <tr><td><strong>Amount</strong></td><td>KES {payment.amount:,}</td></tr>
+            <tr><td><strong>Payment method</strong></td><td>{payment_method}</td></tr>
+            <tr><td><strong>Payment contact</strong></td><td>{escaped_phone}</td></tr>
+            <tr><td><strong>Provider reference</strong></td><td>{escaped_receipt}</td></tr>
+            <tr><td><strong>Confirmed</strong></td><td>{deposited_at}</td></tr>
+          </table>
+        </body></html>
+    """
+    send_email(recipient, subject, text_body, html_body)
+
+
 #------------M-PESA CONFIGURATION--------
 def mpesa_api_base_url():
     if app.config["MPESA_ENV"] == "production":
@@ -761,9 +1129,15 @@ def mpesa_api_base_url():
 
 def mpesa_callback_url():
     configured_url = app.config["MPESA_CALLBACK_URL"]
-    if configured_url:
-        return configured_url
-    return f"{base_url}{url_for('mpesa_callback')}"
+    callback_url = configured_url or f"{base_url}{url_for('mpesa_callback')}"
+    callback_token = app.config["MPESA_CALLBACK_TOKEN"]
+    if not callback_token:
+        return callback_url
+
+    parts = urlsplit(callback_url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    query["callback_token"] = callback_token
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
 def is_mpesa_configured():
@@ -775,6 +1149,287 @@ def is_mpesa_configured():
     )
 
 
+def paypal_api_base_url():
+    return (
+        "https://api-m.paypal.com"
+        if app.config["PAYPAL_ENV"] == "live"
+        else "https://api-m.sandbox.paypal.com"
+    )
+
+
+def paypal_kes_per_usd():
+    try:
+        rate = Decimal(str(app.config.get("PAYPAL_KES_PER_USD") or ""))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return rate if rate.is_finite() and rate > 0 else None
+
+
+def paypal_credentials_configured():
+    return bool(
+        app.config.get("PAYPAL_CLIENT_ID")
+        and app.config.get("PAYPAL_CLIENT_SECRET")
+    )
+
+
+def is_paypal_configured():
+    return bool(
+        paypal_credentials_configured()
+        and paypal_kes_per_usd()
+    )
+
+
+def is_paystack_configured(user=None):
+    # Optional integrations may be unset in the environment. Normalize None
+    # (as well as an empty .env value) before checking the key prefix.
+    secret_key = app.config.get("PAYSTACK_SECRET_KEY") or ""
+    expected_prefix = "sk_live_" if app.config.get("PAYSTACK_ENV") == "live" else "sk_test_"
+    if not isinstance(secret_key, str) or not secret_key.startswith(expected_prefix):
+        return False
+    currency = current_currency_code(user)
+    if currency == "USD":
+        return bool(app.config.get("PAYSTACK_USD_ENABLED") and currency_kes_per_usd())
+    return True
+
+
+def paystack_json_request(method, path, payload=None):
+    secret_key = app.config.get("PAYSTACK_SECRET_KEY")
+    if not secret_key:
+        raise RuntimeError("Paystack is not configured.")
+    if not re.fullmatch(r"/transaction/(?:initialize|verify/[A-Za-z0-9-]{8,80})", path):
+        raise ValueError("Invalid Paystack API path.")
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib_request.Request(
+        f"https://api.paystack.co{path}",
+        data=body,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {secret_key}",
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        },
+    )
+    try:
+        with urllib_request.urlopen(req, timeout=app.config["PAYSTACK_REQUEST_TIMEOUT"]) as response:
+            response_body = response.read().decode("utf-8")
+        result = json.loads(response_body) if response_body else {}
+    except urllib_error.HTTPError as exc:
+        provider_type = ""
+        provider_code = ""
+        provider_message = ""
+        try:
+            error_body = json.loads(exc.read().decode("utf-8", errors="replace"))
+            if isinstance(error_body, dict):
+                provider_type = str(error_body.get("type") or "")[:80]
+                provider_code = str(error_body.get("code") or "")[:80]
+                provider_message = str(error_body.get("message") or "")[:300]
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            # Some edge-security responses are HTML rather than Paystack JSON.
+            pass
+        app.logger.warning(
+            "Paystack API request failed status=%s type=%s code=%s message=%s",
+            exc.code,
+            provider_type,
+            provider_code,
+            provider_message,
+        )
+        raise RuntimeError("Paystack could not complete this request. Please try again later.") from exc
+    except (urllib_error.URLError, json.JSONDecodeError) as exc:
+        app.logger.warning("Paystack API request could not be reached or parsed")
+        raise RuntimeError("Paystack is temporarily unreachable. Please try again later.") from exc
+    if not isinstance(result, dict) or result.get("status") is not True:
+        app.logger.warning("Paystack API returned an unsuccessful response")
+        raise RuntimeError("Paystack could not complete this request. Please try again later.")
+    data = result.get("data")
+    return data if isinstance(data, dict) else {}
+
+
+def paystack_transaction_matches_payment(transaction, payment):
+    if not isinstance(transaction, dict):
+        return None
+    expected_amount = int(
+        (Decimal(str(payment.provider_amount)) * Decimal("100")).to_integral_value()
+    )
+    reference = transaction.get("reference")
+    if (
+        transaction.get("status") != "success"
+        or str(reference) != str(payment.checkout_request_id)
+        or transaction.get("currency") != payment.provider_currency
+        or transaction.get("amount") != expected_amount
+    ):
+        return None
+    metadata = transaction.get("metadata")
+    if isinstance(metadata, str):
+        try:
+            metadata = json.loads(metadata)
+        except json.JSONDecodeError:
+            return None
+    if not isinstance(metadata, dict) or str(metadata.get("payment_id")) != str(payment.id):
+        return None
+    customer = transaction.get("customer")
+    if isinstance(customer, dict):
+        customer_email = customer.get("email")
+        if customer_email and str(customer_email).strip().lower() != payment.user.email.lower():
+            return None
+    transaction_id = transaction.get("id")
+    if isinstance(transaction_id, bool) or not isinstance(transaction_id, (int, str)):
+        return None
+    transaction_id = str(transaction_id)
+    if not re.fullmatch(r"\d{1,30}", transaction_id):
+        return None
+    return transaction_id
+
+
+def finalize_paystack_transaction(payment, transaction):
+    transaction_id = paystack_transaction_matches_payment(transaction, payment)
+    if not transaction_id:
+        return None, False
+    if payment.status == "paid":
+        return transaction_id, False
+    payment.status = "paid"
+    payment.provider_reference = transaction_id
+    payment.result_code = 0
+    payment.result_description = "Paystack card payment verified."
+    payment.raw_callback = {"data": transaction}
+    award_first_deposit_referral_rewards(payment)
+    award_agent_deposit_commission(payment)
+    db.session.commit()
+    try:
+        send_deposit_notification(payment)
+    except Exception:
+        app.logger.exception("deposit_email_failed payment_id=%s", payment.id)
+    return transaction_id, True
+
+
+def paypal_amount_for_kes(amount, rate=None):
+    rate = rate or paypal_kes_per_usd()
+    if not rate or amount <= 0:
+        raise ValueError("A valid KES-to-USD conversion rate is required.")
+    return (Decimal(amount) / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def get_paypal_access_token():
+    client_id = app.config.get("PAYPAL_CLIENT_ID")
+    client_secret = app.config.get("PAYPAL_CLIENT_SECRET")
+    if not client_id or not client_secret:
+        raise RuntimeError("PayPal is not configured.")
+    credential = f"{client_id}:{client_secret}".encode("utf-8")
+    basic_token = base64.b64encode(credential).decode("ascii")
+    req = urllib_request.Request(
+        f"{paypal_api_base_url()}/v1/oauth2/token",
+        data=b"grant_type=client_credentials",
+        method="POST",
+        headers={
+            "Authorization": f"Basic {basic_token}",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib_request.urlopen(req, timeout=app.config["PAYPAL_REQUEST_TIMEOUT"]) as response:
+            body = response.read().decode("utf-8")
+        data = json.loads(body) if body else {}
+    except (urllib_error.URLError, urllib_error.HTTPError, json.JSONDecodeError) as exc:
+        app.logger.warning("PayPal OAuth request failed")
+        raise RuntimeError("PayPal is temporarily unavailable. Please try again later.") from exc
+    token = data.get("access_token") if isinstance(data, dict) else None
+    if not token:
+        raise RuntimeError("PayPal did not authorize this payment request.")
+    return token
+
+
+def paypal_json_request(method, path, payload=None, request_id=None):
+    if not re.fullmatch(r"/[A-Za-z0-9_./-]+", path):
+        raise ValueError("Invalid PayPal API path.")
+    token = get_paypal_access_token()
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    if request_id:
+        headers["PayPal-Request-Id"] = request_id[:108]
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib_request.Request(
+        f"{paypal_api_base_url()}{path}",
+        data=body,
+        method=method,
+        headers=headers,
+    )
+    try:
+        with urllib_request.urlopen(req, timeout=app.config["PAYPAL_REQUEST_TIMEOUT"]) as response:
+            response_body = response.read().decode("utf-8")
+        parsed = json.loads(response_body) if response_body else {}
+        return parsed if isinstance(parsed, dict) else {}
+    except urllib_error.HTTPError as exc:
+        try:
+            provider_error = json.loads(exc.read().decode("utf-8", errors="replace"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            provider_error = {}
+        debug_id = provider_error.get("debug_id") if isinstance(provider_error, dict) else None
+        app.logger.warning(
+            "PayPal API request failed status=%s debug_id=%s",
+            exc.code,
+            str(debug_id or "unknown")[:80],
+        )
+        raise RuntimeError("PayPal could not complete this request. Please try again or contact support.") from exc
+    except (urllib_error.URLError, json.JSONDecodeError) as exc:
+        app.logger.warning("PayPal API request could not be reached or parsed")
+        raise RuntimeError("PayPal is temporarily unreachable. Please try again later.") from exc
+
+
+def paypal_capture_matches_payment(order, payment):
+    if not isinstance(order, dict) or order.get("id") != payment.checkout_request_id:
+        return None
+    if order.get("status") != "COMPLETED":
+        return None
+    expected_value = f"{Decimal(payment.provider_amount):.2f}"
+    for unit in order.get("purchase_units", []):
+        if not isinstance(unit, dict):
+            continue
+        local_reference = f"SVA-{payment.id}"
+        if not (
+            str(unit.get("custom_id")) == str(payment.id)
+            or unit.get("invoice_id") == local_reference
+        ):
+            continue
+        amount = unit.get("amount") or {}
+        if amount.get("currency_code") != "USD" or amount.get("value") != expected_value:
+            continue
+        for capture in (unit.get("payments") or {}).get("captures", []):
+            capture_amount = capture.get("amount") or {}
+            if (
+                capture.get("status") == "COMPLETED"
+                and capture_amount.get("currency_code") == "USD"
+                and capture_amount.get("value") == expected_value
+                and capture.get("id")
+            ):
+                return str(capture["id"])[:80]
+    return None
+
+
+def finalize_paypal_capture(payment, capture_result):
+    capture_id = paypal_capture_matches_payment(capture_result, payment)
+    if not capture_id:
+        return None, False
+    if payment.status == "paid":
+        return capture_id, False
+    payment.status = "paid"
+    payment.provider_reference = capture_id
+    payment.result_code = 0
+    payment.result_description = "PayPal capture completed."
+    payment.raw_callback = capture_result
+    award_first_deposit_referral_rewards(payment)
+    award_agent_deposit_commission(payment)
+    db.session.commit()
+    try:
+        send_deposit_notification(payment)
+    except Exception:
+        app.logger.exception("deposit_email_failed payment_id=%s", payment.id)
+    return capture_id, True
+
+
 def normalize_mpesa_phone(phone):
     digits = "".join(ch for ch in (phone or "").strip() if ch.isdigit())
     if digits.startswith("0") and len(digits) == 10:
@@ -784,6 +1439,17 @@ def normalize_mpesa_phone(phone):
     if digits.startswith("7") and len(digits) == 9:
         return f"254{digits}"
     raise ValueError("Enter a Valid phone number like 07XXXXXXXX or 2547XXXXXXXX.")
+
+
+def normalize_kenyan_whatsapp_phone(phone):
+    digits = "".join(ch for ch in (phone or "").strip() if ch.isdigit())
+    if digits.startswith("0") and len(digits) == 10 and digits[1] in {"1", "7"}:
+        return f"254{digits[1:]}"
+    if digits.startswith("254") and len(digits) == 12 and digits[3] in {"1", "7"}:
+        return digits
+    if len(digits) == 9 and digits[0] in {"1", "7"}:
+        return f"254{digits}"
+    raise ValueError("Enter a valid Kenyan WhatsApp number, such as 07XXXXXXXX or 01XXXXXXXX.")
 
 
 def mpesa_json_request(url, payload=None, headers=None, method="GET", timeout=None, max_retries=None):
@@ -892,6 +1558,10 @@ def payment_to_dict(payment):
         "id": payment.id,
         "amount": payment.amount,
         "phone": payment.phone,
+        "payment_method": payment.payment_method,
+        "provider_reference": payment.provider_reference,
+        "provider_amount": str(payment.provider_amount) if payment.provider_amount is not None else None,
+        "provider_currency": payment.provider_currency,
         "payment_type": payment.payment_type,
         "status": payment.status,
         "receipt": payment.mpesa_receipt_number,
@@ -908,8 +1578,10 @@ class User(db.Model):
     full_name = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(100), unique=True, nullable=False)
     password_hash = db.Column(db.String(128), nullable=False)
+    country_code = db.Column(db.String(2), nullable=True, index=True)
     reset_token = db.Column(db.String(100), unique=True, nullable=True)
     keys = db.relationship('APIKey', backref='user', lazy=True, cascade="all, delete-orphan")
+    __table_args__ = (db.Index("idx_users_full_name", "full_name"),)
 
     def __init__(self, full_name, email, password_hash):
         self.full_name = full_name
@@ -930,6 +1602,17 @@ class User(db.Model):
     @property
     def is_anonymous(self):
         return False
+
+
+class ActiveSession(db.Model):
+    __tablename__ = "active_sessions"
+    session_key = db.Column(db.String(64), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    last_seen_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (
+        db.Index("idx_active_sessions_user_seen", "user_id", "last_seen_at"),
+        db.Index("idx_active_sessions_last_seen_at", "last_seen_at"),
+    )
 
 
 class UserRole(db.Model):
@@ -955,7 +1638,7 @@ class OAuthIdentity(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     provider = db.Column(db.String(32), nullable=False)
     provider_user_id = db.Column(db.String(255), nullable=False)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     user = db.relationship("User", backref=db.backref("oauth_identities", lazy=True))
     __table_args__ = (
         db.UniqueConstraint("provider", "provider_user_id", name="uq_oauth_identity_provider_user"),
@@ -987,10 +1670,11 @@ class AnalysisHistory(db.Model):
 class Payment(db.Model):
     __tablename__ = "payments"
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     phone = db.Column(db.String(20), nullable=False)
     amount = db.Column(db.Integer, nullable=False)
     payment_type = db.Column(db.String(32), nullable=False, default="wallet_deposit", index=True)
+    payment_method = db.Column(db.String(16), nullable=False, default="mpesa", index=True)
     status = db.Column(db.String(24), nullable=False, default="pending", index=True)
     merchant_request_id = db.Column(db.String(80), nullable=True, index=True)
     checkout_request_id = db.Column(db.String(80), nullable=True, unique=True, index=True)
@@ -999,10 +1683,15 @@ class Payment(db.Model):
     result_code = db.Column(db.Integer, nullable=True)
     result_description = db.Column(db.String(255), nullable=True)
     mpesa_receipt_number = db.Column(db.String(64), nullable=True)
+    provider_reference = db.Column(db.String(80), nullable=True, unique=True, index=True)
+    provider_amount = db.Column(db.Numeric(12, 2), nullable=True)
+    provider_currency = db.Column(db.String(3), nullable=True)
+    exchange_rate = db.Column(db.Numeric(12, 4), nullable=True)
     raw_request = db.Column(db.JSON, nullable=True)
     raw_callback = db.Column(db.JSON, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    user = db.relationship("User", foreign_keys=[user_id], backref=db.backref("payments", lazy=True))
 
 
 class LoanRequest(db.Model):
@@ -1054,6 +1743,8 @@ class AgentApplication(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
     phone = db.Column(db.String(20), nullable=False)
+    whatsapp_phone = db.Column(db.String(20), nullable=True)
+    whatsapp_contact_consent_at = db.Column(db.DateTime, nullable=True)
     location = db.Column(db.String(100), nullable=False)
     network = db.Column(db.String(16), nullable=False)
     status = db.Column(db.String(24), nullable=False, default="pending", index=True)
@@ -1117,6 +1808,7 @@ class Referral(db.Model):
 
 
 REFERRAL_REWARD_AMOUNT = 1000
+AGENT_DEPOSIT_SHARE_BPS = 8500
 
 
 class ReferralReward(db.Model):
@@ -1134,6 +1826,112 @@ class ReferralReward(db.Model):
     source_payment = db.relationship("Payment", foreign_keys=[source_payment_id])
     __table_args__ = (
         db.UniqueConstraint("referral_id", "recipient_role", name="uq_referral_reward_role"),
+        db.Index(
+            "idx_referral_rewards_role_created_recipient",
+            "recipient_role",
+            "created_at",
+            "recipient_user_id",
+        ),
+    )
+
+
+class AgentDepositCommission(db.Model):
+    __tablename__ = "agent_deposit_commissions"
+    id = db.Column(db.Integer, primary_key=True)
+    referral_id = db.Column(
+        db.Integer,
+        db.ForeignKey("referrals.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    recipient_user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    source_payment_id = db.Column(
+        db.Integer,
+        db.ForeignKey("payments.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    deposit_amount = db.Column(db.Integer, nullable=False)
+    cumulative_deposit_amount = db.Column(db.Integer, nullable=False)
+    commission_target_amount = db.Column(db.Integer, nullable=False)
+    commission_amount = db.Column(db.Integer, nullable=False)
+    commission_rate_bps = db.Column(db.Integer, nullable=False, default=AGENT_DEPOSIT_SHARE_BPS)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    referral = db.relationship(
+        "Referral",
+        backref=db.backref("agent_commissions", lazy=True, cascade="all, delete-orphan"),
+    )
+    recipient = db.relationship("User", foreign_keys=[recipient_user_id])
+    source_payment = db.relationship("Payment")
+    __table_args__ = (
+        db.Index("idx_agent_commissions_recipient_created", "recipient_user_id", "created_at"),
+        db.Index("idx_agent_commissions_referral_created", "referral_id", "created_at"),
+    )
+
+
+class PackagePurchase(db.Model):
+    __tablename__ = "package_purchases"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    package_key = db.Column(db.String(40), nullable=False)
+    package_name = db.Column(db.String(100), nullable=False)
+    amount = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    user = db.relationship("User", backref=db.backref("package_purchases", lazy=True))
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "package_key", name="uq_package_purchase_user_package"),
+    )
+
+
+class TaskOffer(db.Model):
+    __tablename__ = "task_offers"
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(120), nullable=False)
+    task_type = db.Column(db.String(24), nullable=False, default="sponsored_visit")
+    description = db.Column(db.Text, nullable=False)
+    instructions = db.Column(db.Text, nullable=False)
+    destination_url = db.Column(db.String(500), nullable=True)
+    package_key = db.Column(db.String(40), nullable=False, default="whatsapp-earn")
+    target_country = db.Column(db.String(3), nullable=False, default="ALL", index=True)
+    reward_amount = db.Column(db.Integer, nullable=False)
+    budget_amount = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(16), nullable=False, default="active", index=True)
+    created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    creator = db.relationship("User", foreign_keys=[created_by])
+    __table_args__ = (
+        db.Index("idx_task_offers_status_created_at", "status", "created_at"),
+    )
+
+
+class TaskSubmission(db.Model):
+    __tablename__ = "task_submissions"
+    id = db.Column(db.Integer, primary_key=True)
+    task_id = db.Column(db.Integer, db.ForeignKey("task_offers.id", ondelete="CASCADE"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    proof = db.Column(db.Text, nullable=False)
+    reward_amount = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(16), nullable=False, default="pending", index=True)
+    review_note = db.Column(db.String(500), nullable=True)
+    reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    submitted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    reward_credited_at = db.Column(db.DateTime, nullable=True)
+
+    task = db.relationship("TaskOffer", backref=db.backref("submissions", lazy=True))
+    submitter = db.relationship("User", foreign_keys=[user_id], backref=db.backref("task_submissions", lazy=True))
+    reviewer = db.relationship("User", foreign_keys=[reviewed_by])
+    __table_args__ = (
+        db.UniqueConstraint("task_id", "user_id", name="uq_task_submission_user_task"),
+        db.Index("idx_task_submissions_task_status", "task_id", "status"),
+        db.Index("idx_task_submissions_status_submitted_at", "status", "submitted_at"),
     )
 
 
@@ -1143,7 +1941,7 @@ def load_user(user_id):
 
 
 def get_oauth_client(provider):
-    if provider not in {"google", "github"}:
+    if provider != "google":
         return None
     if not oauth:
         return None
@@ -1173,6 +1971,37 @@ def find_referral_key(code):
     ).first():
         return None
     return referral_key
+
+
+def agent_whatsapp_support_contact(user_id):
+    application = AgentApplication.query.filter_by(
+        user_id=user_id,
+        status="approved",
+    ).first()
+    if (
+        not application
+        or not application.whatsapp_phone
+        or not application.whatsapp_contact_consent_at
+        or not user_has_role(application.user, "agent")
+    ):
+        return None
+
+    try:
+        phone = normalize_kenyan_whatsapp_phone(application.whatsapp_phone)
+    except ValueError:
+        app.logger.warning(
+            "agent_whatsapp_contact_invalid agent_user_id=%s application_id=%s",
+            user_id,
+            application.id,
+        )
+        return None
+
+    message = "Hi, I found your Sky View Agency invite and need help with deposits or my account."
+    return {
+        "phone": phone,
+        "url": f"https://wa.me/{phone}?{urlencode({'text': message})}",
+        "name": application.user.full_name,
+    }
 
 
 def attach_referral(referred_user, referral_key):
@@ -1228,9 +2057,126 @@ def award_first_deposit_referral_rewards(payment):
     return True
 
 
+def reconcile_referral_agent_commissions(referral, credited_at=None):
+    referral = Referral.query.filter_by(id=referral.id).with_for_update().first()
+    if not referral:
+        return 0
+
+    paid_deposits = (
+        Payment.query.filter_by(
+            user_id=referral.referred_user_id,
+            payment_type="wallet_deposit",
+            status="paid",
+        )
+        .order_by(
+            db.func.coalesce(Payment.updated_at, Payment.created_at).asc(),
+            Payment.created_at.asc(),
+            Payment.id.asc(),
+        )
+        .all()
+    )
+    if not paid_deposits:
+        return 0
+
+    initial_agent_reward = ReferralReward.query.filter_by(
+        referral_id=referral.id,
+        recipient_role="referrer",
+    ).first()
+    if not initial_agent_reward and referral.status != "rewarded":
+        award_first_deposit_referral_rewards(paid_deposits[0])
+
+    initial_reward_amount = int(
+        db.session.query(db.func.coalesce(db.func.sum(ReferralReward.amount), 0))
+        .filter(
+            ReferralReward.referral_id == referral.id,
+            ReferralReward.recipient_role == "referrer",
+        )
+        .scalar()
+        or 0
+    )
+    existing_commissions = {
+        commission.source_payment_id: commission
+        for commission in AgentDepositCommission.query.filter_by(referral_id=referral.id).all()
+    }
+
+    cumulative_deposits = 0
+    commission_credited = 0
+    created_count = 0
+    for deposit in paid_deposits:
+        cumulative_deposits += int(deposit.amount)
+        target_share = (
+            cumulative_deposits * AGENT_DEPOSIT_SHARE_BPS
+        ) // 10_000
+        remaining_share_target = max(target_share - initial_reward_amount, 0)
+        existing = existing_commissions.get(deposit.id)
+        if existing:
+            commission_credited += int(existing.commission_amount)
+            continue
+
+        incremental_commission = max(remaining_share_target - commission_credited, 0)
+        db.session.add(AgentDepositCommission(
+            referral_id=referral.id,
+            recipient_user_id=referral.referrer_user_id,
+            source_payment_id=deposit.id,
+            deposit_amount=int(deposit.amount),
+            cumulative_deposit_amount=cumulative_deposits,
+            commission_target_amount=target_share,
+            commission_amount=incremental_commission,
+            commission_rate_bps=AGENT_DEPOSIT_SHARE_BPS,
+            created_at=(credited_at or deposit.updated_at or deposit.created_at or datetime.utcnow()),
+        ))
+        commission_credited += incremental_commission
+        created_count += 1
+
+    return created_count
+
+
+def award_agent_deposit_commission(payment):
+    if payment.payment_type != "wallet_deposit" or payment.status != "paid":
+        return 0
+    if AgentDepositCommission.query.filter_by(source_payment_id=payment.id).first():
+        return 0
+    referral = Referral.query.filter_by(referred_user_id=payment.user_id).first()
+    if not referral:
+        return 0
+    return reconcile_referral_agent_commissions(referral, credited_at=datetime.utcnow())
+
+
+def reconcile_existing_agent_deposit_commissions():
+    if AgentDepositCommission.query.first():
+        return
+
+    referral_ids = [
+        row[0]
+        for row in (
+            db.session.query(Referral.id)
+            .join(Payment, Payment.user_id == Referral.referred_user_id)
+            .filter(
+                Payment.payment_type == "wallet_deposit",
+                Payment.status == "paid",
+            )
+            .distinct()
+            .all()
+        )
+    ]
+    for referral_id in referral_ids:
+        referral = Referral.query.filter_by(id=referral_id).with_for_update().first()
+        if referral:
+            reconcile_referral_agent_commissions(referral)
+
+
 def referral_reward_balance(user_id):
     total = (
         db.session.query(db.func.coalesce(db.func.sum(ReferralReward.amount), 0))
+        .filter_by(recipient_user_id=user_id)
+        .scalar()
+    )
+    return int(total or 0)
+
+
+def agent_deposit_commission_balance(user_id):
+    total = (
+        db.session.query(db.func.coalesce(db.func.sum(AgentDepositCommission.commission_amount), 0))
         .filter_by(recipient_user_id=user_id)
         .scalar()
     )
@@ -1250,38 +2196,6 @@ def get_verified_google_profile(client):
     }
 
 
-def get_verified_github_profile(client):
-    client.authorize_access_token()
-    profile = client.get("user").json()
-    emails = client.get("user/emails").json()
-
-    email_record = next(
-        (
-            item for item in emails
-            if item.get("primary") and item.get("verified") and item.get("email")
-        ),
-        None,
-    )
-    if not email_record:
-        email_record = next(
-            (
-                item for item in emails
-                if item.get("verified") and item.get("email")
-            ),
-            None,
-        )
-
-    email = (email_record.get("email") if email_record else "").strip().lower()
-    if not email:
-        raise ValueError("GitHub did not return a verified email address.")
-
-    return {
-        "provider_user_id": str(profile.get("id", "")),
-        "email": email,
-        "name": (profile.get("name") or profile.get("login") or email.split("@")[0]).strip(),
-    }
-
-
 def login_or_create_social_user(profile, provider, referral_code=""):
     provider_user_id = profile.get("provider_user_id")
     if not provider_user_id:
@@ -1291,7 +2205,6 @@ def login_or_create_social_user(profile, provider, referral_code=""):
         provider=provider,
         provider_user_id=provider_user_id,
     ).first()
-    created = False
     if identity:
         user = identity.user
     else:
@@ -1311,8 +2224,6 @@ def login_or_create_social_user(profile, provider, referral_code=""):
             raise ValueError("That referral code is invalid or expired.")
         if code:
             attach_referral(user, code)
-        created = True
-
     if not identity:
         db.session.add(OAuthIdentity(
             provider=provider,
@@ -1327,8 +2238,7 @@ def login_or_create_social_user(profile, provider, referral_code=""):
     session.pop("control_center_authenticated_at", None)
     session.pop("admin_mfa_setup_user_id", None)
     session.pop("admin_mfa_setup_started_at", None)
-    action = "created" if created else "connected"
-    flash(f"{provider.title()} account {action}. Welcome, {user.full_name}!", "success")
+    return user
 
 
 @app.route("/auth/<provider>")
@@ -1362,28 +2272,34 @@ def oauth_callback(provider):
         return redirect(url_for("form2"))
 
     try:
-        if provider == "google":
-            profile = get_verified_google_profile(client)
-        elif provider == "github":
-            profile = get_verified_github_profile(client)
-        else:
+        if provider != "google":
             flash("Unsupported sign up provider.", "danger")
             return redirect(url_for("form2"))
+        profile = get_verified_google_profile(client)
 
-        login_or_create_social_user(
+        user = login_or_create_social_user(
             profile,
             provider,
             referral_code=session.get("oauth_referral_code", ""),
         )
         session.pop("oauth_section", None)
         session.pop("oauth_referral_code", None)
-        return redirect(url_for("dashboard"))
+        return redirect(
+            url_for("country_selection")
+            if not user.country_code
+            else url_for("dashboard")
+        )
     except Exception as exc:
         app.logger.exception("OAuth callback failed for %s", provider)
         section = session.pop("oauth_section", "register")
         session.pop("oauth_referral_code", None)
         flash(f"Could not complete {provider.title()} sign up: {exc}", "danger")
         return redirect(url_for("form2", next=section))
+
+@app.route("/favicon.ico")
+def favicon():
+    return redirect(url_for("static", filename="favicon.png"))
+
 
 # ----------------- SINGLE FORM ROUTE -----------------
 @app.route("/", methods=["GET", "POST"])
@@ -1401,8 +2317,36 @@ def oauth_callback(provider):
     deduct_when=is_login_attempt,
     error_message="Too many login attempts from this network. Please wait and try again.",
 )
+@limiter.limit(
+    "5 per hour",
+    key_func=lambda: hashed_form_value_rate_key("register-account", "email"),
+    methods=["POST"],
+    deduct_when=is_registration_attempt,
+    error_message="Too many account creation attempts. Please wait and try again.",
+)
+@limiter.limit(
+    "30 per hour",
+    key_func=get_client_ip,
+    methods=["POST"],
+    deduct_when=is_registration_attempt,
+)
+@limiter.limit(
+    "3 per hour",
+    key_func=lambda: hashed_form_value_rate_key("password-reset-request", "email"),
+    methods=["POST"],
+    deduct_when=is_forgot_password_attempt,
+    error_message="Too many password reset requests for this address. Please wait and try again.",
+)
+@limiter.limit(
+    "10 per hour",
+    key_func=get_client_ip,
+    methods=["POST"],
+    deduct_when=is_forgot_password_attempt,
+)
 def form2():
     if request.method == "POST":
+        if not valid_csrf_request():
+            abort(400)
         action = request.form.get("action", "").strip().lower()
         if action not in {"register", "login", "forgot"}:
             flash("Invalid request.", "danger")
@@ -1415,6 +2359,24 @@ def form2():
             password = request.form.get("password", "").strip()
             confirm_password = request.form.get("confirmPassword", "").strip()
             referral_code = normalize_referral_code(request.form.get("referral_code", ""))
+            country_code = request.form.get("country_code", "").strip().upper()
+
+            if country_code not in COUNTRY_NAME_BY_CODE:
+                flash("Choose your country before creating an account.", "danger")
+                return redirect(url_for("form2", next="register"))
+
+            detected_country, country_error = validate_country_location(country_code)
+            if country_error:
+                reason = (
+                    f"selected={country_code},detected={detected_country}"
+                    if detected_country else "location_unavailable"
+                )
+                log_security_event("registration_country_check_failed", reason=reason)
+                flash(country_error, "danger")
+                return redirect(
+                    url_for("form2", next="register", country_code=detected_country)
+                    if detected_country else url_for("form2", next="register")
+                )
 
             if not name or not email or not password or not confirm_password:
                 flash("Name, email, password, and confirm password are required.", "danger")
@@ -1424,10 +2386,19 @@ def form2():
                 flash("Passwords do not match.", "danger")
                 return redirect(url_for("form2"))
 
+            password_error = password_policy_error(password)
+            if password_error:
+                flash(password_error, "danger")
+                return redirect(url_for("form2", next="register"))
+
+            if len(name) > 100 or len(email) > 100:
+                flash("Name and email must be no longer than 100 characters.", "danger")
+                return redirect(url_for("form2", next="register"))
+
             existing_user = User.query.filter_by(email=email).first()
 
             if existing_user:
-                flash("Account already exists. Please login or reset password.", "warning")
+                flash("We could not create an account with those details. If you already registered, sign in or reset your password.", "warning")
                 return redirect(url_for("form2"))
 
             referral_key = None
@@ -1439,6 +2410,7 @@ def form2():
 
             hashed = bcrypt.generate_password_hash(password).decode("utf-8")
             new_user = User(full_name=name, email=email, password_hash=hashed)
+            new_user.country_code = country_code
             db.session.add(new_user)
             db.session.flush()
             grant_configured_admin_role(new_user)
@@ -1447,6 +2419,10 @@ def form2():
             db.session.commit()
 
             flash("Account created successfully! Please login.", "success")
+            return redirect(
+                url_for("form2", referral_code=referral_code, next="login", country_code=country_code)
+                if referral_code else url_for("form2", next="login", country_code=country_code)
+            )
 
         # ----------------- LOGIN -----------------
         elif action == "login":
@@ -1469,11 +2445,11 @@ def form2():
                 session.pop("control_center_authenticated_at", None)
                 session.pop("admin_mfa_setup_user_id", None)
                 session.pop("admin_mfa_setup_started_at", None)
-                flash(f"Welcome, {user.full_name}!", "success")
                 return redirect(url_for("dashboard"))
 
             log_security_event("login_failed", identifier, "invalid_credentials")
             flash("Invalid credentials", "danger")
+            return redirect(url_for("form2", next="login"))
 
         # ----------------- FORGOT PASSWORD -----------------
         elif action == "forgot":
@@ -1486,14 +2462,15 @@ def form2():
             user = User.query.filter_by(email=email).first()
 
             if not user:
-                flash("No account found with this email.", "danger")
+                flash("If an account can receive a reset link, instructions will be sent shortly.", "info")
                 return redirect(url_for("form2"))
 
             token = serializer.dumps(email, salt="reset-password")
             reset_link = f"{base_url}/reset/{token}"
 
             if not is_email_service_configured():
-                flash("Email service is not configured. Contact support.", "danger")
+                app.logger.error("Password reset requested but email service is not configured")
+                flash("If an account can receive a reset link, instructions will be sent shortly.", "info")
                 return redirect(url_for("form2"))
 
             user.reset_token = token
@@ -1513,20 +2490,44 @@ def form2():
                 except Exception:
                     app.logger.exception("Failed to clear reset token for %s after mail error", email)
 
-                flash(f"Could not send reset email. The mail server reported an error: {e}", "danger")
+                flash("If an account can receive a reset link, instructions will be sent shortly.", "info")
                 return redirect(url_for("form2"))
 
-            flash("Password reset link sent to your email!", "info")
+            flash("If an account can receive a reset link, instructions will be sent shortly.", "info")
 
         return redirect(url_for("form2"))
 
     section = request.args.get("next", "register")
     if section not in {"register", "login", "forgot"}:
         section = "register"
+    referral_code = normalize_referral_code(request.args.get("referral_code", ""))
+    selected_country_code = request.args.get("country_code", "").strip().upper()
+    if selected_country_code not in COUNTRY_NAME_BY_CODE:
+        selected_country_code = ""
+    detected_country = (
+        detected_country_code()
+        if app.config.get("COUNTRY_LOCATION_ENFORCEMENT") else None
+    )
+    if detected_country:
+        selected_country_code = detected_country
+    referral_key = find_referral_key(referral_code) if referral_code else None
+    referral_support_contact = (
+        agent_whatsapp_support_contact(referral_key.user_id) if referral_key else None
+    )
     return render_template(
         "form2.html",
         section=section,
-        referral_code=normalize_referral_code(request.args.get("referral_code", "")),
+        selected_country_code=selected_country_code,
+        detected_country_code=detected_country,
+        detected_country_name=COUNTRY_NAME_BY_CODE.get(detected_country, "") if detected_country else "",
+        country_location_enforcement=app.config.get("COUNTRY_LOCATION_ENFORCEMENT"),
+        referral_code=referral_code,
+        referral_support_whatsapp_url=(
+            referral_support_contact["url"] if referral_support_contact else None
+        ),
+        referral_support_name=(
+            referral_support_contact["name"] if referral_support_contact else None
+        ),
     )
 
 
@@ -1570,6 +2571,7 @@ def validate_referral_code():
 # ----------------- DASHBOARD -----------------
 CLAIMABLE_CASHBACK = 5500
 DEPOSIT_REQUIREMENT_RATE = 0.40
+MINIMUM_WALLET_DEPOSIT = 500
 MINIMUM_LOAN_ACCOUNT_BALANCE = 3500
 AGENT_PROGRAM_FEE = 2000
 WITHDRAWAL_PACKAGES = (5500, 7500, 10000, 15000, 20000, 25000, 30000, 35000)
@@ -1611,7 +2613,32 @@ def wallet_summary_for_user(user_id):
         )
         .scalar()
     )
-    account_balance = max(int(paid_total) + int(awarded_loan_total) - int(withdrawn_total), 0)
+    referral_credit_total = referral_reward_balance(user_id)
+    agent_commission_total = agent_deposit_commission_balance(user_id)
+    task_credit_total = (
+        db.session.query(db.func.coalesce(db.func.sum(TaskSubmission.reward_amount), 0))
+        .select_from(TaskSubmission)
+        .filter(
+            TaskSubmission.user_id == user_id,
+            TaskSubmission.reward_credited_at.isnot(None),
+        )
+        .scalar()
+    )
+    package_spend_total = (
+        db.session.query(db.func.coalesce(db.func.sum(PackagePurchase.amount), 0))
+        .filter_by(user_id=user_id)
+        .scalar()
+    )
+    account_balance = max(
+        int(paid_total)
+        + int(awarded_loan_total)
+        + int(referral_credit_total)
+        + int(agent_commission_total)
+        + int(task_credit_total)
+        - int(withdrawn_total)
+        - int(package_spend_total),
+        0,
+    )
     available_balance = max(account_balance - int(reserved_withdrawal_total), 0)
     deposit_required = int(CLAIMABLE_CASHBACK * DEPOSIT_REQUIREMENT_RATE)
     amount_needed = max(deposit_required - int(paid_total), 0)
@@ -1622,6 +2649,10 @@ def wallet_summary_for_user(user_id):
         "deposit_required": deposit_required,
         "deposit_balance": int(paid_total),
         "loan_credits": int(awarded_loan_total),
+        "referral_credits": int(referral_credit_total),
+        "agent_deposit_commission_credits": int(agent_commission_total),
+        "task_credits": int(task_credit_total),
+        "package_spend": int(package_spend_total),
         "account_balance": account_balance,
         "available_balance": available_balance,
         "withdrawn_total": int(withdrawn_total),
@@ -1641,11 +2672,40 @@ def dashboard():
         .limit(5)
         .all()
     )
+    recent_withdrawals = (
+        WithdrawalRequest.query.filter_by(user_id=current_user.id)
+        .order_by(WithdrawalRequest.created_at.desc())
+        .limit(5)
+        .all()
+    )
+    withdrawal_status_labels = {
+        "pending": "Pending",
+        "processing": "Processing",
+        "paid": "Withdrawn successfully",
+        "declined": "Rejected",
+    }
+    withdrawal_activity = []
+    for withdrawal in recent_withdrawals:
+        phone_digits = "".join(character for character in withdrawal.phone if character.isdigit())
+        masked_phone = (
+            f"{phone_digits[:3]} **** {phone_digits[-3:]}"
+            if len(phone_digits) >= 7 else "Phone hidden"
+        )
+        withdrawal_activity.append({
+            "name": current_user.full_name,
+            "phone": masked_phone,
+            "amount": withdrawal.amount,
+            "status": withdrawal.status,
+            "status_label": withdrawal_status_labels.get(withdrawal.status, withdrawal.status.title()),
+            "created_at": withdrawal.created_at,
+        })
     return render_template(
         "dashboard.html",
         current_user=current_user,
         recent_payments=recent_payments,
         wallet=wallet_summary_for_user(current_user.id),
+        withdrawal_packages=WITHDRAWAL_PACKAGES,
+        withdrawal_activity=withdrawal_activity,
     )
 
 
@@ -1668,11 +2728,23 @@ def deposit():
             payment_attempt = None
             failure_notice = True
 
+    wallet = wallet_summary_for_user(current_user.id)
+    suggested_deposit_amount = max(
+        MINIMUM_WALLET_DEPOSIT,
+        wallet["amount_needed"] or wallet["deposit_required"],
+    )
     return render_template(
         "deposit.html",
-        wallet=wallet_summary_for_user(current_user.id),
+        wallet=wallet,
         pending_payment=payment_attempt,
         failure_notice=failure_notice,
+        minimum_deposit=MINIMUM_WALLET_DEPOSIT,
+        minimum_deposit_display=user_currency_amount(MINIMUM_WALLET_DEPOSIT),
+        paypal_configured=is_paypal_configured(),
+        paypal_kes_per_usd=str(paypal_kes_per_usd() or ""),
+        paystack_configured=is_paystack_configured(),
+        suggested_deposit_amount=suggested_deposit_amount,
+        suggested_deposit_display=user_currency_amount(suggested_deposit_amount),
     )
 
 
@@ -1690,13 +2762,657 @@ def payment_success(payment_id):
     return render_template("payment_success.html", payment=payment)
 
 
+@app.route("/payments/paystack/initialize", methods=["POST"])
+@login_required
+@limiter.limit("5 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
+@limiter.limit("20 per hour", key_func=get_client_ip, methods=["POST"])
+def initialize_paystack_payment():
+    if not valid_csrf_request():
+        return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
+    if not is_paystack_configured():
+        if current_currency_code() == "USD" and not app.config.get("PAYSTACK_USD_ENABLED"):
+            message = "Paystack USD card payments are not enabled for this account yet. Choose PayPal or contact support."
+        elif current_currency_code() == "USD" and not currency_kes_per_usd():
+            message = "The USD conversion rate is not configured. Contact support before using card payments."
+        else:
+            message = "Paystack test setup is incomplete. Ask the administrator to add the test secret key."
+        return jsonify({"error": message}), 503
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Enter a valid deposit amount."}), 400
+    raw_amount = data.get("amount")
+    if isinstance(raw_amount, bool):
+        return jsonify({"error": "Enter a valid deposit amount."}), 400
+    try:
+        amount_kes = parse_user_amount_to_kes(raw_amount, allow_decimals=True)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if amount_kes < MINIMUM_WALLET_DEPOSIT:
+        return jsonify({"error": f"Minimum deposit is {format_user_money(MINIMUM_WALLET_DEPOSIT)}."}), 400
+
+    currency = current_currency_code()
+    rate = currency_kes_per_usd() if currency == "USD" else None
+    try:
+        provider_amount = (
+            Decimal(str(raw_amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if currency == "USD"
+            else Decimal(amount_kes)
+        )
+    except (InvalidOperation, TypeError, ValueError):
+        return jsonify({"error": "Enter a valid deposit amount."}), 400
+    if provider_amount <= 0:
+        return jsonify({"error": "Enter a valid deposit amount."}), 400
+    amount_minor = int((provider_amount * Decimal("100")).to_integral_value())
+    if amount_minor <= 0 or amount_minor > 99_999_999_999:
+        return jsonify({"error": "This amount is outside Paystack’s supported range."}), 400
+
+    db.session.query(User.id).filter_by(id=current_user.id).with_for_update().first()
+    existing_payment = Payment.query.filter_by(
+        user_id=current_user.id,
+        payment_type="wallet_deposit",
+        payment_method="paystack",
+        status="pending",
+    ).order_by(Payment.created_at.desc()).first()
+    if existing_payment:
+        stored_url = (existing_payment.raw_request or {}).get("authorization_url")
+        stored_url_is_valid = (
+            isinstance(stored_url, str)
+            and urlsplit(stored_url).scheme == "https"
+            and urlsplit(stored_url).hostname == "checkout.paystack.com"
+        )
+        same_amount = (
+            existing_payment.provider_currency == currency
+            and Decimal(str(existing_payment.provider_amount)) == provider_amount
+        )
+        if stored_url_is_valid and same_amount:
+            return jsonify({
+                "payment_id": existing_payment.id,
+                "authorization_url": stored_url,
+                "message": "Resuming your existing Paystack checkout.",
+            })
+        if stored_url_is_valid and not same_amount:
+            return jsonify({
+                "error": (
+                    "You already have a pending card checkout for "
+                    f"{existing_payment.provider_currency} "
+                    f"{Decimal(str(existing_payment.provider_amount)):,.2f}. "
+                    "Finish or cancel that checkout before starting a different amount."
+                ),
+                "pending": True,
+            }), 409
+        return jsonify({
+            "error": "A Paystack checkout is already being prepared. Wait a moment, then try again.",
+            "pending": True,
+        }), 409
+
+    payment = Payment(
+        user_id=current_user.id,
+        phone="Paystack card",
+        amount=amount_kes,
+        payment_type="wallet_deposit",
+        payment_method="paystack",
+        status="pending",
+        provider_amount=provider_amount,
+        provider_currency=currency,
+        exchange_rate=rate,
+    )
+    db.session.add(payment)
+    db.session.flush()
+    payment.checkout_request_id = f"SVA-{payment.id}-{secrets.token_hex(12)}"
+    db.session.commit()
+
+    try:
+        callback_origin = base_url if is_production else request.url_root.rstrip("/")
+        response = paystack_json_request(
+            "POST",
+            "/transaction/initialize",
+            {
+                "email": current_user.email,
+                "amount": str(amount_minor),
+                "currency": currency,
+                "reference": payment.checkout_request_id,
+                "callback_url": f"{callback_origin}{url_for('paystack_return', payment_id=payment.id)}",
+                "channels": ["card"],
+                "metadata": json.dumps({
+                    "payment_id": payment.id,
+                    "user_id": current_user.id,
+                    "wallet_amount_kes": amount_kes,
+                }),
+            },
+        )
+        authorization_url = response.get("authorization_url")
+        returned_reference = response.get("reference")
+        parsed_url = urlsplit(authorization_url) if isinstance(authorization_url, str) else None
+        if (
+            not parsed_url
+            or parsed_url.scheme != "https"
+            or parsed_url.hostname != "checkout.paystack.com"
+            or returned_reference != payment.checkout_request_id
+        ):
+            raise RuntimeError("Paystack returned an invalid checkout link.")
+        payment.raw_request = response
+        payment.response_description = "Paystack card checkout initialized."
+        db.session.commit()
+        return jsonify({
+            "payment_id": payment.id,
+            "authorization_url": authorization_url,
+            "message": "Secure card checkout is ready. Paystack will collect your card details.",
+        })
+    except Exception as exc:
+        db.session.rollback()
+        payment = db.session.get(Payment, payment.id)
+        if payment and payment.status != "paid":
+            payment.status = "failed"
+            payment.response_description = str(exc)[:255]
+            db.session.commit()
+        app.logger.warning("Paystack checkout initialization failed payment_id=%s", payment.id if payment else "unknown")
+        message = str(exc) if isinstance(exc, RuntimeError) else "Could not start card checkout. Please try again."
+        return jsonify({"error": message}), 502
+
+
+@app.route("/payments/paystack/return")
+@login_required
+def paystack_return():
+    payment = Payment.query.filter_by(
+        id=request.args.get("payment_id", type=int),
+        user_id=current_user.id,
+        payment_type="wallet_deposit",
+        payment_method="paystack",
+    ).first_or_404()
+    reference = request.args.get("reference", "")
+    if (
+        not payment.checkout_request_id
+        or not re.fullmatch(r"[A-Za-z0-9-]{8,80}", reference)
+        or not secrets.compare_digest(payment.checkout_request_id, reference)
+    ):
+        abort(400)
+    if payment.status == "paid":
+        return redirect(url_for("payment_success", payment_id=payment.id))
+    return render_template(
+        "paystack_return.html",
+        payment=payment,
+        reference=reference,
+        csrf_token=get_csrf_token(),
+        verify_url=url_for("verify_paystack_payment"),
+    )
+
+
+@app.route("/payments/paystack/verify", methods=["POST"])
+@login_required
+@limiter.limit("20 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
+@limiter.limit("60 per hour", key_func=get_client_ip, methods=["POST"])
+def verify_paystack_payment():
+    if not valid_csrf_request():
+        return jsonify({"error": "Your session security token expired. Refresh the page and try again."}), 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid payment check."}), 400
+    payment = Payment.query.filter_by(
+        id=data.get("payment_id"),
+        user_id=current_user.id,
+        payment_type="wallet_deposit",
+        payment_method="paystack",
+    ).with_for_update().first()
+    if not payment:
+        return jsonify({"error": "Payment not found."}), 404
+    reference = data.get("reference", "")
+    if (
+        not isinstance(reference, str)
+        or not payment.checkout_request_id
+        or not secrets.compare_digest(payment.checkout_request_id, reference)
+    ):
+        return jsonify({"error": "Paystack reference does not match this deposit."}), 400
+    if payment.status == "paid":
+        return jsonify({"status": "paid", "redirect_url": url_for("payment_success", payment_id=payment.id)})
+    if not app.config.get("PAYSTACK_SECRET_KEY"):
+        return jsonify({"error": "Paystack verification is not configured yet."}), 503
+
+    try:
+        transaction = paystack_json_request("GET", f"/transaction/verify/{reference}")
+    except RuntimeError as exc:
+        return jsonify({"status": "pending", "message": str(exc)}), 502
+
+    transaction_id = paystack_transaction_matches_payment(transaction, payment)
+    if transaction_id:
+        finalize_paystack_transaction(payment, transaction)
+        return jsonify({"status": "paid", "redirect_url": url_for("payment_success", payment_id=payment.id)})
+
+    if transaction.get("status") in {"abandoned", "failed", "reversed"} and payment.status != "paid":
+        payment.status = "failed"
+        payment.result_description = "Paystack card checkout was not completed. No wallet credit was applied."
+        payment.raw_callback = {"data": transaction}
+        db.session.commit()
+        return jsonify({
+            "status": "failed",
+            "redirect_url": url_for("deposit", attempt=payment.id),
+            "message": payment.result_description,
+        })
+
+    if transaction.get("status") == "success":
+        log_security_event("paystack_transaction_mismatch", str(payment.id), "amount_currency_or_metadata_mismatch")
+        return jsonify({
+            "status": "review",
+            "message": "Paystack reported a payment, but its details did not match this deposit. Your wallet has not been credited; contact support.",
+        }), 409
+    return jsonify({"status": "pending", "message": "Paystack is still confirming the payment."}), 202
+
+
+@app.route("/payments/paystack/webhook", methods=["POST"])
+@limiter.limit("120 per minute", key_func=get_client_ip, methods=["POST"])
+def paystack_webhook():
+    secret_key = app.config.get("PAYSTACK_SECRET_KEY")
+    if not secret_key:
+        return jsonify({"error": "Paystack webhook is not configured."}), 503
+    raw_body = request.get_data(cache=True)
+    supplied_signature = request.headers.get("x-paystack-signature", "")
+    expected_signature = hmac.new(secret_key.encode("utf-8"), raw_body, hashlib.sha512).hexdigest()
+    if not supplied_signature or not hmac.compare_digest(expected_signature, supplied_signature):
+        log_security_event("paystack_webhook_rejected", reason="signature_verification_failed")
+        return jsonify({"error": "Paystack webhook signature verification failed."}), 400
+    event = request.get_json(silent=True)
+    if not isinstance(event, dict):
+        return jsonify({"error": "Invalid Paystack event."}), 400
+    if event.get("event") != "charge.success":
+        return jsonify({"received": True})
+    event_data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    reference = event_data.get("reference")
+    if not isinstance(reference, str) or not re.fullmatch(r"[A-Za-z0-9-]{8,80}", reference):
+        app.logger.warning("Paystack webhook did not include a valid transaction reference")
+        return jsonify({"received": True})
+    try:
+        payment = Payment.query.filter_by(
+            checkout_request_id=reference,
+            payment_type="wallet_deposit",
+            payment_method="paystack",
+        ).with_for_update().first()
+        if not payment or payment.status == "paid":
+            return jsonify({"received": True})
+        transaction = paystack_json_request("GET", f"/transaction/verify/{reference}")
+        transaction_id = paystack_transaction_matches_payment(transaction, payment)
+        if not transaction_id:
+            log_security_event("paystack_transaction_mismatch", str(payment.id), "webhook_verification_mismatch")
+            db.session.rollback()
+            return jsonify({"error": "Verified transaction did not match the deposit."}), 409
+        finalize_paystack_transaction(payment, transaction)
+        return jsonify({"received": True})
+    except RuntimeError:
+        db.session.rollback()
+        app.logger.exception("Paystack webhook verification failed")
+        return jsonify({"error": "Paystack webhook verification failed."}), 500
+
+
 @app.route("/wallet/deposits", methods=["POST"])
 @login_required
+@limiter.limit("5 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
+@limiter.limit("20 per hour", key_func=get_client_ip, methods=["POST"])
 def record_wallet_deposit():
+    if not valid_csrf_request():
+        return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
+    if current_user.country_code != "KE":
+        return jsonify({"error": "M-PESA deposits are available only for accounts registered in Kenya. Choose PayPal instead."}), 400
     return start_stk_payment()
 
 
+@app.route("/payments/paypal/order", methods=["POST"])
+@login_required
+@limiter.limit("5 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
+@limiter.limit("20 per hour", key_func=get_client_ip, methods=["POST"])
+def create_paypal_order():
+    if not valid_csrf_request():
+        return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
+    if not is_paypal_configured():
+        return jsonify({
+            "error": (
+                "PayPal setup is incomplete. Contact support to finish setup."
+                if current_user.country_code != "KE"
+                else "PayPal setup is incomplete. Use M-PESA for now, or complete the PayPal sandbox setup first."
+            )
+        }), 503
+
+    form_submission = not request.is_json
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) and request.form:
+        data = request.form
+    if not isinstance(data, dict):
+        return jsonify({"error": "Enter a valid deposit amount."}), 400
+    raw_amount = data.get("amount")
+    if isinstance(raw_amount, bool):
+        return jsonify({"error": "Enter a valid deposit amount."}), 400
+    try:
+        amount = parse_user_amount_to_kes(raw_amount, allow_decimals=True)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if amount < MINIMUM_WALLET_DEPOSIT:
+        return jsonify({"error": f"Minimum deposit is {format_user_money(MINIMUM_WALLET_DEPOSIT)}."}), 400
+
+    rate = paypal_kes_per_usd()
+    try:
+        provider_amount = paypal_amount_for_kes(amount, rate)
+    except ValueError:
+        return jsonify({
+            "error": (
+                "PayPal’s KES to USD quote is unavailable. Contact support."
+                if current_user.country_code != "KE"
+                else "PayPal’s KES to USD quote is unavailable. Use M-PESA for now."
+            )
+        }), 503
+    if provider_amount <= 0:
+        return jsonify({"error": "This amount is too small for PayPal checkout."}), 400
+
+    # Serialize checkout creation per account so two rapid requests cannot create
+    # two simultaneous pending orders for the same wallet.
+    db.session.query(User.id).filter_by(id=current_user.id).with_for_update().first()
+    existing_payment = Payment.query.filter_by(
+        user_id=current_user.id,
+        payment_type="wallet_deposit",
+        payment_method="paypal",
+        status="pending",
+    ).order_by(Payment.created_at.desc()).first()
+    if existing_payment:
+        stored_links = (existing_payment.raw_request or {}).get("links", [])
+        existing_approval_url = next((
+            link.get("href") for link in stored_links
+            if isinstance(link, dict)
+            and link.get("rel") in {"approve", "payer-action"}
+            and isinstance(link.get("href"), str)
+            and link["href"].startswith("https://")
+        ), None)
+        if existing_approval_url:
+            if form_submission:
+                return redirect(existing_approval_url, code=303)
+            return jsonify({
+                "payment_id": existing_payment.id,
+                "approval_url": existing_approval_url,
+                "amount_kes": existing_payment.amount,
+                "amount_usd": f"{Decimal(existing_payment.provider_amount):.2f}",
+                "currency": existing_payment.provider_currency,
+                "message": "Resuming your existing PayPal checkout.",
+            })
+        return jsonify({
+            "error": "A PayPal checkout is already being prepared for your account. Wait a moment, then try again.",
+            "pending": True,
+        }), 409
+
+    payment = Payment(
+        user_id=current_user.id,
+        phone="PayPal",
+        amount=amount,
+        payment_type="wallet_deposit",
+        payment_method="paypal",
+        status="pending",
+        provider_amount=provider_amount,
+        provider_currency="USD",
+        exchange_rate=rate,
+    )
+    db.session.add(payment)
+    db.session.commit()
+
+    try:
+        callback_origin = base_url if is_production else request.url_root.rstrip("/")
+        order_payload = {
+            "intent": "CAPTURE",
+            "purchase_units": [{
+                "reference_id": f"SVA-{payment.id}",
+                "custom_id": str(payment.id),
+                "invoice_id": f"SVA-{payment.id}",
+                "description": f"Sky View Agency wallet deposit KES {amount:,}",
+                "amount": {
+                    "currency_code": "USD",
+                    "value": f"{provider_amount:.2f}",
+                },
+            }],
+            "payment_source": {
+                "paypal": {
+                    "experience_context": {
+                        "brand_name": "Sky View Agency",
+                        "shipping_preference": "NO_SHIPPING",
+                        "user_action": "PAY_NOW",
+                        "return_url": f"{callback_origin}{url_for('paypal_return', payment_id=payment.id)}",
+                        "cancel_url": f"{callback_origin}{url_for('paypal_cancel', payment_id=payment.id)}",
+                    },
+                },
+            },
+        }
+        response = paypal_json_request(
+            "POST",
+            "/v2/checkout/orders",
+            order_payload,
+            request_id=f"sva-paypal-order-{payment.id}",
+        )
+        order_id = response.get("id")
+        if not isinstance(order_id, str) or not re.fullmatch(r"[A-Z0-9-]{5,80}", order_id):
+            raise RuntimeError("PayPal returned an invalid order reference.")
+        approval_url = next((
+            link.get("href") for link in response.get("links", [])
+            if isinstance(link, dict)
+            and link.get("rel") in {"approve", "payer-action"}
+            and isinstance(link.get("href"), str)
+            and link["href"].startswith("https://")
+        ), None)
+        if not approval_url:
+            raise RuntimeError("PayPal did not provide a checkout link. Please try again.")
+        payment.checkout_request_id = order_id
+        payment.raw_request = response
+        payment.response_description = "PayPal checkout order created."
+        db.session.commit()
+        if form_submission:
+            return redirect(approval_url, code=303)
+        return jsonify({
+            "payment_id": payment.id,
+            "approval_url": approval_url,
+            "amount_kes": payment.amount,
+            "amount_usd": f"{provider_amount:.2f}",
+            "currency": "USD",
+            "message": "PayPal checkout is ready. Review the USD amount before approving."
+        })
+    except Exception as exc:
+        db.session.rollback()
+        payment = db.session.get(Payment, payment.id)
+        if payment and payment.status != "paid":
+            payment.status = "failed"
+            payment.response_description = str(exc)[:255]
+            db.session.commit()
+        app.logger.warning("PayPal order creation failed payment_id=%s", payment.id if payment else "unknown")
+        message = str(exc) if isinstance(exc, RuntimeError) else "Could not start PayPal checkout. Please try again."
+        return jsonify({"error": message}), 502
+
+
+@app.route("/payments/paypal/return")
+@login_required
+def paypal_return():
+    payment_id = request.args.get("payment_id", type=int)
+    payment = Payment.query.filter_by(
+        id=payment_id,
+        user_id=current_user.id,
+        payment_type="wallet_deposit",
+        payment_method="paypal",
+    ).first_or_404()
+    order_id = request.args.get("token", "")
+    if not payment.checkout_request_id or not secrets.compare_digest(payment.checkout_request_id, order_id):
+        abort(400)
+    if payment.status == "paid":
+        return redirect(url_for("payment_success", payment_id=payment.id))
+    return render_template(
+        "paypal_return.html",
+        payment=payment,
+        csrf_token=get_csrf_token(),
+        capture_url=url_for("capture_paypal_order"),
+    )
+
+
+@app.route("/payments/paypal/cancel")
+@login_required
+def paypal_cancel():
+    payment = Payment.query.filter_by(
+        id=request.args.get("payment_id", type=int),
+        user_id=current_user.id,
+        payment_type="wallet_deposit",
+        payment_method="paypal",
+    ).first_or_404()
+    supplied_order_id = request.args.get("token", "")
+    if supplied_order_id and payment.checkout_request_id and not secrets.compare_digest(
+        payment.checkout_request_id, supplied_order_id
+    ):
+        abort(400)
+    if payment.status == "pending":
+        payment.status = "failed"
+        payment.response_description = "PayPal checkout was cancelled. No wallet credit was applied."
+        db.session.commit()
+    return redirect(url_for("deposit", attempt=payment.id))
+
+
+@app.route("/payments/paypal/capture", methods=["POST"])
+@login_required
+@limiter.limit("10 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
+@limiter.limit("30 per hour", key_func=get_client_ip, methods=["POST"])
+def capture_paypal_order():
+    if not valid_csrf_request():
+        return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid PayPal confirmation request."}), 400
+    payment = Payment.query.filter_by(
+        id=data.get("payment_id"),
+        user_id=current_user.id,
+        payment_type="wallet_deposit",
+        payment_method="paypal",
+    ).with_for_update().first()
+    if not payment:
+        return jsonify({"error": "Payment not found."}), 404
+    order_id = data.get("order_id", "")
+    if (
+        not isinstance(order_id, str)
+        or not payment.checkout_request_id
+        or not secrets.compare_digest(payment.checkout_request_id, order_id)
+    ):
+        return jsonify({"error": "PayPal order does not match this deposit."}), 400
+    if payment.status == "paid":
+        return jsonify({"success": True, "payment_id": payment.id, "message": "This deposit is already confirmed."})
+    if not paypal_credentials_configured():
+        return jsonify({"error": "PayPal verification is temporarily unavailable. Contact support before retrying."}), 503
+
+    try:
+        capture_result = paypal_json_request(
+            "POST",
+            f"/v2/checkout/orders/{order_id}/capture",
+            {},
+            request_id=f"sva-paypal-capture-{payment.id}",
+        )
+    except RuntimeError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc), "pending": True}), 502
+
+    if capture_result.get("status") != "COMPLETED":
+        if capture_result.get("status") in {"PENDING", "APPROVED", "CREATED"}:
+            payment.status = "pending"
+            payment.response_description = "PayPal is still processing this payment."
+            db.session.commit()
+            return jsonify({"pending": True, "message": payment.response_description}), 202
+        payment.status = "failed"
+        payment.response_description = "PayPal did not complete this payment. No wallet credit was applied."
+        payment.raw_callback = capture_result
+        db.session.commit()
+        return jsonify({"error": payment.response_description}), 400
+
+    capture_id = paypal_capture_matches_payment(capture_result, payment)
+    if not capture_id:
+        app.logger.error("PayPal capture validation failed payment_id=%s", payment.id)
+        db.session.rollback()
+        return jsonify({
+            "error": "PayPal reported a completed payment, but its details did not match this deposit. Contact support with your payment reference.",
+            "pending": True,
+        }), 409
+
+    capture_id, _ = finalize_paypal_capture(payment, capture_result)
+    return jsonify({"success": True, "payment_id": payment.id, "message": "PayPal payment confirmed."})
+
+
+@app.route("/payments/paypal/webhook", methods=["POST"])
+@limiter.limit("120 per minute", key_func=get_client_ip, methods=["POST"])
+def paypal_webhook():
+    webhook_id = app.config.get("PAYPAL_WEBHOOK_ID")
+    if not webhook_id or not paypal_credentials_configured():
+        return jsonify({"error": "PayPal webhook is not configured."}), 503
+    event = request.get_json(silent=True)
+    if not isinstance(event, dict):
+        return jsonify({"error": "Invalid webhook event."}), 400
+    signature_fields = {
+        "auth_algo": request.headers.get("PAYPAL-AUTH-ALGO"),
+        "cert_url": request.headers.get("PAYPAL-CERT-URL"),
+        "transmission_id": request.headers.get("PAYPAL-TRANSMISSION-ID"),
+        "transmission_sig": request.headers.get("PAYPAL-TRANSMISSION-SIG"),
+        "transmission_time": request.headers.get("PAYPAL-TRANSMISSION-TIME"),
+        "webhook_id": webhook_id,
+        "webhook_event": event,
+    }
+    if not all(signature_fields[key] for key in (
+        "auth_algo", "cert_url", "transmission_id", "transmission_sig", "transmission_time"
+    )):
+        log_security_event("paypal_webhook_rejected", reason="missing_signature_headers")
+        return jsonify({"error": "Missing PayPal signature headers."}), 400
+
+    try:
+        verification = paypal_json_request(
+            "POST",
+            "/v1/notifications/verify-webhook-signature",
+            signature_fields,
+        )
+        if verification.get("verification_status") != "SUCCESS":
+            log_security_event("paypal_webhook_rejected", reason="signature_verification_failed")
+            return jsonify({"error": "PayPal webhook signature verification failed."}), 400
+
+        event_type = event.get("event_type")
+        resource = event.get("resource") if isinstance(event.get("resource"), dict) else {}
+        order_id = None
+        should_capture = event_type == "CHECKOUT.ORDER.APPROVED"
+        if should_capture:
+            order_id = resource.get("id")
+        elif event_type == "PAYMENT.CAPTURE.COMPLETED":
+            supplementary = resource.get("supplementary_data") or {}
+            related_ids = supplementary.get("related_ids") or {}
+            order_id = related_ids.get("order_id")
+        else:
+            return jsonify({"received": True})
+
+        if not isinstance(order_id, str) or not re.fullmatch(r"[A-Z0-9-]{5,80}", order_id):
+            app.logger.warning("PayPal webhook event had no valid order reference")
+            return jsonify({"received": True})
+        payment = Payment.query.filter_by(
+            checkout_request_id=order_id,
+            payment_type="wallet_deposit",
+            payment_method="paypal",
+        ).with_for_update().first()
+        if not payment or payment.status == "paid":
+            return jsonify({"received": True})
+
+        if should_capture:
+            capture_result = paypal_json_request(
+                "POST",
+                f"/v2/checkout/orders/{order_id}/capture",
+                {},
+                request_id=f"sva-paypal-capture-{payment.id}",
+            )
+        else:
+            capture_result = paypal_json_request("GET", f"/v2/checkout/orders/{order_id}")
+        if capture_result.get("status") == "COMPLETED":
+            capture_id, _ = finalize_paypal_capture(payment, capture_result)
+            if not capture_id:
+                app.logger.error("PayPal webhook capture validation failed payment_id=%s", payment.id)
+                db.session.rollback()
+                return jsonify({"error": "Completed capture did not match the deposit."}), 409
+        return jsonify({"received": True})
+    except RuntimeError:
+        db.session.rollback()
+        app.logger.exception("PayPal webhook processing failed")
+        return jsonify({"error": "PayPal webhook processing failed."}), 500
+
+
 def start_stk_payment(payment_type="wallet_deposit", fixed_amount=None):
+    if payment_type == "agent_program_fee" and current_user.country_code != "KE":
+        return jsonify({
+            "error": "Agent Program payments currently require a Kenyan M-PESA account."
+        }), 400
     if not is_mpesa_configured():
         if payment_type == "agent_program_fee":
             return jsonify({
@@ -1706,7 +3422,9 @@ def start_stk_payment(payment_type="wallet_deposit", fixed_amount=None):
             "error": "M-PESA is not configured. Add MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_SHORTCODE, and MPESA_PASSKEY."
         }), 503
 
-    data = request.get_json(silent=True) or request.form
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = request.form
 
     try:
         phone = normalize_mpesa_phone(data.get("phone"))
@@ -1714,8 +3432,8 @@ def start_stk_payment(payment_type="wallet_deposit", fixed_amount=None):
     except (TypeError, ValueError) as exc:
         return jsonify({"error": str(exc)}), 400
 
-    if fixed_amount is None and amount < 50:
-        return jsonify({"error": "Amount must be at least KES 50."}), 400
+    if fixed_amount is None and amount < MINIMUM_WALLET_DEPOSIT:
+        return jsonify({"error": f"Amount must be at least KES {MINIMUM_WALLET_DEPOSIT:,}."}), 400
 
     if payment_type == "agent_program_fee":
         application = AgentApplication.query.filter_by(user_id=current_user.id).with_for_update().first()
@@ -1738,6 +3456,7 @@ def start_stk_payment(payment_type="wallet_deposit", fixed_amount=None):
         phone=phone,
         amount=amount,
         payment_type=payment_type,
+        payment_method="mpesa",
         status="pending",
     )
     db.session.add(payment)
@@ -1772,7 +3491,11 @@ def start_stk_payment(payment_type="wallet_deposit", fixed_amount=None):
 
 @app.route("/payments/stk-push", methods=["POST"])
 @login_required
+@limiter.limit("5 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
+@limiter.limit("20 per hour", key_func=get_client_ip, methods=["POST"])
 def create_stk_payment():
+    if not valid_csrf_request():
+        return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
     return start_stk_payment()
 
 
@@ -1793,6 +3516,7 @@ def create_agent_program_fee_payment():
 
 @app.route("/payments/<int:payment_id>/status")
 @login_required
+@limiter.limit("60 per minute", key_func=authenticated_user_rate_key)
 def payment_status(payment_id):
     payment = Payment.query.get_or_404(payment_id)
     if payment.user_id != current_user.id:
@@ -1802,17 +3526,63 @@ def payment_status(payment_id):
 
 @app.route("/payments/mpesa/callback", methods=["POST"])
 def mpesa_callback():
-    data = request.get_json(silent=True) or {}
+    callback_token = app.config["MPESA_CALLBACK_TOKEN"]
+    supplied_token = request.args.get("callback_token", "")
+    if callback_token and not secrets.compare_digest(callback_token, supplied_token):
+        log_security_event("mpesa_callback_rejected", reason="invalid_callback_token")
+        return jsonify({"ResultCode": 1, "ResultDesc": "Unauthorized"}), 403
+
+    data = request.get_json(silent=True)
+    body = data.get("Body") if isinstance(data, dict) else None
+    stk_callback = body.get("stkCallback") if isinstance(body, dict) else None
+    if not isinstance(stk_callback, dict):
+        app.logger.warning("M-PESA callback rejected because its payload shape was invalid")
+        return jsonify({"ResultCode": 1, "ResultDesc": "Invalid callback body"}), 400
+
+    checkout_request_id = stk_callback.get("CheckoutRequestID")
+    result_code = stk_callback.get("ResultCode")
+    if not isinstance(checkout_request_id, str) or not checkout_request_id or type(result_code) is not int:
+        app.logger.warning("M-PESA callback rejected because its transaction fields were invalid")
+        return jsonify({"ResultCode": 1, "ResultDesc": "Invalid transaction fields"}), 400
 
     try:
-        stk_callback = data["Body"]["stkCallback"]
-        checkout_request_id = stk_callback.get("CheckoutRequestID")
-        payment = Payment.query.filter_by(checkout_request_id=checkout_request_id).first()
+        payment = Payment.query.filter_by(checkout_request_id=checkout_request_id).with_for_update().first()
         if not payment:
-            app.logger.warning("M-PESA callback for unknown CheckoutRequestID: %s", checkout_request_id)
+            app.logger.warning("M-PESA callback received for an unknown checkout request")
+            return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
+        if payment.payment_method != "mpesa":
+            app.logger.warning("M-PESA callback ignored for non-M-PESA payment id=%s", payment.id)
             return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
 
-        result_code = stk_callback.get("ResultCode")
+        metadata = stk_callback.get("CallbackMetadata")
+        items = metadata.get("Item", []) if isinstance(metadata, dict) else []
+        items = items if isinstance(items, list) else []
+        metadata_values = {
+            item.get("Name"): item.get("Value")
+            for item in items
+            if isinstance(item, dict) and isinstance(item.get("Name"), str)
+        }
+
+        if result_code == 0:
+            try:
+                callback_amount = int(metadata_values["Amount"])
+                callback_phone = normalize_mpesa_phone(str(metadata_values["PhoneNumber"]))
+            except (KeyError, TypeError, ValueError):
+                callback_amount = None
+                callback_phone = None
+
+            if callback_amount != payment.amount or callback_phone != payment.phone:
+                if payment.status == "paid":
+                    app.logger.warning("M-PESA callback mismatch ignored for paid payment id=%s", payment.id)
+                    return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
+                payment.status = "failed"
+                payment.result_code = result_code
+                payment.result_description = "Payment callback details did not match the request."
+                payment.raw_callback = data
+                db.session.commit()
+                app.logger.warning("M-PESA callback did not match payment id=%s", payment.id)
+                return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
+
         if payment.status == "paid" and result_code != 0:
             app.logger.warning(
                 "Ignoring non-success callback for already-paid payment %s",
@@ -1820,17 +3590,23 @@ def mpesa_callback():
             )
             return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
 
+        was_paid = payment.status == "paid"
         payment.result_code = result_code
-        payment.result_description = stk_callback.get("ResultDesc")
+        result_description = stk_callback.get("ResultDesc")
+        payment.result_description = str(result_description)[:255] if result_description is not None else ""
         payment.raw_callback = data
         payment.status = "paid" if result_code == 0 else "failed"
 
-        for item in stk_callback.get("CallbackMetadata", {}).get("Item", []):
+        for item in items:
+            if not isinstance(item, dict):
+                continue
             if item.get("Name") == "MpesaReceiptNumber":
-                payment.mpesa_receipt_number = item.get("Value")
+                receipt = item.get("Value")
+                payment.mpesa_receipt_number = str(receipt)[:64] if receipt is not None else None
 
         if payment.status == "paid" and payment.payment_type == "wallet_deposit":
             award_first_deposit_referral_rewards(payment)
+            award_agent_deposit_commission(payment)
         elif payment.status == "paid" and payment.payment_type == "agent_program_fee":
             application = AgentApplication.query.filter_by(user_id=payment.user_id).first()
             if application and not application.fee_paid_at:
@@ -1840,7 +3616,20 @@ def mpesa_callback():
                     application.status = "pending"
                 application.admin_note = None
 
+        should_notify_deposit = (
+            not was_paid
+            and payment.status == "paid"
+            and payment.payment_type == "wallet_deposit"
+        )
         db.session.commit()
+        if should_notify_deposit:
+            try:
+                send_deposit_notification(payment)
+            except Exception:
+                app.logger.exception(
+                    "deposit_email_failed payment_id=%s",
+                    payment.id,
+                )
     except Exception:
         db.session.rollback()
         app.logger.exception("Failed to process M-PESA callback")
@@ -1877,13 +3666,55 @@ def referral_code():
         .order_by(Referral.created_at.desc())
         .all()
     )
+    referral_ids = [referral.id for referral in referrals]
+    referred_user_ids = [referral.referred_user_id for referral in referrals]
+    referral_bonus_by_id = {
+        reward.referral_id: reward
+        for reward in ReferralReward.query.filter(
+            ReferralReward.referral_id.in_(referral_ids or [-1]),
+            ReferralReward.recipient_role == "referrer",
+        ).all()
+    }
+    agent_bonus_total = sum(int(reward.amount) for reward in referral_bonus_by_id.values())
+    deposit_totals_by_user = {
+        row.user_id: int(row.deposit_total)
+        for row in (
+            db.session.query(
+                Payment.user_id,
+                db.func.sum(Payment.amount).label("deposit_total"),
+            )
+            .filter(
+                Payment.user_id.in_(referred_user_ids or [-1]),
+                Payment.payment_type == "wallet_deposit",
+                Payment.status == "paid",
+            )
+            .group_by(Payment.user_id)
+            .all()
+        )
+    }
+    commissions_by_referral = {
+        row.referral_id: int(row.amount)
+        for row in (
+            db.session.query(
+                AgentDepositCommission.referral_id,
+                db.func.sum(AgentDepositCommission.commission_amount).label("amount"),
+            )
+            .filter(AgentDepositCommission.referral_id.in_(referral_ids or [-1]))
+            .group_by(AgentDepositCommission.referral_id)
+            .all()
+        )
+    }
+    agent_deposit_share_total = agent_deposit_commission_balance(current_user.id)
     referral_history = [
         {
             "referral": referral,
-            "reward": ReferralReward.query.filter_by(
-                referral_id=referral.id,
-                recipient_role="referrer",
-            ).first(),
+            "reward": referral_bonus_by_id.get(referral.id),
+            "deposit_total": deposit_totals_by_user.get(referral.referred_user_id, 0),
+            "deposit_share": commissions_by_referral.get(referral.id, 0),
+            "total_agent_credits": (
+                (referral_bonus_by_id[referral.id].amount if referral.id in referral_bonus_by_id else 0)
+                + commissions_by_referral.get(referral.id, 0)
+            ),
         }
         for referral in referrals
     ]
@@ -1895,6 +3726,17 @@ def referral_code():
         ).first()
         if incoming_referral else None
     )
+    agent_support_contact = (
+        agent_whatsapp_support_contact(current_user.id) if has_agent_role else None
+    )
+    active_code = keys[0].key[:10].upper() if keys else None
+    invite_link = (
+        f"{base_url}{url_for('form2')}?{urlencode({
+            'referral_code': active_code,
+            'support_whatsapp': agent_support_contact['url'],
+        })}"
+        if active_code and agent_support_contact else None
+    )
     return render_template(
         "api_keys.html",
         current_user=current_user,
@@ -1904,9 +3746,14 @@ def referral_code():
         incoming_referral=incoming_referral,
         incoming_reward=incoming_reward,
         reward_balance=referral_reward_balance(current_user.id),
+        agent_deposit_commission_balance=agent_deposit_share_total,
         qualified_referrals=sum(referral.status == "rewarded" for referral in referrals),
+        agent_bonus_balance=agent_bonus_total,
+        total_agent_credits=agent_bonus_total + agent_deposit_share_total,
         referral_reward_amount=REFERRAL_REWARD_AMOUNT,
         has_agent_role=has_agent_role,
+        invite_link=invite_link,
+        agent_support_contact=agent_support_contact,
     )
 
 
@@ -1998,33 +3845,199 @@ def get_offline_chat_response(message):
 @app.route("/Rewardss")
 @login_required
 def grok_models():
-    return render_template("Rewards.html")
+    return render_template(
+        "Rewards.html",
+        packages=PACKAGE_OPTIONS,
+        agent_program_fee=AGENT_PROGRAM_FEE,
+        referral_reward_amount=REFERRAL_REWARD_AMOUNT,
+    )
 
 
 PACKAGE_OPTIONS = {
-    "whatsapp-earn": "WhatsApp Earn",
-    "authorized-agent": "Authorized Agent",
-    "investment-plan": "Investment Plan",
+    "whatsapp-earn": {
+        "name": "Starter Task Pass", "price": 6000, "reward": 450,
+        "label": "KES 450 per approved task",
+    },
+    "authorized-agent": {
+        "name": "Growth Task Pass", "price": 12500, "reward": 1100,
+        "label": "KES 1,100 per approved task",
+    },
+    "investment-plan": {
+        "name": "Pro Task Pass", "price": 25000, "reward": 3750,
+        "label": "KES 3,750 per approved task",
+    },
 }
 
 
 @app.route("/packages", methods=["GET", "POST"])
 @login_required
+@limiter.limit("30 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
 def packages():
     if request.method == "POST":
+        if not valid_csrf_request():
+            abort(400)
+        if current_user.country_code != "KE" and currency_kes_per_usd() is None:
+            flash("USD display is temporarily unavailable. Contact support before buying a task pass.", "warning")
+            return redirect(url_for("packages"))
         package_key = request.form.get("package")
-        package_name = PACKAGE_OPTIONS.get(package_key)
-        if not package_name:
+        package = PACKAGE_OPTIONS.get(package_key)
+        if not package:
             flash("Choose a valid package before continuing.", "danger")
+        elif request.form.get("confirm_purchase") != "yes":
+            flash("Purchase was not confirmed. No funds were deducted.", "warning")
         else:
-            session["selected_package"] = package_name
-            flash(f"{package_name} selected. Continue to deposit when ready.", "success")
+            locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
+            existing = PackagePurchase.query.filter_by(
+                user_id=current_user.id,
+                package_key=package_key,
+            ).first()
+            if existing:
+                flash(f"{package['name']} is already active on your account.", "info")
+            elif not locked_user:
+                abort(404)
+            else:
+                wallet = wallet_summary_for_user(current_user.id)
+                if package["price"] > wallet["available_balance"]:
+                    shortfall = package["price"] - wallet["available_balance"]
+                    flash(
+                        f"Your available wallet balance is {format_user_money(wallet['available_balance'])}. "
+                        f"{package['name']} costs {format_user_money(package['price'])}; "
+                        f"add {format_user_money(shortfall)} to continue.",
+                        "warning",
+                    )
+                else:
+                    purchase = PackagePurchase(
+                        user_id=current_user.id,
+                        package_key=package_key,
+                        package_name=package["name"],
+                        amount=package["price"],
+                    )
+                    db.session.add(purchase)
+                    db.session.commit()
+                    app.logger.info(
+                        "package_purchased purchase_id=%s user_id=%s package=%s amount=%s",
+                        purchase.id,
+                        current_user.id,
+                        package_key,
+                        package["price"],
+                    )
+                    flash(
+                        f"{package['name']} is active. {format_user_money(package['price'])} was deducted from your wallet.",
+                        "success",
+                    )
         return redirect(url_for("packages"))
 
+    purchases = PackagePurchase.query.filter_by(user_id=current_user.id).order_by(
+        PackagePurchase.created_at.desc()
+    ).all()
+    task_submissions = {
+        submission.task_id: submission
+        for submission in TaskSubmission.query.filter_by(user_id=current_user.id).all()
+    }
+    task_offers = [
+        offer
+        for offer in TaskOffer.query.filter(
+            db.or_(
+                TaskOffer.status == "active",
+                TaskOffer.id.in_(list(task_submissions.keys())) if task_submissions else db.false(),
+            )
+        ).order_by(TaskOffer.created_at.desc()).all()
+        if task_submissions.get(offer.id) or (
+            offer.status == "active"
+            and offer.target_country in {"ALL", current_user.country_code}
+            and task_offer_capacity(offer)["remaining"] > 0
+        )
+    ]
+    task_capacities = {offer.id: task_offer_capacity(offer) for offer in task_offers}
     return render_template(
         "packages.html",
-        selected_package=session.get("selected_package"),
+        packages=PACKAGE_OPTIONS,
+        purchases=purchases,
+        purchased_package_keys={purchase.package_key for purchase in purchases},
+        wallet=wallet_summary_for_user(current_user.id),
+        task_offers=task_offers,
+        task_capacities=task_capacities,
+        task_submissions=task_submissions,
     )
+
+
+@app.route("/tasks")
+@login_required
+def tasks():
+    return redirect(url_for("packages", _anchor="task-center"))
+
+
+def task_offer_capacity(offer):
+    submitted_slots, reserved_amount = (
+        db.session.query(
+            db.func.count(TaskSubmission.id),
+            db.func.coalesce(db.func.sum(TaskSubmission.reward_amount), 0),
+        )
+        .filter(
+            TaskSubmission.task_id == offer.id,
+            TaskSubmission.status.in_(("pending", "approved")),
+        )
+        .one()
+    )
+    submitted_slots = int(submitted_slots)
+    reserved_amount = int(reserved_amount)
+    remaining_budget = max(int(offer.budget_amount) - reserved_amount, 0)
+    total_slots = offer.budget_amount // offer.reward_amount if offer.reward_amount else 0
+    return {
+        "total": total_slots,
+        "used": submitted_slots,
+        "remaining": remaining_budget // offer.reward_amount if offer.reward_amount else 0,
+        "spent": reserved_amount,
+        "budget": offer.budget_amount,
+        "remaining_budget": remaining_budget,
+    }
+
+
+@app.route("/tasks/<int:task_id>/submit", methods=["POST"])
+@login_required
+@limiter.limit("15 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
+def submit_task(task_id):
+    if not valid_csrf_request():
+        abort(400)
+    offer = TaskOffer.query.filter_by(id=task_id, status="active").with_for_update().first()
+    proof = request.form.get("proof", "").strip()
+    if not offer:
+        flash("This task is no longer available.", "warning")
+    elif current_user.country_code != "KE" and currency_kes_per_usd() is None:
+        flash("USD reward conversion is not configured yet. Contact support before submitting work.", "warning")
+    elif offer.target_country not in {"ALL", current_user.country_code}:
+        flash("This task is not available in your selected country.", "warning")
+    elif not PackagePurchase.query.filter_by(
+        user_id=current_user.id,
+        package_key=offer.package_key,
+    ).first():
+        package_name = PACKAGE_OPTIONS.get(offer.package_key, {}).get("name", "matching task")
+        flash(f"Buy the {package_name} to submit this task.", "warning")
+    elif len(proof) < 10:
+        flash("Add at least 10 characters of completion details or proof.", "danger")
+    elif len(proof) > 3000:
+        flash("Proof must be 3,000 characters or fewer.", "danger")
+    elif TaskSubmission.query.filter_by(task_id=offer.id, user_id=current_user.id).first():
+        flash("You have already submitted this task. Check its review status below.", "info")
+    elif not task_offer_capacity(offer)["remaining"]:
+        flash("This task's reward budget has been fully allocated.", "warning")
+    else:
+        submission = TaskSubmission(
+            task_id=offer.id,
+            user_id=current_user.id,
+            proof=proof,
+            reward_amount=offer.reward_amount,
+        )
+        db.session.add(submission)
+        db.session.commit()
+        app.logger.info(
+            "task_submitted submission_id=%s task_id=%s user_id=%s",
+            submission.id,
+            offer.id,
+            current_user.id,
+        )
+        flash("Task submitted for review. Your wallet will be credited after approval.", "success")
+    return redirect(url_for("packages", _anchor="task-center"))
 
 
 @app.route("/agent-program", methods=["GET", "POST"])
@@ -2047,20 +4060,65 @@ def agent_program():
             status="paid",
         ).first()
         if confirmed_payment:
-            flash("KES 2,000 payment confirmed. Your agent application is now in the review queue.", "success")
+            flash(f"{format_user_money(AGENT_PROGRAM_FEE)} payment confirmed. Your agent application is now in the review queue.", "success")
             return redirect(url_for("agent_program"))
 
     if request.method == "POST":
         if not valid_csrf_request():
             abort(400)
 
+        action = request.form.get("action", "apply").strip().lower()
+        if action == "update_whatsapp":
+            whatsapp_input = request.form.get("whatsapp_phone", "").strip()
+            consent_given = request.form.get("whatsapp_contact_consent") == "yes"
+            if not agent_application or agent_application.status not in {"approved", "revoked"}:
+                flash("WhatsApp support details can only be changed from an existing agent application.", "warning")
+            elif not whatsapp_input or not consent_given:
+                flash("Enter your WhatsApp number and confirm that referred members may contact you.", "danger")
+            elif not re.fullmatch(r"[+0-9()\s-]+", whatsapp_input):
+                flash("Enter a valid Kenyan WhatsApp number, such as 07XXXXXXXX.", "danger")
+            else:
+                try:
+                    whatsapp_phone = normalize_kenyan_whatsapp_phone(whatsapp_input)
+                except ValueError as exc:
+                    flash(str(exc), "danger")
+                else:
+                    agent_application.whatsapp_phone = whatsapp_phone
+                    agent_application.whatsapp_contact_consent_at = datetime.utcnow()
+                    db.session.commit()
+                    app.logger.info(
+                        "agent_whatsapp_contact_updated user_id=%s application_id=%s",
+                        current_user.id,
+                        agent_application.id,
+                    )
+                    flash("Your WhatsApp support number is saved for your invite link.", "success")
+            return redirect(url_for("agent_program"))
+
+        if action == "remove_whatsapp":
+            if agent_application and agent_application.status in {"approved", "revoked"}:
+                agent_application.whatsapp_phone = None
+                agent_application.whatsapp_contact_consent_at = None
+                db.session.commit()
+                app.logger.info(
+                    "agent_whatsapp_contact_removed user_id=%s application_id=%s",
+                    current_user.id,
+                    agent_application.id,
+                )
+                flash("Your WhatsApp number has been removed from your invite link.", "success")
+            else:
+                flash("There is no active agent support number to remove.", "warning")
+            return redirect(url_for("agent_program"))
+
         phone_input = request.form.get("phone", "").strip()
+        whatsapp_input = request.form.get("whatsapp_phone", "").strip()
         location = request.form.get("location", "").strip()
         network = request.form.get("network", "").strip()
+        consent_given = request.form.get("whatsapp_contact_consent") == "yes"
         phone = None
+        whatsapp_phone = None
 
-        if not phone_input or not location or not network:
-            flash("Complete all agent application fields.", "danger")
+        if not phone_input or not whatsapp_input or not location or not network or not consent_given:
+            flash("Enter your details and confirm that people joining through your invite may contact you on WhatsApp.", "danger")
         elif not re.fullmatch(r"[+0-9()\s-]+", phone_input):
             flash("Enter a valid Kenyan phone number, such as 07XXXXXXXX.", "danger")
         else:
@@ -2068,6 +4126,15 @@ def agent_program():
                 phone = normalize_mpesa_phone(phone_input)
             except ValueError as exc:
                 flash(str(exc), "danger")
+            if not re.fullmatch(r"[+0-9()\s-]+", whatsapp_input):
+                phone = None
+                flash("Enter a valid Kenyan WhatsApp number, such as 07XXXXXXXX or 01XXXXXXXX.", "danger")
+            else:
+                try:
+                    whatsapp_phone = normalize_kenyan_whatsapp_phone(whatsapp_input)
+                except ValueError as exc:
+                    phone = None
+                    flash(str(exc), "danger")
 
         valid_location = (
             2 <= len(location) <= 100
@@ -2075,11 +4142,11 @@ def agent_program():
         )
         valid_networks = {"1-10", "11-30", "31-plus"}
 
-        if phone and not valid_location:
+        if phone and whatsapp_phone and not valid_location:
             flash("Enter a location between 2 and 100 characters using letters, numbers, spaces, or basic punctuation.", "danger")
-        elif phone and network not in valid_networks:
+        elif phone and whatsapp_phone and network not in valid_networks:
             flash("Choose one of the listed monthly referral ranges.", "danger")
-        elif phone and valid_location and network in valid_networks:
+        elif phone and whatsapp_phone and valid_location and network in valid_networks:
             if agent_application and agent_application.status in {"approved", "revoked"}:
                 message = (
                     "Your agent application is approved. Contact support if your details need to change."
@@ -2093,6 +4160,8 @@ def agent_program():
                     agent_application = AgentApplication(user_id=current_user.id)
                     db.session.add(agent_application)
                 agent_application.phone = phone
+                agent_application.whatsapp_phone = whatsapp_phone
+                agent_application.whatsapp_contact_consent_at = datetime.utcnow()
                 agent_application.location = location
                 agent_application.network = network
                 agent_application.status = "pending" if agent_application.fee_paid_at else "awaiting_payment"
@@ -2113,7 +4182,7 @@ def agent_program():
                         "success",
                     )
                 else:
-                    flash("Your details are saved. Pay the KES 2,000 program fee below to submit your application for review.", "info")
+                    flash(f"Your details are saved. Pay the {format_user_money(AGENT_PROGRAM_FEE)} program fee below to submit your application for review.", "info")
         return redirect(url_for("agent_program"))
 
     appeals = []
@@ -2127,19 +4196,24 @@ def agent_program():
         pending_appeal = next((appeal for appeal in appeals if appeal.status == "pending"), None)
     if has_agent_role:
         agent_referrals = Referral.query.filter_by(referrer_user_id=current_user.id)
+        agent_bonus_total = int(
+            db.session.query(db.func.coalesce(db.func.sum(ReferralReward.amount), 0))
+            .join(Referral, Referral.id == ReferralReward.referral_id)
+            .filter(
+                Referral.referrer_user_id == current_user.id,
+                ReferralReward.recipient_role == "referrer",
+            )
+            .scalar()
+            or 0
+        )
+        agent_deposit_share_total = agent_deposit_commission_balance(current_user.id)
         agent_stats = {
             "referrals": agent_referrals.count(),
             "qualified": agent_referrals.filter_by(status="rewarded").count(),
             "pending": agent_referrals.filter_by(status="pending").count(),
-            "rewards": int(
-                db.session.query(db.func.coalesce(db.func.sum(ReferralReward.amount), 0))
-                .join(Referral, Referral.id == ReferralReward.referral_id)
-                .filter(
-                    Referral.referrer_user_id == current_user.id,
-                    ReferralReward.recipient_role == "referrer",
-                )
-                .scalar()
-            ),
+            "bonuses": agent_bonus_total,
+            "deposit_share": agent_deposit_share_total,
+            "total_earnings": agent_bonus_total + agent_deposit_share_total,
         }
 
     latest_fee_payment = (
@@ -2226,7 +4300,7 @@ def loans():
         purpose = request.form.get("purpose", "").strip()
         phone = request.form.get("phone", "").strip()
         try:
-            amount = int(raw_amount)
+            amount = parse_user_amount_to_kes(raw_amount, allow_decimals=True)
             normalized_phone = normalize_mpesa_phone(phone)
         except (TypeError, ValueError) as exc:
             amount = 0
@@ -2239,12 +4313,14 @@ def loans():
             flash("You already have a request waiting for review. You can apply again after it is decided.", "warning")
         elif not loan_balance_eligible:
             flash(
-                f"Fund your account until its balance is above KES {MINIMUM_LOAN_ACCOUNT_BALANCE:,}. "
-                f"Your current balance is KES {wallet['account_balance']:,}; add at least KES {loan_funding_gap:,} to apply.",
+                f"Fund your account until its balance is above {format_user_money(MINIMUM_LOAN_ACCOUNT_BALANCE)}. "
+                f"Your current balance is {format_user_money(wallet['account_balance'])}; "
+                f"add at least {format_user_money(loan_funding_gap)} to apply.",
                 "warning",
             )
-        elif amount < 1000 or amount % 500 != 0 or purpose not in purposes:
-            flash("Enter an amount of at least KES 1,000 in KES 500 increments and choose a valid purpose.", "danger")
+        elif amount < 1000 or (current_user.country_code == "KE" and amount % 500 != 0) or purpose not in purposes:
+            increment_note = " in KES 500 increments" if current_user.country_code == "KE" else ""
+            flash(f"Enter a request of at least {format_user_money(1000)}{increment_note} and choose a valid purpose.", "danger")
         elif phone_error:
             flash(phone_error, "danger")
         else:
@@ -2273,6 +4349,10 @@ def loans():
         minimum_loan_account_balance=MINIMUM_LOAN_ACCOUNT_BALANCE,
         loan_balance_eligible=loan_balance_eligible,
         loan_funding_gap=loan_funding_gap,
+        loan_amount_default_display=user_currency_amount(
+            wallet["deposit_balance"] * 2 if wallet["deposit_balance"] else 5000
+        ),
+        loan_minimum_display=user_currency_amount(1000),
     )
 
 
@@ -2289,6 +4369,9 @@ def withdrawals():
     if request.method == "POST":
         if not valid_csrf_request():
             abort(400)
+        if current_user.country_code != "KE" and currency_kes_per_usd() is None:
+            flash("USD conversion is not configured yet. Your withdrawal was not submitted.", "warning")
+            return redirect(url_for("withdrawals"))
 
         try:
             amount = int(request.form.get("amount", "0"))
@@ -2315,7 +4398,7 @@ def withdrawals():
                 abort(404)
             if amount > wallet["available_balance"]:
                 flash(
-                    f"KES {amount:,} is above your available withdrawal balance of KES {wallet['available_balance']:,}.",
+                    f"{format_user_money(amount)} is above your available withdrawal balance of {format_user_money(wallet['available_balance'])}.",
                     "warning",
                 )
             else:
@@ -2333,8 +4416,17 @@ def withdrawals():
                     current_user.id,
                     amount,
                 )
+                try:
+                    send_withdrawal_notification(withdrawal)
+                except Exception:
+                    # The request is already committed. A temporary email failure must
+                    # not make the user repeat the withdrawal submission.
+                    app.logger.exception(
+                        "withdrawal_email_failed request_id=%s",
+                        withdrawal.id,
+                    )
                 flash(
-                    f"Your KES {amount:,} withdrawal request was submitted. We aim to review and process it within 12 hours.",
+                    f"Your {format_user_money(amount)} withdrawal request was submitted. We aim to review and process it within 12 hours.",
                     "success",
                 )
         return redirect(url_for("withdrawals"))
@@ -2517,10 +4609,278 @@ def control_center_logout():
     if not valid_csrf_request():
         abort(400)
     user_id = current_user.id
+    remove_current_presence_session()
     logout_user()
     session.clear()
     app.logger.info("security_event=control_center_logout user_id=%s", user_id)
     return redirect(url_for("control_center"))
+
+
+@app.route("/presence/heartbeat", methods=["POST"])
+@limiter.limit("180 per hour", key_func=presence_rate_key)
+@login_required
+def presence_heartbeat():
+    if not valid_csrf_request():
+        abort(400)
+
+    now = datetime.utcnow()
+    key = presence_session_key()
+    active_session = db.session.get(ActiveSession, key)
+    if active_session is None:
+        active_session = ActiveSession(
+            session_key=key,
+            user_id=current_user.id,
+            last_seen_at=now,
+        )
+        db.session.add(active_session)
+    else:
+        active_session.user_id = current_user.id
+        active_session.last_seen_at = now
+    db.session.commit()
+    return "", 204
+
+
+def active_members_snapshot():
+    now = datetime.utcnow()
+    active_since = now - timedelta(minutes=3)
+    latest_activity = (
+        db.session.query(
+            ActiveSession.user_id.label("user_id"),
+            db.func.max(ActiveSession.last_seen_at).label("last_seen_at"),
+        )
+        .filter(ActiveSession.last_seen_at >= active_since)
+        .group_by(ActiveSession.user_id)
+        .subquery()
+    )
+    rows = (
+        db.session.query(User, latest_activity.c.last_seen_at)
+        .join(latest_activity, latest_activity.c.user_id == User.id)
+        .order_by(latest_activity.c.last_seen_at.desc(), User.full_name.asc())
+        .all()
+    )
+
+    user_ids = [user.id for user, _ in rows]
+    roles_by_user = defaultdict(set)
+    if user_ids:
+        for user_role in UserRole.query.filter(UserRole.user_id.in_(user_ids)).all():
+            roles_by_user[user_role.user_id].add(user_role.role_name)
+
+    role_order = (("admin", "Admin"), ("agent", "Agent"))
+    members = []
+    for user, last_seen_at in rows:
+        role_names = [label for role, label in role_order if role in roles_by_user[user.id]]
+        members.append({
+            "name": user.full_name,
+            "email": user.email,
+            "role": " · ".join(role_names) if role_names else "Member",
+            "last_seen": _jinja2_filter_datetime(last_seen_at, "%d %b %Y, %H:%M:%S EAT"),
+        })
+
+    return {
+        "members": members,
+        "count": len(members),
+        "updated_at": datetime.now(NAIROBI_TIMEZONE).strftime("%d %b %Y, %H:%M:%S EAT"),
+    }
+
+
+@app.route("/control-center/active-members")
+@limiter.limit("300 per hour", key_func=get_client_ip)
+@admin_required
+def admin_active_members():
+    snapshot = active_members_snapshot()
+    if request.args.get("format") == "json":
+        return jsonify(snapshot)
+    return render_template("admin_active_members.html", **snapshot)
+
+
+@app.route("/control-center/agent-earnings")
+@limiter.limit("120 per hour", key_func=get_client_ip)
+@admin_required
+def admin_agent_earnings():
+    today_in_nairobi = datetime.now(NAIROBI_TIMEZONE).date()
+    current_week_start = today_in_nairobi - timedelta(days=today_in_nairobi.weekday())
+    requested_week = request.args.get("week", "")
+    try:
+        requested_date = datetime.strptime(requested_week, "%Y-%m-%d").date()
+        selected_week_start = requested_date - timedelta(days=requested_date.weekday())
+    except ValueError:
+        selected_week_start = current_week_start
+    if selected_week_start > current_week_start:
+        selected_week_start = current_week_start
+
+    selected_week_end = selected_week_start + timedelta(days=7)
+    start_local = datetime.combine(selected_week_start, datetime.min.time()).replace(
+        tzinfo=NAIROBI_TIMEZONE
+    )
+    end_local = datetime.combine(selected_week_end, datetime.min.time()).replace(
+        tzinfo=NAIROBI_TIMEZONE
+    )
+    start_utc = start_local.astimezone(timezone.utc).replace(tzinfo=None)
+    end_utc = end_local.astimezone(timezone.utc).replace(tzinfo=None)
+
+    bonus_rows = (
+        db.session.query(
+            User.id,
+            User.full_name,
+            User.email,
+            db.func.count(ReferralReward.id).label("bonus_count"),
+            db.func.coalesce(db.func.sum(ReferralReward.amount), 0).label("bonus_amount"),
+        )
+        .join(ReferralReward, ReferralReward.recipient_user_id == User.id)
+        .filter(
+            ReferralReward.recipient_role == "referrer",
+            ReferralReward.created_at >= start_utc,
+            ReferralReward.created_at < end_utc,
+        )
+        .group_by(User.id, User.full_name, User.email)
+        .all()
+    )
+    earnings_by_agent = {}
+    for row in bonus_rows:
+        earnings_by_agent[row.id] = {
+            "user_id": row.id,
+            "name": row.full_name,
+            "email": row.email,
+            "bonus_count": int(row.bonus_count),
+            "bonus_amount": int(row.bonus_amount),
+            "deposit_count": 0,
+            "deposit_share": 0,
+        }
+
+    commission_rows = (
+        db.session.query(
+            User.id,
+            User.full_name,
+            User.email,
+            db.func.count(AgentDepositCommission.id).label("deposit_count"),
+            db.func.coalesce(db.func.sum(AgentDepositCommission.commission_amount), 0).label("deposit_share"),
+        )
+        .join(AgentDepositCommission, AgentDepositCommission.recipient_user_id == User.id)
+        .filter(
+            AgentDepositCommission.created_at >= start_utc,
+            AgentDepositCommission.created_at < end_utc,
+        )
+        .group_by(User.id, User.full_name, User.email)
+        .all()
+    )
+    for row in commission_rows:
+        agent = earnings_by_agent.setdefault(row.id, {
+            "user_id": row.id,
+            "name": row.full_name,
+            "email": row.email,
+            "bonus_count": 0,
+            "bonus_amount": 0,
+            "deposit_count": 0,
+            "deposit_share": 0,
+        })
+        agent["deposit_count"] = int(row.deposit_count)
+        agent["deposit_share"] = int(row.deposit_share)
+
+    agent_earnings = sorted(
+        earnings_by_agent.values(),
+        key=lambda agent: (-(agent["bonus_amount"] + agent["deposit_share"]), agent["name"].lower()),
+    )
+    for agent in agent_earnings:
+        agent["amount_earned"] = agent["bonus_amount"] + agent["deposit_share"]
+    initial_bonus_total = sum(item["bonus_amount"] for item in agent_earnings)
+    deposit_share_total = sum(item["deposit_share"] for item in agent_earnings)
+    total_earned = initial_bonus_total + deposit_share_total
+    reward_count = sum(item["bonus_count"] for item in agent_earnings)
+    deposit_count = sum(item["deposit_count"] for item in agent_earnings)
+    week_label = (
+        f"{start_local.strftime('%d %b')} – "
+        f"{(end_local - timedelta(days=1)).strftime('%d %b %Y')} EAT"
+    )
+
+    return render_template(
+        "admin_agent_earnings.html",
+        agent_earnings=agent_earnings,
+        initial_bonus_total=initial_bonus_total,
+        deposit_share_total=deposit_share_total,
+        total_earned=total_earned,
+        reward_count=reward_count,
+        deposit_count=deposit_count,
+        selected_week_start=selected_week_start.isoformat(),
+        previous_week_start=(selected_week_start - timedelta(days=7)).isoformat(),
+        next_week_start=(selected_week_start + timedelta(days=7)).isoformat(),
+        has_next_week=selected_week_start < current_week_start,
+        week_label=week_label,
+    )
+
+
+@app.route("/control-center/deposits")
+@limiter.limit("120 per hour", key_func=get_client_ip)
+@admin_required
+def admin_deposits():
+    valid_statuses = {"all", "paid", "pending", "failed"}
+    selected_status = request.args.get("status", "all").strip().lower()
+    if selected_status not in valid_statuses:
+        selected_status = "all"
+
+    valid_methods = {"all", "mpesa", "paypal", "paystack"}
+    selected_method = request.args.get("method", "all").strip().lower()
+    if selected_method not in valid_methods:
+        selected_method = "all"
+
+    base_query = Payment.query.filter_by(payment_type="wallet_deposit")
+    if selected_status != "all":
+        base_query = base_query.filter(Payment.status == selected_status)
+    if selected_method != "all":
+        base_query = base_query.filter(Payment.payment_method == selected_method)
+
+    total_rows = base_query.count()
+    per_page = 50
+    page_count = max(1, (total_rows + per_page - 1) // per_page)
+    page = request.args.get("page", 1, type=int) or 1
+    page = min(max(page, 1), page_count)
+    deposits = (
+        db.session.query(Payment, User.email)
+        .join(User, User.id == Payment.user_id)
+        .filter(Payment.payment_type == "wallet_deposit")
+    )
+    if selected_status != "all":
+        deposits = deposits.filter(Payment.status == selected_status)
+    if selected_method != "all":
+        deposits = deposits.filter(Payment.payment_method == selected_method)
+    deposits = (
+        deposits.order_by(Payment.created_at.desc(), Payment.id.desc())
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+        .all()
+    )
+
+    status_query = Payment.query.filter_by(payment_type="wallet_deposit")
+    counts = {
+        "all": status_query.count(),
+        "paid": status_query.filter(Payment.status == "paid").count(),
+        "pending": status_query.filter(Payment.status == "pending").count(),
+        "failed": status_query.filter(Payment.status == "failed").count(),
+    }
+    paid_total = (
+        db.session.query(db.func.coalesce(db.func.sum(Payment.amount), 0))
+        .filter(
+            Payment.payment_type == "wallet_deposit",
+            Payment.status == "paid",
+        )
+        .scalar()
+    )
+    deposit_phones = {
+        payment.id: (payment.phone.strip() if payment.phone and payment.phone.strip() else "Not collected")
+        for payment, _email in deposits
+    }
+    return render_template(
+        "admin_deposits.html",
+        deposits=deposits,
+        deposit_phones=deposit_phones,
+        counts=counts,
+        paid_total=int(paid_total or 0),
+        selected_status=selected_status,
+        selected_method=selected_method,
+        total_rows=total_rows,
+        page=page,
+        page_count=page_count,
+        per_page=per_page,
+    )
 
 
 @app.route("/control-center/loans")
@@ -2597,6 +4957,191 @@ def admin_withdrawals():
         withdrawal_review_hours=WITHDRAWAL_REVIEW_HOURS,
         now=now,
     )
+
+
+TASK_TYPES = {
+    "sponsored_visit": "Sponsored visit",
+    "survey": "Survey",
+    "other": "Other task",
+}
+
+
+@app.route("/control-center/tasks", methods=["GET", "POST"])
+@limiter.limit("30 per hour", key_func=get_client_ip, methods=["POST"])
+@admin_required
+def admin_tasks():
+    if request.method == "POST":
+        if not valid_csrf_request():
+            abort(400)
+        title = request.form.get("title", "").strip()
+        task_type = request.form.get("task_type", "").strip()
+        package_key = request.form.get("package_key", "").strip()
+        description = request.form.get("description", "").strip()
+        instructions = request.form.get("instructions", "").strip()
+        destination_url = request.form.get("destination_url", "").strip()
+        target_country = request.form.get("target_country", "ALL").strip().upper()
+        package = PACKAGE_OPTIONS.get(package_key)
+        reward_amount = package["reward"] if package else 0
+        try:
+            budget_amount = int(request.form.get("budget_amount", "0"))
+        except (TypeError, ValueError):
+            budget_amount = 0
+
+        url_parts = urlsplit(destination_url) if destination_url else None
+        url_is_valid = not destination_url or bool(
+            url_parts
+            and url_parts.scheme in {"http", "https"}
+            and url_parts.netloc
+            and not url_parts.username
+            and not url_parts.password
+        )
+        if not 4 <= len(title) <= 120:
+            flash("Task title must be 4 to 120 characters.", "danger")
+        elif task_type not in TASK_TYPES:
+            flash("Choose a valid task type.", "danger")
+        elif not package:
+            flash("Choose a valid task pass bracket.", "danger")
+        elif target_country != "ALL" and target_country not in COUNTRY_NAME_BY_CODE:
+            flash("Choose a valid task country.", "danger")
+        elif not 20 <= len(description) <= 3000:
+            flash("Task description must be 20 to 3,000 characters.", "danger")
+        elif not 10 <= len(instructions) <= 3000:
+            flash("Completion instructions must be 10 to 3,000 characters.", "danger")
+        elif not 1 <= reward_amount <= 100000:
+            flash("Set a reward between KES 1 and KES 100,000.", "danger")
+        elif not reward_amount <= budget_amount <= 10000000:
+            flash("The task budget must cover at least one reward and cannot exceed KES 10,000,000.", "danger")
+        elif len(destination_url) > 500 or not url_is_valid:
+            flash("Use a valid HTTP or HTTPS task link, up to 500 characters.", "danger")
+        else:
+            offer = TaskOffer(
+                title=title,
+                task_type=task_type,
+                description=description,
+                instructions=instructions,
+                destination_url=destination_url or None,
+                package_key=package_key,
+                target_country=target_country,
+                reward_amount=reward_amount,
+                budget_amount=budget_amount,
+                status="active",
+                created_by=current_user.id,
+            )
+            db.session.add(offer)
+            db.session.commit()
+            app.logger.info(
+                "task_offer_created task_id=%s admin_user_id=%s package=%s target_country=%s reward=%s type=%s",
+                offer.id,
+                current_user.id,
+                package_key,
+                target_country,
+                reward_amount,
+                task_type,
+            )
+            flash(
+                f"Task published for {package['name']} ({'all countries' if target_country == 'ALL' else COUNTRY_NAME_BY_CODE[target_country]}). Each approved submission pays KES {reward_amount:,}.",
+                "success",
+            )
+            return redirect(url_for("admin_tasks"))
+
+    selected_status = request.args.get("status", "pending").lower()
+    valid_statuses = {"all", "pending", "approved", "declined"}
+    if selected_status not in valid_statuses:
+        selected_status = "pending"
+    submission_query = TaskSubmission.query
+    if selected_status != "all":
+        submission_query = submission_query.filter_by(status=selected_status)
+    submissions = submission_query.order_by(
+        (TaskSubmission.status == "pending").desc(),
+        TaskSubmission.submitted_at.asc(),
+    ).limit(200).all()
+    tasks = TaskOffer.query.order_by(TaskOffer.created_at.desc()).all()
+    counts = {
+        status: TaskSubmission.query.filter_by(status=status).count()
+        for status in ("pending", "approved", "declined")
+    }
+    counts["all"] = TaskSubmission.query.count()
+    task_capacities = {task.id: task_offer_capacity(task) for task in tasks}
+    return render_template(
+        "admin_tasks.html",
+        tasks=tasks,
+        submissions=submissions,
+        selected_status=selected_status,
+        counts=counts,
+        task_types=TASK_TYPES,
+        packages=PACKAGE_OPTIONS,
+        countries=COUNTRIES,
+        task_capacities=task_capacities,
+    )
+
+
+@app.route("/control-center/tasks/<int:task_id>/status", methods=["POST"])
+@limiter.limit("30 per minute", key_func=get_client_ip)
+@admin_required
+def update_task_offer_status(task_id):
+    if not valid_csrf_request():
+        abort(400)
+    offer = db.session.get(TaskOffer, task_id)
+    if not offer:
+        abort(404)
+    decision = request.form.get("status", "")
+    if decision not in {"active", "paused"}:
+        flash("Choose a valid task status.", "danger")
+    else:
+        offer.status = decision
+        offer.updated_at = datetime.utcnow()
+        db.session.commit()
+        flash(f"{offer.title} is now {decision}.", "success")
+    return redirect(url_for("admin_tasks"))
+
+
+@app.route("/control-center/tasks/submissions/<int:submission_id>/review", methods=["POST"])
+@limiter.limit("60 per hour", key_func=get_client_ip)
+@admin_required
+def review_task_submission(submission_id):
+    if not valid_csrf_request():
+        abort(400)
+    submission = db.session.get(TaskSubmission, submission_id, with_for_update=True)
+    if not submission:
+        abort(404)
+    decision = request.form.get("decision", "").strip()
+    review_note = request.form.get("review_note", "").strip()
+    if submission.status != "pending":
+        flash("This task submission has already been reviewed.", "warning")
+    elif decision not in {"approved", "declined"}:
+        flash("Choose approve or decline for this submission.", "danger")
+    elif decision == "declined" and not 10 <= len(review_note) <= 500:
+        flash("Add a decline reason between 10 and 500 characters.", "danger")
+    elif len(review_note) > 500:
+        flash("Review notes must be 500 characters or fewer.", "danger")
+    else:
+        locked_user = User.query.filter_by(id=submission.user_id).with_for_update().first()
+        if not locked_user:
+            abort(404)
+        submission.status = decision
+        submission.review_note = review_note or None
+        submission.reviewed_by = current_user.id
+        submission.reviewed_at = datetime.utcnow()
+        if decision == "approved":
+            submission.reward_credited_at = submission.reviewed_at
+        db.session.commit()
+        app.logger.info(
+            "task_submission_reviewed submission_id=%s task_id=%s user_id=%s admin_user_id=%s decision=%s amount=%s",
+            submission.id,
+            submission.task_id,
+            submission.user_id,
+            current_user.id,
+            decision,
+            submission.reward_amount if decision == "approved" else 0,
+        )
+        if decision == "approved":
+            flash(
+                f"Submission approved and KES {submission.reward_amount:,} credited to {locked_user.full_name}'s wallet.",
+                "success",
+            )
+        else:
+            flash("Submission declined and the reason was sent to the member.", "info")
+    return redirect(url_for("admin_tasks"))
 
 
 @app.route("/control-center/withdrawals/<int:withdrawal_id>/review", methods=["POST"])
@@ -2872,12 +5417,22 @@ def chatbot():
 
 @app.route("/ask", methods=["POST"])
 @login_required
+@limiter.limit("5 per minute", key_func=authenticated_user_rate_key, methods=["POST"])
+@limiter.limit("60 per hour", key_func=get_client_ip, methods=["POST"])
 def ask():
-    data = request.get_json()
-    user_message = data.get("message")
+    if not valid_csrf_request():
+        return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
+
+    data = request.get_json(silent=True)
+    user_message = data.get("message") if isinstance(data, dict) else None
+    if not isinstance(user_message, str):
+        return jsonify({"error": "Send a text message."}), 400
+    user_message = user_message.strip()
 
     if not user_message:
         return jsonify({"error": "No message provided"}), 400
+    if len(user_message) > 4000:
+        return jsonify({"error": "Message must be 4,000 characters or fewer."}), 413
 
     try:
         xai_api_key = env_first("XAI_API_KEY")
@@ -2887,7 +5442,7 @@ def ask():
                 "mode": "offline"
             })
 
-        client = Client(api_key=xai_api_key, timeout=180)
+        client = Client(api_key=xai_api_key, timeout=20)
 
         model_name = "grok-1.5-flash"
         app.logger.info(f"Attempting to use Grok model: {model_name}")
@@ -2897,13 +5452,8 @@ def ask():
         response = chat.sample()
         bot_response = response.content
 
-    except Exception as e:
-        print("--- ERROR IN /ask ---")
-        print(f"Exception Type: {type(e)}")
-        print(f"Exception Details: {e}")
-        traceback.print_exc()
-        print("---------------------")
-        app.logger.error(f"Grok API Error: {e}")
+    except Exception:
+        app.logger.exception("Support chat provider failed")
         bot_response = get_offline_chat_response(user_message)
 
     return jsonify({"response": bot_response})
@@ -2924,6 +5474,11 @@ def account_settings():
         if not valid_csrf_request():
             abort(400)
 
+        action = request.form.get("action", "password").strip().lower()
+        if action != "password":
+            flash("Only password changes are available in account settings.", "danger")
+            return redirect(url_for("account_settings"))
+
         current_password = request.form.get("current_password", "").strip()
         new_password = request.form.get("new_password", "").strip()
 
@@ -2934,14 +5489,8 @@ def account_settings():
             flash("Your current password is incorrect.", "danger")
         elif bcrypt.check_password_hash(current_user.password_hash, new_password):
             flash("Choose a new password that is different from your current password.", "warning")
-        elif (
-            len(new_password) < 8
-            or not re.search(r"[a-z]", new_password)
-            or not re.search(r"[A-Z]", new_password)
-            or not re.search(r"\d", new_password)
-            or not re.search(r"[^A-Za-z0-9]", new_password)
-        ):
-            flash("Use at least 8 characters with an uppercase letter, a lowercase letter, a number, and a symbol.", "danger")
+        elif password_policy_error(new_password):
+            flash(password_policy_error(new_password), "danger")
         else:
             current_user.password_hash = bcrypt.generate_password_hash(new_password).decode("utf-8")
             db.session.commit()
@@ -2953,20 +5502,70 @@ def account_settings():
     return render_template("account_settings.html")
 
 
+@app.route("/country-selection", methods=["GET", "POST"])
+@login_required
+def country_selection():
+    if current_user.country_code:
+        return redirect(url_for("dashboard"))
+
+    detected_country = (
+        detected_country_code()
+        if app.config.get("COUNTRY_LOCATION_ENFORCEMENT") else None
+    )
+    if request.method == "POST":
+        if not valid_csrf_request():
+            abort(400)
+        country_code = request.form.get("country_code", "").strip().upper()
+        if country_code not in COUNTRY_NAME_BY_CODE:
+            flash("Choose a valid country to continue.", "danger")
+        else:
+            detected_country, country_error = validate_country_location(country_code)
+            if country_error:
+                reason = (
+                    f"selected={country_code},detected={detected_country}"
+                    if detected_country else "location_unavailable"
+                )
+                log_security_event("country_selection_check_failed", reason=reason)
+                flash(country_error, "danger")
+            else:
+                current_user.country_code = country_code
+                db.session.commit()
+                flash(
+                    f"Country saved. Your display currency is {current_currency_code()}.",
+                    "success",
+                )
+                return redirect(url_for("dashboard"))
+    return render_template(
+        "country_selection.html",
+        country_location_enforcement=app.config.get("COUNTRY_LOCATION_ENFORCEMENT"),
+        detected_country_code=detected_country,
+        detected_country_name=COUNTRY_NAME_BY_CODE.get(detected_country, "") if detected_country else "",
+    )
+
+
 
 # ----------------- LOGOUT -----------------
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 @login_required
+@limiter.limit("20 per hour", key_func=get_client_ip, methods=["POST"])
 def logout():
+    if not valid_csrf_request():
+        abort(400)
+    remove_current_presence_session()
     logout_user()
     session.pop("control_center_user_id", None)
     session.pop("control_center_authenticated_at", None)
     session.pop("admin_mfa_setup_user_id", None)
     session.pop("admin_mfa_setup_started_at", None)
+    # Flash messages are page-local. Do not carry notices from the previous
+    # authenticated session into the next sign-in screen.
+    session.pop("_flashes", None)
     return redirect(url_for("form2"))
 
 # ----------------- RESET PASSWORD -----------------
 @app.route("/reset/<token>", methods=["GET", "POST"])
+@limiter.limit("5 per hour", key_func=password_reset_rate_key, methods=["POST"])
+@limiter.limit("20 per hour", key_func=get_client_ip, methods=["POST"])
 def reset(token):
     try:
         email = serializer.loads(token, salt="reset-password", max_age=900)
@@ -2981,16 +5580,23 @@ def reset(token):
         return redirect(url_for("form2"))
 
     if request.method == "POST":
+        if not valid_csrf_request():
+            abort(400)
         password = request.form.get("password", "").strip()
         confirm_password = request.form.get("confirmPassword", "").strip()
 
         if not password or not confirm_password:
             flash("Both password fields are required.", "danger")
-            return redirect(request.url)
+            return redirect(url_for("reset", token=token))
 
         if password != confirm_password:
             flash("Passwords do not match.", "danger")
-            return redirect(request.url)
+            return redirect(url_for("reset", token=token))
+
+        password_error = password_policy_error(password)
+        if password_error:
+            flash(password_error, "danger")
+            return redirect(url_for("reset", token=token))
 
         hashed = bcrypt.generate_password_hash(password).decode("utf-8")
 
@@ -3054,6 +5660,178 @@ def upgrade_local_sqlite_agent_program_fee_columns():
     app.logger.info("Applied local SQLite agent-program fee schema update")
 
 
+def upgrade_local_sqlite_agent_whatsapp_columns():
+    if is_production or db.engine.dialect.name != "sqlite":
+        return
+
+    inspector = sqlalchemy_inspect(db.engine)
+    if not inspector.has_table("agent_applications"):
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("agent_applications")}
+    with db.engine.begin() as connection:
+        if "whatsapp_phone" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE agent_applications ADD COLUMN whatsapp_phone VARCHAR(20)"
+            ))
+        if "whatsapp_contact_consent_at" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE agent_applications ADD COLUMN whatsapp_contact_consent_at DATETIME"
+            ))
+    app.logger.info("Applied local SQLite agent WhatsApp contact schema update")
+
+
+def upgrade_local_sqlite_package_task_rewards():
+    if is_production or db.engine.dialect.name != "sqlite":
+        return
+
+    inspector = sqlalchemy_inspect(db.engine)
+    if not inspector.has_table("task_offers") or not inspector.has_table("task_submissions"):
+        return
+
+    offer_columns = {column["name"] for column in inspector.get_columns("task_offers")}
+    submission_columns = {column["name"] for column in inspector.get_columns("task_submissions")}
+    added_package_key = "package_key" not in offer_columns
+    with db.engine.begin() as connection:
+        if added_package_key:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE task_offers ADD COLUMN package_key VARCHAR(40) "
+                "NOT NULL DEFAULT 'whatsapp-earn'"
+            ))
+        if "reward_amount" not in submission_columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE task_submissions ADD COLUMN reward_amount INTEGER NOT NULL DEFAULT 0"
+            ))
+        connection.execute(sqlalchemy_text(
+            "UPDATE task_submissions SET reward_amount = ("
+            "SELECT task_offers.reward_amount FROM task_offers "
+            "WHERE task_offers.id = task_submissions.task_id"
+            ") WHERE reward_amount = 0"
+        ))
+        connection.execute(sqlalchemy_text(
+            "CREATE INDEX IF NOT EXISTS idx_task_submissions_task_status "
+            "ON task_submissions (task_id, status)"
+        ))
+        if added_package_key:
+            connection.execute(sqlalchemy_text(
+                "UPDATE task_offers SET reward_amount = 450 WHERE package_key = 'whatsapp-earn'"
+            ))
+    app.logger.info("Applied local SQLite package task reward schema update")
+
+
+def upgrade_local_sqlite_agent_earnings_index():
+    if is_production or db.engine.dialect.name != "sqlite":
+        return
+
+    inspector = sqlalchemy_inspect(db.engine)
+    if not inspector.has_table("referral_rewards"):
+        return
+    index_names = {index["name"] for index in inspector.get_indexes("referral_rewards")}
+    if "idx_referral_rewards_role_created_recipient" in index_names:
+        return
+
+    with db.engine.begin() as connection:
+        connection.execute(sqlalchemy_text(
+            "CREATE INDEX idx_referral_rewards_role_created_recipient "
+            "ON referral_rewards (recipient_role, created_at, recipient_user_id)"
+        ))
+    app.logger.info("Applied local SQLite agent earnings report index")
+
+
+def upgrade_local_sqlite_paypal_payment_columns():
+    if is_production or db.engine.dialect.name != "sqlite":
+        return
+
+    inspector = sqlalchemy_inspect(db.engine)
+    if not inspector.has_table("payments"):
+        return
+    columns = {column["name"] for column in inspector.get_columns("payments")}
+    with db.engine.begin() as connection:
+        if "payment_method" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE payments ADD COLUMN payment_method VARCHAR(16) "
+                "NOT NULL DEFAULT 'mpesa'"
+            ))
+        if "provider_reference" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE payments ADD COLUMN provider_reference VARCHAR(80)"
+            ))
+        if "provider_amount" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE payments ADD COLUMN provider_amount NUMERIC(12, 2)"
+            ))
+        if "provider_currency" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE payments ADD COLUMN provider_currency VARCHAR(3)"
+            ))
+        if "exchange_rate" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE payments ADD COLUMN exchange_rate NUMERIC(12, 4)"
+            ))
+        connection.execute(sqlalchemy_text(
+            "CREATE INDEX IF NOT EXISTS ix_payments_payment_method ON payments (payment_method)"
+        ))
+        connection.execute(sqlalchemy_text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_payments_provider_reference "
+            "ON payments (provider_reference)"
+        ))
+    app.logger.info("Applied local SQLite PayPal payment schema update")
+
+
+def upgrade_local_sqlite_country_and_task_target_columns():
+    if is_production or db.engine.dialect.name != "sqlite":
+        return
+
+    inspector = sqlalchemy_inspect(db.engine)
+    with db.engine.begin() as connection:
+        if inspector.has_table("users"):
+            user_columns = {column["name"] for column in inspector.get_columns("users")}
+            if "country_code" not in user_columns:
+                connection.execute(sqlalchemy_text(
+                    "ALTER TABLE users ADD COLUMN country_code VARCHAR(2)"
+                ))
+                connection.execute(sqlalchemy_text(
+                    "CREATE INDEX IF NOT EXISTS ix_users_country_code ON users (country_code)"
+                ))
+        if inspector.has_table("task_offers"):
+            task_columns = {column["name"] for column in inspector.get_columns("task_offers")}
+            if "target_country" not in task_columns:
+                connection.execute(sqlalchemy_text(
+                    "ALTER TABLE task_offers ADD COLUMN target_country VARCHAR(3) "
+                    "NOT NULL DEFAULT 'ALL'"
+                ))
+                connection.execute(sqlalchemy_text(
+                    "CREATE INDEX IF NOT EXISTS ix_task_offers_target_country "
+                    "ON task_offers (target_country)"
+                ))
+    app.logger.info("Applied local SQLite country and task targeting schema update")
+
+
+def reconcile_agent_roles():
+    mismatches = (
+        db.session.query(AgentApplication.user_id, AgentApplication.status, UserRole)
+        .outerjoin(
+            UserRole,
+            db.and_(
+                UserRole.user_id == AgentApplication.user_id,
+                UserRole.role_name == "agent",
+            ),
+        )
+        .filter(
+            db.or_(
+                db.and_(AgentApplication.status == "approved", UserRole.id.is_(None)),
+                db.and_(AgentApplication.status != "approved", UserRole.id.isnot(None)),
+            )
+        )
+        .all()
+    )
+    for user_id, status, role in mismatches:
+        if status == "approved" and role is None:
+            db.session.add(UserRole(user_id=user_id, role_name="agent"))
+        elif role is not None:
+            db.session.delete(role)
+
+
 def initialize_database():
     with app.app_context():
         auto_create_tables = env_bool("AUTO_CREATE_TABLES", default=not is_production)
@@ -3062,10 +5840,15 @@ def initialize_database():
                 db.create_all()
                 upgrade_local_sqlite_loan_credit_column()
                 upgrade_local_sqlite_agent_program_fee_columns()
+                upgrade_local_sqlite_agent_whatsapp_columns()
+                upgrade_local_sqlite_package_task_rewards()
+                upgrade_local_sqlite_agent_earnings_index()
+                upgrade_local_sqlite_paypal_payment_columns()
+                upgrade_local_sqlite_country_and_task_target_columns()
 
-            for application in AgentApplication.query.all():
-                set_agent_role(application.user_id, application.status == "approved")
-            if db.session.new or db.session.deleted:
+            reconcile_agent_roles()
+            reconcile_existing_agent_deposit_commissions()
+            if db.session.new or db.session.dirty or db.session.deleted:
                 db.session.commit()
 
             configured_emails = configured_admin_emails()
@@ -3082,7 +5865,7 @@ def initialize_database():
             if auto_create_tables:
                 raise
             app.logger.exception(
-                "Could not provision configured admin roles; apply db-init/upgrade-admin-security.sql"
+                "Database initialization failed; verify all required db-init migrations are applied"
             )
 
 # Run once when the module is imported (including by Gunicorn)

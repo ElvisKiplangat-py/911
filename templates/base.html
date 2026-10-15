@@ -4,17 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Sky View Agency{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261015-site-footer') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261015-footer-contrast') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">
     {% block head_extra %}{% endblock %}
-    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
-<body>
-    {% set is_control_center_page = request.endpoint in ['admin_loans', 'admin_agent_applications', 'admin_withdrawals'] %}
+<body data-currency-code="{{ currency_code }}" data-kes-per-usd="{{ kes_per_usd_display }}">
+    {% set is_control_center_page = request.endpoint in ['admin_loans', 'admin_agent_applications', 'admin_withdrawals', 'admin_deposits', 'admin_tasks', 'admin_active_members', 'admin_agent_earnings'] %}
     <div class="dashboard-layout{{ ' control-center-layout' if is_control_center_page else '' }}">
         {% if not is_control_center_page %}
         <nav class="sidebar" id="sidebar" aria-label="Main navigation">
             <div class="sidebar-header">
-                <h3><span class="brand-name">Sky View Agency</span></h3>
+                <h3><span class="brand-name"><span class="brand-logo-crop" aria-hidden="true"><img src="{{ url_for('static', filename='logo.jpeg') }}" alt=""></span><span class="brand-title">Sky View Agency</span></span></h3>
                 <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Close navigation">&times;</button>
             </div>
             <div class="sidebar-nav">
@@ -58,9 +61,9 @@
                             </a>
                         </li>
                         <li>
-                            <a href="{{ url_for('packages') }}" class="nav-link {{ 'active' if request.endpoint == 'packages' else '' }}">
+                            <a href="{{ url_for('packages') }}" class="nav-link {{ 'active' if request.endpoint in ['packages', 'tasks'] else '' }}">
                                 <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></svg></span>
-                                <span>Packages</span>
+                                <span>Packages & Tasks</span>
                             </a>
                         </li>
                         <li>
@@ -89,7 +92,7 @@
                         </li>
                         <li>
                             <a href="{{ url_for('account_settings') }}" class="nav-link {{ 'active' if request.endpoint == 'account_settings' else '' }}">
-                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1 1.7-1.5 2.6-2-.4a8 8 0 0 1-1.5.9l-.7 1.9h-3l-.7-1.9a8 8 0 0 1-1.5-.9l-2 .4-1.5-2.6 1-1.7a8 8 0 0 1 0-1.8l-1-1.7 1.5-2.6 2 .4a8 8 0 0 1 1.5-.9l.7-1.9h3l.7 1.9a8 8 0 0 1 1.5.9l2-.4 1.5 2.6-1 1.7a8 8 0 0 1-.1 1.8Z"/></svg></span>
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.75h4l.58 2.1c.75.2 1.45.5 2.1.87l2.02-.82 2 3.46-1.48 1.55c.12.72.12 1.46 0 2.18l1.48 1.55-2 3.46-2.02-.82c-.65.37-1.35.66-2.1.87L14 19.25h-4l-.58-2.1a8 8 0 0 1-2.1-.87l-2.02.82-2-3.46 1.48-1.55a6.6 6.6 0 0 1 0-2.18L3.3 8.36l2-3.46 2.02.82c.65-.37 1.35-.66 2.1-.87L10 2.75Z"/><circle cx="12" cy="11.7" r="2.8"/></svg></span>
                                 <span>Account Settings</span>
                             </a>
                         </li>
@@ -120,6 +123,14 @@
                     <a href="{{ url_for('admin_withdrawals') }}" class="{{ 'active' if request.endpoint == 'admin_withdrawals' else '' }}">
                         Withdrawals{% if pending_withdrawal_count %}<span class="control-center-notice-count" aria-label="{{ pending_withdrawal_count }} pending withdrawal requests">{{ pending_withdrawal_count }}</span>{% endif %}
                     </a>
+                    <a href="{{ url_for('admin_deposits') }}" class="{{ 'active' if request.endpoint == 'admin_deposits' else '' }}">
+                        Deposits{% if pending_deposit_count %}<span class="control-center-notice-count" aria-label="{{ pending_deposit_count }} pending deposits">{{ pending_deposit_count }}</span>{% endif %}
+                    </a>
+                    <a href="{{ url_for('admin_tasks') }}" class="{{ 'active' if request.endpoint == 'admin_tasks' else '' }}">
+                        Tasks{% if pending_task_submission_count %}<span class="control-center-notice-count" aria-label="{{ pending_task_submission_count }} pending task submissions">{{ pending_task_submission_count }}</span>{% endif %}
+                    </a>
+                    <a href="{{ url_for('admin_active_members') }}" class="{{ 'active' if request.endpoint == 'admin_active_members' else '' }}">Active members</a>
+                    <a href="{{ url_for('admin_agent_earnings') }}" class="{{ 'active' if request.endpoint == 'admin_agent_earnings' else '' }}">Agent earnings</a>
                 </div>
                 <div class="control-center-nav-actions">
                     <a href="{{ url_for('dashboard') }}">Member site</a>
@@ -156,18 +167,30 @@
                         <button type="submit" class="logout-button">Logout</button>
                     </form>
                     {% elif not is_admin_user %}
-                    <a href="{{ url_for('logout') }}" class="logout-button">Logout</a>
+                    <form method="post" action="{{ url_for('logout') }}" class="logout-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="logout-button">Logout</button>
+                    </form>
                     {% endif %}
                 </div>
             </header>
 
             <div class="container">
+                {% if current_user.is_authenticated and current_user.country_code != 'KE' and not usd_display_ready %}
+                <div class="flash warning" role="status">USD amounts need a KES-per-USD exchange quote in the server settings. Until it is configured, your balance and prices show as USD —.</div>
+                {% endif %}
                 {% block content %}{% endblock %}
             </div>
+            {% include 'site_footer.html' %}
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    {% include 'referral_whatsapp_bubble.html' %}
+    <script src="{{ url_for('static', filename='js/country-picker.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261015-payment-choice-required') }}"></script>
+    {% if current_user.is_authenticated %}
+    <script src="{{ url_for('static', filename='js/presence.js') }}" data-heartbeat-url="{{ url_for('presence_heartbeat') }}" data-csrf-token="{{ csrf_token }}"></script>
+    {% endif %}
     {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -15,7 +15,7 @@
             <form id="api-test-form">
                 <div class="form-group">
                     <label for="api-key" class="dark-mode-text">API Key</label>
-                    <input type="text" class="form-control" id="api-key" placeholder="Enter your API key" value="de1f19aefbbf20c894de4df55808d5e18606a81726a2bb81defc80dd117513fd">
+                    <input type="password" class="form-control" id="api-key" placeholder="Enter your API key" autocomplete="off">
                 </div>
                 <div class="form-group">
                     <label for="file-input" class="dark-mode-text">Dataset File</label>
@@ -60,7 +60,7 @@ document.getElementById('api-test-form').addEventListener('submit', async functi
         const result = await response.json();
 
         if (response.ok) {
-            resultOutput.innerHTML = `<code>${JSON.stringify(result, null, 2)}</code>`;
+            resultOutput.textContent = JSON.stringify(result, null, 2);
         } else {
             resultOutput.textContent = `Error: ${result.error || JSON.stringify(result)}`;
         }

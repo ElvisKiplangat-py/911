@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Choose your country{% endblock %}
+{% block page_title %}Set up your account{% endblock %}
+
+{% block content %}
+<section class="growth-page">
+    <div class="growth-hero compact-hero">
+        <div>
+            <p class="eyebrow">One-time account setup</p>
+            <h2>Where are you based?</h2>
+            <p>Choose the country where you are currently located so we can show eligible tasks and the correct display currency. Kenya uses KES; other countries use USD.</p>
+        </div>
+    </div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages" role="status" aria-live="polite">
+            {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+    <form class="growth-form" method="post" action="{{ url_for('country_selection') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="country-code">Country where you are currently located</label>
+        <input id="country-code-search" class="country-search" type="search" placeholder="Search by country name or code" aria-label="Search countries by name or code" aria-controls="country-code" autocomplete="off">
+        <select id="country-code" name="country_code" data-country-picker data-search-input="country-code-search" required>
+            <option value="" disabled {% if not current_user.country_code and not detected_country_code %}selected{% endif %}>Choose a country</option>
+            {% for code, name in countries %}
+            <option value="{{ code }}" {% if code == current_user.country_code or code == detected_country_code %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+        {% if country_location_enforcement and detected_country_code %}
+        <p class="loan-form-hint">We detected {{ detected_country_name }} from your network. Your selection must match. A VPN or proxy can change the detected country.</p>
+        {% elif country_location_enforcement %}
+        <p class="loan-form-hint">We could not verify your location. Turn off any VPN or proxy and reload this page before continuing.</p>
+        {% endif %}
+        {% if not usd_display_ready %}
+        <p class="loan-form-hint">USD conversion is not configured yet. You can finish setup, but wallet amounts will show USD with no converted value until the administrator adds a KES-per-USD quote.</p>
+        {% endif %}
+        <button type="submit" {% if country_location_enforcement and not detected_country_code %}disabled{% endif %}>Save country and continue</button>
+    </form>
+</section>
+{% endblock %}

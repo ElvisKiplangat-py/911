@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Deposits · Control Center{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261015-admin-deposits') }}">
+{% endblock %}
+{% block page_title %}Deposit records{% endblock %}
+
+{% block content %}
+<section class="admin-deposits-page">
+    <div class="growth-hero compact-hero admin-deposits-hero">
+        <div>
+            <p class="eyebrow">WALLET PAYMENT RECORDS · EAT (NAIROBI)</p>
+            <h2>Deposits</h2>
+            <p>Review wallet deposit attempts across M-PESA, PayPal, and Paystack. Newest transactions appear first.</p>
+        </div>
+        <div class="hero-stat">
+            <span>Successful wallet deposits</span>
+            <strong>KES {{ "{:,}".format(paid_total) }}</strong>
+            <span>{{ counts.paid }} paid transactions</span>
+        </div>
+    </div>
+
+    <div class="loan-admin-metrics admin-deposit-metrics">
+        {% for status, label in [('all', 'All deposits'), ('paid', 'Paid'), ('pending', 'Pending'), ('failed', 'Failed')] %}
+        <a class="loan-admin-metric {{ 'selected' if selected_status == status else '' }}"
+           href="{{ url_for('admin_deposits', status=status, method=selected_method) }}">
+            <span>{{ label }}</span><strong>{{ counts[status] }}</strong>
+        </a>
+        {% endfor %}
+    </div>
+
+    <section class="active-members-table-card admin-deposits-table-card" aria-labelledby="admin-deposits-title">
+        <div class="active-members-table-heading admin-deposits-heading">
+            <div>
+                <h3 id="admin-deposits-title">Deposit transactions</h3>
+                <p>{{ total_rows }} matching record{{ '' if total_rows == 1 else 's' }} · all dates shown in East Africa Time</p>
+            </div>
+            <form class="admin-deposit-filters" method="get" action="{{ url_for('admin_deposits') }}">
+                <label>
+                    <span>Payment method</span>
+                    <select name="method">
+                        <option value="all" {{ 'selected' if selected_method == 'all' else '' }}>All methods</option>
+                        <option value="mpesa" {{ 'selected' if selected_method == 'mpesa' else '' }}>M-PESA</option>
+                        <option value="paypal" {{ 'selected' if selected_method == 'paypal' else '' }}>PayPal</option>
+                        <option value="paystack" {{ 'selected' if selected_method == 'paystack' else '' }}>Paystack</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Status</span>
+                    <select name="status">
+                        <option value="all" {{ 'selected' if selected_status == 'all' else '' }}>All statuses</option>
+                        <option value="paid" {{ 'selected' if selected_status == 'paid' else '' }}>Paid</option>
+                        <option value="pending" {{ 'selected' if selected_status == 'pending' else '' }}>Pending</option>
+                        <option value="failed" {{ 'selected' if selected_status == 'failed' else '' }}>Failed</option>
+                    </select>
+                </label>
+                <button type="submit">Apply</button>
+                {% if selected_method != 'all' or selected_status != 'all' %}
+                <a href="{{ url_for('admin_deposits') }}">Clear</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <div class="active-members-table-scroll admin-deposits-table-scroll">
+            <table class="active-members-table admin-deposits-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Time (EAT)</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Phone</th>
+                        <th scope="col">Payment method</th>
+                        <th scope="col">Amount</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Reference</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for payment, email in deposits %}
+                    <tr>
+                        <td>{{ payment.created_at|strftime('%d %b %Y') if payment.created_at else '—' }}</td>
+                        <td>{{ payment.created_at|strftime('%H:%M:%S') if payment.created_at else '—' }}</td>
+                        <td><a href="mailto:{{ email }}">{{ email }}</a></td>
+                        <td>{{ deposit_phones[payment.id] }}</td>
+                        <td>
+                            {% if payment.payment_method == 'mpesa' %}
+                                <span class="admin-deposit-method mpesa">M-PESA</span>
+                            {% elif payment.payment_method == 'paypal' %}
+                                <span class="admin-deposit-method paypal">PayPal</span>
+                            {% elif payment.payment_method == 'paystack' %}
+                                <span class="admin-deposit-method paystack">Paystack</span>
+                            {% else %}
+                                <span class="admin-deposit-method">{{ payment.payment_method|title }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <strong>KES {{ "{:,}".format(payment.amount) }}</strong>
+                            {% if payment.provider_amount is not none and payment.provider_currency and payment.provider_currency != 'KES' %}
+                            <span class="admin-deposit-provider-amount">{{ payment.provider_currency }} {{ "{:,.2f}".format(payment.provider_amount) }} charged</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="admin-deposit-status {{ payment.status }}">{{ payment.status|title }}</span></td>
+                        <td class="admin-deposit-reference">{{ payment.mpesa_receipt_number or payment.provider_reference or payment.checkout_request_id or '—' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr class="active-members-empty">
+                        <td colspan="8">No wallet deposits match these filters.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="admin-deposits-pagination">
+            <span>
+                {% if total_rows %}Showing {{ ((page - 1) * per_page) + 1 }}–{{ [page * per_page, total_rows]|min }} of {{ total_rows }}{% else %}No records to show{% endif %}
+            </span>
+            <div>
+                {% if page > 1 %}
+                <a href="{{ url_for('admin_deposits', page=page - 1, status=selected_status, method=selected_method) }}">Previous</a>
+                {% else %}<span aria-disabled="true">Previous</span>{% endif %}
+                <span>Page {{ page }} of {{ page_count }}</span>
+                {% if page < page_count %}
+                <a href="{{ url_for('admin_deposits', page=page + 1, status=selected_status, method=selected_method) }}">Next</a>
+                {% else %}<span aria-disabled="true">Next</span>{% endif %}
+            </div>
+        </div>
+        <p class="admin-deposits-footnote">Phone numbers are shown when the payment flow or provider recorded one. PayPal and Paystack currently do not ask members for a phone number, so those records may say “Not collected.”</p>
+    </section>
+</section>
+{% endblock %}

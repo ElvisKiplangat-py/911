@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Agent Earnings · Control Center{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+{% endblock %}
+{% block page_title %}Agent earnings{% endblock %}
+
+{% block content %}
+<section class="agent-earnings-page">
+    <div class="growth-hero compact-hero agent-earnings-hero">
+        <div>
+            <p class="eyebrow">WEEKLY AGENT EARNINGS · EAT (NAIROBI)</p>
+            <h2>Agent earnings</h2>
+            <p>First-deposit referral bonuses and 85% deposit-share credits recorded during the selected week.</p>
+        </div>
+        <div class="hero-stat agent-earnings-total">
+            <span>Total credited this week</span>
+            <strong>KES {{ "{:,}".format(total_earned) }}</strong>
+            <span>KES {{ "{:,}".format(initial_bonus_total) }} bonuses · KES {{ "{:,}".format(deposit_share_total) }} deposit share</span>
+        </div>
+    </div>
+
+    <section class="agent-earnings-table-card" aria-labelledby="agent-earnings-table-title">
+        <div class="agent-earnings-table-heading">
+            <div>
+                <p class="eyebrow">WEEKLY REPORT</p>
+                <h3 id="agent-earnings-table-title">{{ week_label }}</h3>
+            </div>
+            <nav class="agent-earnings-week-nav" aria-label="Choose report week">
+                <a href="{{ url_for('admin_agent_earnings', week=previous_week_start) }}" aria-label="Previous week">← Previous</a>
+                {% if has_next_week %}
+                <a href="{{ url_for('admin_agent_earnings', week=next_week_start) }}" aria-label="Next week">Next →</a>
+                {% else %}
+                <span aria-current="date">This week</span>
+                {% endif %}
+            </nav>
+        </div>
+
+        <div class="active-members-table-scroll">
+            <table class="active-members-table agent-earnings-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Agent</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">First-deposit bonuses</th>
+                        <th scope="col">Bonus credits</th>
+                        <th scope="col">Deposit transactions</th>
+                        <th scope="col">85% deposit share</th>
+                        <th scope="col">Total earnings</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for agent in agent_earnings %}
+                    <tr>
+                        <td><strong>{{ agent.name }}</strong></td>
+                        <td>{{ agent.email }}</td>
+                        <td>{{ agent.bonus_count }}</td>
+                        <td>KES {{ "{:,}".format(agent.bonus_amount) }}</td>
+                        <td>{{ agent.deposit_count }}</td>
+                        <td class="agent-earnings-amount">KES {{ "{:,}".format(agent.deposit_share) }}</td>
+                        <td class="agent-earnings-amount">KES {{ "{:,}".format(agent.amount_earned) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr class="active-members-empty">
+                        <td colspan="7">No agent earnings were credited during this week.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if agent_earnings %}
+                <tfoot>
+                    <tr>
+                        <th colspan="2" scope="row">Weekly total</th>
+                        <td>{{ reward_count }}</td>
+                        <td>KES {{ "{:,}".format(initial_bonus_total) }}</td>
+                        <td>{{ deposit_count }}</td>
+                        <td class="agent-earnings-amount">KES {{ "{:,}".format(deposit_share_total) }}</td>
+                        <td class="agent-earnings-amount">KES {{ "{:,}".format(total_earned) }}</td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+        <p class="active-members-footnote">The KES 1,000 first-deposit bonus counts toward the agent’s 85% share of each referred member’s lifetime successful wallet deposits. The extra deposit-share credit fills the gap up to that target. Each paid deposit is recorded once. The referred member still receives 100% of their deposit in their own wallet, so the agent credit is an additional wallet obligation.</p>
+    </section>
+</section>
+{% endblock %}
