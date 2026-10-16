@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Control Center · Sky View Agency{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261015-control-center-overview') }}">
+{% endblock %}
+{% block page_title %}Control Center{% endblock %}
+
+{% block content %}
+<section class="admin-overview-page">
+    <div class="growth-hero compact-hero admin-overview-hero">
+        <div>
+            <p class="eyebrow">ADMINISTRATOR WORKSPACE</p>
+            <h2>Overview</h2>
+            <p>Review the queues that need attention and open the section you want to manage.</p>
+        </div>
+        <div class="hero-stat">
+            <span>Members online</span>
+            <strong>{{ overview_counts.active_members }}</strong>
+            <span>of {{ overview_counts.members }} total accounts</span>
+        </div>
+    </div>
+
+    <div class="loan-admin-metrics admin-overview-metrics">
+        <a class="loan-admin-metric" href="{{ url_for('admin_loans', status='pending') }}">
+            <span>Loan applications</span><strong>{{ overview_counts.pending_loans }}</strong>
+            <small>Waiting for review</small>
+        </a>
+        <a class="loan-admin-metric" href="{{ url_for('admin_withdrawals', status='pending') }}">
+            <span>Withdrawal requests</span><strong>{{ overview_counts.pending_withdrawals }}</strong>
+            <small>Waiting for review</small>
+        </a>
+        <a class="loan-admin-metric" href="{{ url_for('admin_deposits', status='pending') }}">
+            <span>Deposits</span><strong>{{ overview_counts.pending_deposits }}</strong>
+            <small>Pending confirmation</small>
+        </a>
+        <a class="loan-admin-metric" href="{{ url_for('admin_tasks', status='pending') }}">
+            <span>Task submissions</span><strong>{{ overview_counts.pending_tasks }}</strong>
+            <small>Waiting for review</small>
+        </a>
+    </div>
+
+    <section class="loan-history-panel admin-overview-links" aria-labelledby="admin-overview-links-title">
+        <div class="loan-section-heading">
+            <div>
+                <p class="eyebrow">CONTROL CENTER</p>
+                <h3 id="admin-overview-links-title">Manage the website</h3>
+            </div>
+        </div>
+        <div class="admin-overview-link-grid">
+            <a href="{{ url_for('admin_agent_applications') }}"><strong>Agent applications</strong><span>Review new applications</span></a>
+            <a href="{{ url_for('admin_agent_applications', status='appeals') }}"><strong>Agent appeals</strong><span>Review submitted appeals</span></a>
+            <a href="{{ url_for('admin_active_members') }}"><strong>Active members</strong><span>See who is online now</span></a>
+            <a href="{{ url_for('admin_agent_earnings') }}"><strong>Agent earnings</strong><span>View the weekly report</span></a>
+            <a href="{{ url_for('admin_tasks') }}"><strong>Task management</strong><span>Publish tasks and review work</span></a>
+            <a href="{{ url_for('admin_deposits') }}"><strong>All deposits</strong><span>Review payment history</span></a>
+        </div>
+    </section>
+</section>
+{% endblock %}

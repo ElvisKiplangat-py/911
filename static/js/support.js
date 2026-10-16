@@ -25,7 +25,9 @@ document.addEventListener('DOMContentLoaded', () => {
         appendMessage(message, 'user');
         setLoading(true);
         const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 12000);
+        // Flask's Gemini request has a 15 second provider timeout and then
+        // returns the guided answer. Leave a small buffer for that response.
+        const timeoutId = window.setTimeout(() => controller.abort(), 22000);
 
         try {
             const response = await fetch(askUrl, {
@@ -46,7 +48,13 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (data.response) {
-                appendMessage(data.response, 'bot', data.quick_replies || [], data.action || null);
+                appendMessage(
+                    data.response,
+                    'bot',
+                    data.quick_replies || [],
+                    data.action || null,
+                    data.provider || 'guided',
+                );
             }
         } catch (error) {
             console.error('Support assistant request failed:', error);
@@ -62,9 +70,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function appendMessage(message, sender, quickReplies = [], action = null) {
+    function appendMessage(message, sender, quickReplies = [], action = null, provider = 'guided') {
         const messageElement = document.createElement('div');
         messageElement.classList.add('message', `${sender}-message`);
+
+        if (sender === 'bot') {
+            const sourceLabel = document.createElement('span');
+            sourceLabel.className = `message-provider${provider === 'gemini' ? ' is-gemini' : ''}`;
+            sourceLabel.textContent = provider === 'gemini' ? 'Gemini AI' : 'Guided help';
+            messageElement.appendChild(sourceLabel);
+        }
 
         const paragraph = document.createElement('p');
         paragraph.textContent = message;

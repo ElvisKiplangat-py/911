@@ -131,6 +131,26 @@
     font-weight: 700;
 }
 
+.support-ai-notice {
+    display: grid;
+    gap: 5px;
+    padding: 10px 19px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-soft);
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.55;
+}
+
+.support-ai-notice p {
+    margin: 0;
+}
+
+.support-ai-notice a {
+    color: var(--primary);
+    font-weight: 700;
+}
+
 .chat-window {
     display: flex;
     flex: 1;
@@ -151,6 +171,20 @@
 .message p {
     margin: 0;
     white-space: pre-line;
+}
+
+.message-provider {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--soft-muted);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.message-provider.is-gemini {
+    color: var(--primary);
 }
 
 .bot-message {

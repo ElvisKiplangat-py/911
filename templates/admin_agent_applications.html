@@ -68,30 +68,46 @@
             {% if appeals_for_review %}
             <div class="admin-loan-cards">
                 {% for appeal in appeals_for_review %}
+                {% set appeal_application = appeal.application %}
+                {% set appeal_user = appeal_application.user if appeal_application else none %}
                 <article class="admin-loan-card agent-admin-appeal-card">
                     <div class="admin-loan-main">
                         <div class="admin-loan-person">
-                            <span class="admin-loan-avatar">{{ appeal.application.user.full_name[:1]|upper }}</span>
+                            <span class="admin-loan-avatar">{{ appeal_user.full_name[:1]|upper if appeal_user else '?' }}</span>
                             <div>
-                                <strong>{{ appeal.application.user.full_name }}</strong>
-                                <a href="mailto:{{ appeal.application.user.email }}">{{ appeal.application.user.email }}</a>
+                                {% if appeal_user %}
+                                <strong>{{ appeal_user.full_name }}</strong>
+                                <a href="mailto:{{ appeal_user.email }}">{{ appeal_user.email }}</a>
+                                {% elif appeal_application %}
+                                <strong>Account unavailable</strong>
+                                <span>Linked user #{{ appeal_application.user_id }} no longer exists.</span>
+                                {% else %}
+                                <strong>Application unavailable</strong>
+                                <span>Linked application #{{ appeal.application_id }} no longer exists.</span>
+                                {% endif %}
                             </div>
                         </div>
                         <span class="loan-status pending">Appeal pending</span>
                     </div>
 
+                    {% if appeal_application %}
                     <div class="admin-loan-details">
-                        <div><span>Agent location</span><strong>{{ appeal.application.location }}</strong></div>
-                        <div><span>Contact phone</span><a href="tel:+{{ appeal.application.phone }}">+{{ appeal.application.phone }}</a></div>
-                        <div><span>WhatsApp support</span>{% if appeal.application.whatsapp_phone %}<a href="https://wa.me/{{ appeal.application.whatsapp_phone }}" target="_blank" rel="noopener noreferrer">+{{ appeal.application.whatsapp_phone }}</a>{% else %}<strong>Not set</strong>{% endif %}</div>
-                        <div><span>Original revocation (EAT)</span><strong>{{ appeal.application.reviewed_at|strftime('%d %b %Y, %H:%M') if appeal.application.reviewed_at else 'Date unavailable' }}</strong></div>
+                        <div><span>Agent location</span><strong>{{ appeal_application.location }}</strong></div>
+                        <div><span>Contact phone</span><a href="tel:+{{ appeal_application.phone }}">+{{ appeal_application.phone }}</a></div>
+                        <div><span>WhatsApp support</span>{% if appeal_application.whatsapp_phone %}<a href="https://wa.me/{{ appeal_application.whatsapp_phone }}" target="_blank" rel="noopener noreferrer">+{{ appeal_application.whatsapp_phone }}</a>{% else %}<strong>Not set</strong>{% endif %}</div>
+                        <div><span>Original revocation (EAT)</span><strong>{{ appeal_application.reviewed_at|strftime('%d %b %Y, %H:%M') if appeal_application.reviewed_at else 'Date unavailable' }}</strong></div>
                         <div><span>Appeal submitted (EAT)</span><strong>{{ appeal.submitted_at|strftime('%d %b %Y, %H:%M') }}</strong></div>
                     </div>
 
-                    {% if appeal.application.admin_note %}
+                    {% if appeal_application.admin_note %}
                     <div class="agent-revocation-reason">
                         <strong>Reason for revocation</strong>
-                        <p>{{ appeal.application.admin_note }}</p>
+                        <p>{{ appeal_application.admin_note }}</p>
+                    </div>
+                    {% endif %}
+                    {% else %}
+                    <div class="admin-loan-decision">
+                        <span>The linked agent application is missing, so this appeal cannot be reviewed.</span>
                     </div>
                     {% endif %}
 
@@ -100,6 +116,7 @@
                         <p>{{ appeal.appeal_text }}</p>
                     </div>
 
+                    {% if appeal_application and appeal_user %}
                     <form class="loan-review-form" action="{{ url_for('review_agent_appeal', appeal_id=appeal.id) }}" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                         <label for="appeal-note-{{ appeal.id }}">Decision note <span>(optional)</span></label>
@@ -109,6 +126,11 @@
                             <button type="submit" name="decision" value="declined" class="loan-decline-button">Decline appeal</button>
                         </div>
                     </form>
+                    {% elif appeal_application %}
+                    <div class="admin-loan-decision">
+                        <span>This appeal is read-only because its member account is missing.</span>
+                    </div>
+                    {% endif %}
                 </article>
                 {% endfor %}
             </div>
@@ -122,13 +144,19 @@
         {% elif applications %}
         <div class="admin-loan-cards">
             {% for application in applications %}
+            {% set applicant = application.user %}
             <article class="admin-loan-card">
                 <div class="admin-loan-main">
                     <div class="admin-loan-person">
-                        <span class="admin-loan-avatar">{{ application.user.full_name[:1]|upper }}</span>
+                        <span class="admin-loan-avatar">{{ applicant.full_name[:1]|upper if applicant else '?' }}</span>
                         <div>
-                            <strong>{{ application.user.full_name }}</strong>
-                            <a href="mailto:{{ application.user.email }}">{{ application.user.email }}</a>
+                            {% if applicant %}
+                            <strong>{{ applicant.full_name }}</strong>
+                            <a href="mailto:{{ applicant.email }}">{{ applicant.email }}</a>
+                            {% else %}
+                            <strong>Account unavailable</strong>
+                            <span>Linked user #{{ application.user_id }} no longer exists.</span>
+                            {% endif %}
                         </div>
                     </div>
                     <span class="loan-status {{ application.status }}">{{ application.status|title }}</span>
@@ -143,7 +171,11 @@
                     <div><span>Program fee</span><strong>{% if application.fee_paid_at and application.fee_payment_id %}Paid · {{ application.fee_paid_at|strftime('%d %b %Y, %H:%M') }} EAT{% elif application.fee_paid_at %}Waived for existing application{% else %}Not confirmed{% endif %}</strong></div>
                 </div>
 
-                {% if application.status in ['pending', 'approved'] %}
+                {% if not applicant %}
+                <div class="admin-loan-decision">
+                    <span>This application is read-only because its member account is missing.</span>
+                </div>
+                {% elif application.status in ['pending', 'approved'] %}
                 <form class="loan-review-form" data-revocation-form action="{{ url_for('review_agent_application', application_id=application.id, status=selected_status) }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <label for="agent-note-{{ application.id }}">Review note <span>(optional for review; a reason is required to revoke)</span></label>

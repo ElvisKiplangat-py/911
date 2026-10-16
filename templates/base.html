@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Sky View Agency{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261015-site-footer') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261015-footer-contrast') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">
     {% block head_extra %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css') }}">
     <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body data-currency-code="{{ currency_code }}" data-kes-per-usd="{{ kes_per_usd_display }}">
-    {% set is_control_center_page = request.endpoint in ['admin_loans', 'admin_agent_applications', 'admin_withdrawals', 'admin_deposits', 'admin_tasks', 'admin_active_members', 'admin_agent_earnings'] %}
+    {% set is_control_center_page = request.endpoint in ['control_center', 'admin_loans', 'admin_agent_applications', 'admin_withdrawals', 'admin_deposits', 'admin_tasks', 'admin_active_members', 'admin_agent_earnings'] %}
     <div class="dashboard-layout{{ ' control-center-layout' if is_control_center_page else '' }}">
         {% if not is_control_center_page %}
         <nav class="sidebar" id="sidebar" aria-label="Main navigation">
@@ -115,8 +115,9 @@
         <div class="main-app-content">
             {% if is_control_center_page %}
             <nav class="control-center-topnav" aria-label="Control Center navigation">
-                <a class="control-center-brand" href="{{ url_for('admin_loans') }}">Sky View <span>Control Center</span></a>
+                <a class="control-center-brand" href="{{ url_for('control_center') }}">Sky View <span>Control Center</span></a>
                 <div class="control-center-navlinks">
+                    <a href="{{ url_for('control_center') }}" class="{{ 'active' if request.endpoint == 'control_center' else '' }}">Overview</a>
                     <a href="{{ url_for('admin_loans') }}" class="{{ 'active' if request.endpoint == 'admin_loans' else '' }}">Loan applications</a>
                     <a href="{{ url_for('admin_agent_applications') }}" class="{{ 'active' if request.endpoint == 'admin_agent_applications' and request.args.get('status') != 'appeals' else '' }}">Agent applications</a>
                     <a href="{{ url_for('admin_agent_applications', status='appeals') }}" class="{{ 'active' if request.endpoint == 'admin_agent_applications' and request.args.get('status') == 'appeals' else '' }}">Agent appeals</a>

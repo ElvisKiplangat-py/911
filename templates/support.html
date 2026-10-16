@@ -5,7 +5,7 @@
 {% block page_title %}Support{% endblock %}
 
 {% block head_extra %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/support.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/support.css', v='20261015-gemini-support') }}">
 {% endblock %}
 
 {% block content %}
@@ -46,10 +46,22 @@
         <div class="chat-header">
             <div>
                 <h3>Website Support Assistant</h3>
-                <p>Choose a topic for a guided answer. For private account issues, contact support directly.</p>
+                {% if support_ai_enabled %}
+                <p>Ask a website question or choose a topic for a Gemini response. The assistant cannot view your account or payment status.</p>
+                {% else %}
+                <p>Ask a website question or choose a topic for a guided answer. The assistant cannot view your account or payment status.</p>
+                {% endif %}
             </div>
             <a href="{{ url_for('contact') }}">Contact details</a>
         </div>
+        <aside class="support-ai-notice" aria-label="AI support privacy information">
+            {% if support_ai_enabled %}
+            <p>Your typed questions and Gemini replies are sent to Google. Gemini stores interactions for follow-up context (one day on the unpaid tier and 55 days by default on the paid tier); Google may use unpaid-tier prompts and replies to improve products. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Google Gemini API terms</a>.</p>
+            {% else %}
+            <p>Gemini is not configured, so this assistant is using guided website answers.</p>
+            {% endif %}
+            <p>Do not enter your phone number, email, payment reference, private account details, password, M-PESA PIN, CVV, or one-time code. Common sensitive patterns are blocked before a message is sent to Gemini, but please leave private details out of chat.</p>
+        </aside>
         <div class="chat-window" id="chat-window" aria-live="polite" aria-label="Support conversation">
             <div class="message bot-message">
                 <p>Hi! I can help with Sky View Agency website and account questions. Choose a topic below or type a short question about the site. Never share your password, M-PESA PIN, card CVV, reset link, or one-time code.</p>
@@ -91,5 +103,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/support.js') }}"></script>
+<script src="{{ url_for('static', filename='js/support.js', v='20261016-support-deadline') }}"></script>
 {% endblock %}

@@ -1723,6 +1723,57 @@
     top: auto;
 }
 
+.admin-overview-page {
+    display: grid;
+    gap: 20px;
+    padding: 8px 0 32px;
+}
+
+.admin-overview-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-overview-metrics .loan-admin-metric {
+    min-height: 136px;
+}
+
+.admin-overview-metrics .loan-admin-metric small {
+    display: block;
+    margin-top: 7px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.admin-overview-link-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.admin-overview-link-grid a {
+    display: flex;
+    min-height: 78px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.admin-overview-link-grid a:hover {
+    border-color: var(--primary);
+    background: var(--panel-soft);
+}
+
+.admin-overview-link-grid a span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
 @media (max-width: 760px) {
     .control-center-topnav {
         flex-wrap: wrap;
@@ -1747,6 +1798,10 @@
 
 @media (max-width: 900px) {
     .loan-admin-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-overview-link-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
