@@ -14,6 +14,159 @@ input.country-search {
     transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
+.country-picker {
+    position: relative;
+    width: 100%;
+}
+
+.country-picker-native {
+    display: none !important;
+}
+
+.country-picker-trigger {
+    display: flex;
+    width: 100%;
+    min-height: 42px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 12px;
+    border: 1px solid #dedfea;
+    border-radius: 8px;
+    background: #fff;
+    color: #9293a5;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.country-picker-trigger.has-value {
+    color: var(--ink, #26263a);
+}
+
+.country-picker-trigger:hover,
+.country-picker-trigger:focus,
+.country-picker-trigger.is-open {
+    border-color: var(--primary, #6965e8);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #6965e8) 12%, transparent);
+}
+
+.country-picker-trigger[aria-invalid="true"] {
+    border-color: var(--red, #df6674);
+}
+
+.country-picker-chevron {
+    color: #85869a;
+    font-size: 18px;
+    line-height: 1;
+    transition: transform 150ms ease;
+}
+
+.country-picker-trigger.is-open .country-picker-chevron {
+    transform: rotate(180deg);
+}
+
+.country-picker-panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 5px);
+    right: 0;
+    left: 0;
+    padding: 8px;
+    border: 1px solid var(--line-strong, #dedfea);
+    border-radius: 10px;
+    background: var(--panel, #fff);
+    box-shadow: 0 14px 34px rgba(30, 31, 58, .16);
+}
+
+.country-picker-panel[hidden] {
+    display: none;
+}
+
+.country-picker-search {
+    display: block;
+    width: 100%;
+    height: 38px;
+    margin: 0 0 6px;
+    padding: 0 10px;
+    border: 1px solid var(--line-strong, #dedfea);
+    border-radius: 7px;
+    background: var(--panel, #fff);
+    color: var(--ink, #26263a);
+    font: inherit;
+    font-size: 12px;
+}
+
+.country-picker-search:focus {
+    border-color: var(--primary, #6965e8);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #6965e8) 12%, transparent);
+}
+
+.country-picker-list {
+    display: grid;
+    max-height: 220px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.country-picker-option {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink, #26263a);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+}
+
+.country-picker-option:hover,
+.country-picker-option:focus,
+.country-picker-option[aria-selected="true"] {
+    outline: none;
+    background: var(--primary-soft, #f0efff);
+}
+
+.country-picker-flag {
+    width: 20px;
+    flex: 0 0 20px;
+    font-size: 15px;
+    text-align: center;
+}
+
+.country-picker-option-name {
+    min-width: 0;
+    flex: 1;
+}
+
+.country-picker-option-code {
+    color: var(--muted, #828398);
+    font-size: 10px;
+    text-transform: uppercase;
+}
+
+.country-picker-status {
+    display: block;
+    min-height: 0;
+    padding: 0 4px;
+    color: var(--red, #df6674);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.country-picker-status:empty {
+    display: none;
+}
+
 input.country-search:focus {
     border-color: var(--primary, #6965e8);
     outline: none;

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Sky View Agency{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261015-site-footer') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261017-masked-withdrawal-destinations') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">
     {% block head_extra %}{% endblock %}
@@ -188,7 +188,7 @@
 
     {% include 'referral_whatsapp_bubble.html' %}
     <script src="{{ url_for('static', filename='js/country-picker.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261015-payment-choice-required') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261017-masked-withdrawal-destinations') }}"></script>
     {% if current_user.is_authenticated %}
     <script src="{{ url_for('static', filename='js/presence.js') }}" data-heartbeat-url="{{ url_for('presence_heartbeat') }}" data-csrf-token="{{ csrf_token }}"></script>
     {% endif %}

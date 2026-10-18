@@ -20,7 +20,7 @@
         <div>
             <p class="eyebrow">Wallet funding</p>
             <h2>Add funds to your wallet</h2>
-            <p>{% if current_country_code == 'KE' %}Choose M-PESA, card, or PayPal to add funds. Wallet records are stored in KES.{% else %}Choose card or PayPal to add funds in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>
+            <p>{% if current_country_code == 'KE' %}Choose M-PESA to add funds. Wallet records are stored in KES.{% else %}Choose card or PayPal to add funds in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>
         </div>
         <div class="payment-method-badge" data-payment-method="">
             <span id="selected-payment-method-symbol" class="payment-method-badge-icon" aria-hidden="true">
@@ -150,6 +150,7 @@
                     <span class="payment-option-icon mpesa-option-icon" aria-hidden="true"><img src="{{ url_for('static', filename='img/payments/mpesa-logo.svg') }}" alt=""></span>
                     <span class="payment-option-status available">Available</span>
                 </button>{% endif %}
+                {% if current_country_code != 'KE' %}
                 <button class="payment-method-option card-method-option" type="button" data-payment-method="card" aria-pressed="false" {% if pending_payment %}disabled{% endif %}>
                     <span class="payment-option-icon card-option-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-13 6h4"/></svg>
@@ -171,6 +172,7 @@
                     </span>
                     <span class="payment-option-status {{ 'available' if paypal_configured else 'coming-soon' }}">{{ 'Available' if paypal_configured else 'Setup needed' }}</span>
                 </button>
+                {% endif %}
             </div>
 
             <p class="payment-selection-prompt" id="payment-selection-prompt" role="status">{% if pending_payment %}A deposit is already pending. Wait for its status before starting another deposit.{% else %}Select a payment method above to see the deposit options.{% endif %}</p>

@@ -98,7 +98,7 @@ button:hover { background: #554ed6; }
 
 .flash-list { margin: -9px 0 18px; }
 .flash { margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
-.flash.danger { color: #9e2938; background: #fff0f1; }
+.flash.danger { color: #b42318; background: #fff1f0; font-weight: 750; }
 .flash.warning { color: #85591a; background: #fff7e8; }
 .flash.success { color: #196c4a; background: #eaf8f0; }
 

@@ -12,13 +12,13 @@
 <section class="growth-page loans-page">
     <div class="growth-hero compact-hero">
         <div>
-            <p class="eyebrow">Wallet credit</p>
-            <h2>Loan requests, with clear next steps</h2>
-            <p>Submit an application and check its progress here. We aim to review requests within 24 hours.</p>
+            <p class="eyebrow">Deposit-based eligibility</p>
+            <h2>Apply for a loan</h2>
+            <p>Apply when your successful deposits and available wallet balance each reach {{ minimum_loan_deposit|money }}. For USD accounts, the equivalent uses the configured exchange rate.</p>
         </div>
         <div class="hero-stat">
-            <span>Estimated request guide</span>
-            <strong>{{ (wallet.deposit_balance * 2 if wallet.deposit_balance else 5000)|money }}</strong>
+            <span>Deposit requirement</span>
+            <strong>{{ minimum_loan_deposit|money }}</strong>
         </div>
     </div>
 
@@ -43,10 +43,10 @@
             <strong>{{ wallet.loan_credits|money }}</strong>
             <p>Loans currently approved and credited to your account.</p>
         </article>
-        <article class="growth-card {{ 'ready' if wallet.deposit_balance >= 2500 else 'warning' }}">
-            <span>Deposit balance</span>
+        <article class="growth-card {{ 'ready' if loan_deposit_eligible else 'warning' }}">
+            <span>Successful deposits</span>
             <strong>{{ wallet.deposit_balance|money }}</strong>
-            <p>Successful deposits only; loan credits do not count toward cashback eligibility.</p>
+            <p>To apply, successful deposits and your available wallet balance must each reach {{ minimum_loan_deposit|money }}. Other credits do not count as deposits.</p>
         </article>
     </div>
 
@@ -57,19 +57,19 @@
                 <h3>Your request is in review</h3>
                 <p>We have your application for {{ active_request.amount|money }}. We aim to review it within 24 hours.</p>
                 <span class="loan-status pending">Pending review</span>
-            {% elif not loan_balance_eligible %}
-                <h3>Build your balance to unlock a loan</h3>
-                <p>Loan requests are available when your account balance is above {{ minimum_loan_account_balance|money }}.</p>
-                <p>Your current balance is {{ wallet.account_balance|money }}. Add at least {{ loan_funding_gap|money }} to continue.</p>
+            {% elif not loan_deposit_eligible %}
+                <h3>Build your deposit balance to apply</h3>
+                <p>Your qualifying amount is {{ qualifying_loan_deposit_balance|money }}. Confirmed deposits: {{ wallet.deposit_balance|money }}; available wallet balance: {{ wallet.available_balance|money }}.</p>
+                <p>You need {{ loan_funding_gap|money }} more in successful deposits and available balance to meet the requirement.</p>
             {% else %}
                 <h3>Tell us what you need</h3>
-                <p>Share the amount, purpose, and a phone number where our team can reach you about the decision.</p>
+                <p>Enter the amount you are requesting, its purpose, and a phone number for application updates.</p>
             {% endif %}
         </div>
 
-        {% if not active_request and not loan_balance_eligible %}
+        {% if not active_request and not loan_deposit_eligible %}
         <div class="loan-eligibility-action">
-            <span>Fund your account to meet the loan eligibility balance.</span>
+            <span>Make successful wallet deposits to meet the loan requirement.</span>
             <a class="button-primary" href="{{ url_for('deposit') }}">Fund account</a>
         </div>
         {% elif not active_request %}
@@ -78,7 +78,7 @@
             <label for="loan-amount">Amount requested</label>
             <div class="money-input">
                 <span>{{ currency_code }}</span>
-                <input id="loan-amount" name="amount" type="number" min="{{ loan_minimum_display if loan_minimum_display is not none else 1000 }}" step="{{ '0.01' if currency_code == 'USD' else '500' }}" value="{{ loan_amount_default_display if loan_amount_default_display is not none else 5000 }}" required {% if currency_code == 'USD' and not usd_display_ready %}disabled{% endif %}>
+                <input id="loan-amount" name="amount" type="number" min="{{ loan_minimum_display if loan_minimum_display is not none else 1000 }}" step="{{ '0.01' if currency_code == 'USD' else '500' }}" value="{{ loan_amount_default_display if loan_amount_default_display is not none else 1000 }}" required {% if currency_code == 'USD' and not usd_display_ready %}disabled{% endif %}>
             </div>
             <label for="loan-purpose">Purpose</label>
             <select id="loan-purpose" name="purpose" required>
@@ -157,8 +157,8 @@
     </section>
 
     <section class="review-note loan-disclaimer">
-        <strong>Submitting a request does not guarantee approval</strong>
-                <p>When approved, the loan amount is added to your in-app account balance. Any transfer to mobile money, if offered, is a separate step confirmed by the agency.</p>
+        <strong>Application and credit status</strong>
+        <p>Loan applications are reviewed by the agency. An approved amount is added to your in-app account balance; withdrawing it follows the separate withdrawal process.</p>
     </section>
 </section>
 {% endblock %}

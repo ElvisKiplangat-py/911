@@ -3,7 +3,7 @@
 {% block title %}Withdrawals · Control Center{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261017-country-aware-withdrawals') }}">
 {% endblock %}
 
 {% block page_title %}Withdrawal requests{% endblock %}
@@ -56,7 +56,7 @@
                 <tr>
                     <th scope="col">Member</th>
                     <th scope="col">Amount</th>
-                    <th scope="col">M-PESA phone</th>
+                    <th scope="col">Payout method / destination</th>
                     <th scope="col">Requested (EAT)</th>
                     <th scope="col">12-hour target (EAT)</th>
                     <th scope="col">Status</th>
@@ -73,8 +73,19 @@
                     <span><a href="mailto:{{ withdrawal.user.email }}">{{ withdrawal.user.email }}</a></span>
                     <span>Request #{{ withdrawal.id }}</span>
                 </td>
-                <td class="loan-amount-cell">KES {{ "{:,}".format(withdrawal.amount) }}</td>
-                <td><a href="tel:+{{ withdrawal.phone }}">+{{ withdrawal.phone }}</a></td>
+                <td class="loan-amount-cell">
+                    KES {{ "{:,}".format(withdrawal.amount) }}
+                    {% if withdrawal.payout_currency == 'USD' %}
+                    <span>Pay USD {{ "{:,.2f}".format(withdrawal.payout_amount) }}{% if withdrawal.exchange_rate %} · rate KES {{ "{:,.4f}".format(withdrawal.exchange_rate) }}/USD{% endif %}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if withdrawal.payout_method == 'paypal' %}
+                    <strong>PayPal</strong><br><a href="mailto:{{ withdrawal.payout_details }}">{{ withdrawal.payout_details }}</a>
+                    {% else %}
+                    <strong>M-PESA</strong><br><a href="tel:+{{ withdrawal.payout_details or withdrawal.phone }}">+{{ withdrawal.payout_details or withdrawal.phone }}</a>
+                    {% endif %}
+                </td>
                 <td>{{ withdrawal.created_at|strftime('%d %b %Y, %H:%M') }}</td>
                 <td class="{{ 'withdrawal-overdue-text' if overdue else '' }}">{{ deadline|strftime('%d %b %Y, %H:%M') }}{% if overdue %}<strong> · Overdue</strong>{% endif %}</td>
                 <td><span class="loan-status {{ withdrawal.status }}">{{ withdrawal.status|title }}</span></td>
@@ -83,7 +94,7 @@
                 <form class="loan-review-form withdrawal-review-form" action="{{ url_for('review_withdrawal_request', withdrawal_id=withdrawal.id, status=selected_status) }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     {% if withdrawal.status == 'processing' %}
-                    <label for="payout-reference-{{ withdrawal.id }}">M-PESA payout receipt / reference <span>(required to mark paid)</span></label>
+                    <label for="payout-reference-{{ withdrawal.id }}">{{ 'PayPal transaction ID / reference' if withdrawal.payout_method == 'paypal' else 'M-PESA payout receipt / reference' }} <span>(required to mark paid)</span></label>
                     <input id="payout-reference-{{ withdrawal.id }}" name="payout_reference" type="text" maxlength="100" placeholder="Enter the confirmed payout reference">
                     {% endif %}
                     <label for="withdrawal-note-{{ withdrawal.id }}">Admin note <span>({{ 'required to decline' if withdrawal.status == 'processing' else 'optional for processing; required to decline' }})</span></label>

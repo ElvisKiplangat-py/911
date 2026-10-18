@@ -32,7 +32,7 @@ For database access, see [LOCAL_DATABASE_GUIDE.md](LOCAL_DATABASE_GUIDE.md). Pay
 
 ## Database changes
 
-Database creation and upgrade scripts live in `db-init/`. Local development can create missing tables automatically. For an existing MySQL or PostgreSQL deployment, review and apply the matching migration scripts for the code version being deployed; do not run every migration blindly.
+Database creation and upgrade scripts live in `db-init/`. Local development can create missing tables automatically. For an existing MySQL or PostgreSQL deployment, review and apply the matching migration scripts for the code version being deployed; do not run every migration blindly. Country-specific withdrawal destinations require `upgrade-withdrawal-payout-method.sql` (MySQL/MariaDB) or `upgrade-withdrawal-payout-method.postgres.sql` (PostgreSQL).
 
 ## Deployment and security
 

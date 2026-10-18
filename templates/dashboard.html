@@ -69,7 +69,7 @@
         <div class="withdrawal-ticker-heading">
             <div>
                 <p class="eyebrow">Withdrawal activity</p>
-                <span>Your requests and sample examples</span>
+                <span>Masked payout destinations and request status</span>
             </div>
             <button type="button" id="withdrawal-feed-toggle" aria-pressed="false">Pause</button>
         </div>
@@ -78,26 +78,24 @@
                 {% for withdrawal in withdrawal_activity %}
                 <div class="withdrawal-sample-row withdrawal-request-row" data-withdrawal-kind="request">
                     <div class="withdrawal-sample-person">
-                        <strong class="withdrawal-sample-name">{{ withdrawal.name }}</strong>
-                        <span class="withdrawal-sample-phone">{{ withdrawal.phone }}</span>
+                        <strong class="withdrawal-sample-destination">{{ withdrawal.destination }}</strong>
                     </div>
                     <div class="withdrawal-sample-details">
-                        <strong class="withdrawal-sample-amount">{{ withdrawal.amount|money }}</strong>
+                        <strong class="withdrawal-sample-amount">{% if withdrawal.payout_currency == 'USD' %}USD {{ "{:,.2f}".format(withdrawal.payout_amount) }}{% else %}KES {{ "{:,}".format(withdrawal.amount) }}{% endif %}</strong>
                         <span><span class="withdrawal-sample-status {{ withdrawal.status }}">{{ withdrawal.status_label }}</span><time>{{ withdrawal.created_at|strftime('%d %b, %H:%M') }} EAT</time></span>
                     </div>
                 </div>
                 {% endfor %}
                 {% for sample in [
-                    {'name': 'A. Mwangi', 'phone': '071 **** 248', 'amount': withdrawal_packages[0], 'status': 'pending', 'status_label': 'Pending', 'time': 'Just now'},
-                    {'name': 'B. Otieno', 'phone': '072 **** 631', 'amount': withdrawal_packages[1], 'status': 'paid', 'status_label': 'Withdrawn successfully', 'time': '2 min ago'},
-                    {'name': 'C. Wanjiku', 'phone': '074 **** 905', 'amount': withdrawal_packages[2], 'status': 'declined', 'status_label': 'Rejected', 'time': '4 min ago'},
-                    {'name': 'D. Kamau', 'phone': '075 **** 117', 'amount': withdrawal_packages[3], 'status': 'processing', 'status_label': 'Processing', 'time': '6 min ago'},
-                    {'name': 'E. Njeri', 'phone': '079 **** 482', 'amount': withdrawal_packages[4], 'status': 'pending', 'status_label': 'Pending', 'time': '8 min ago'}
+                    {'phone': '071 **** 248', 'email': 'j***@gmail.com', 'amount': withdrawal_packages[0], 'status': 'pending', 'status_label': 'Pending', 'time': 'Just now'},
+                    {'phone': '072 **** 631', 'email': 'a***@outlook.com', 'amount': withdrawal_packages[1], 'status': 'paid', 'status_label': 'Withdrawn successfully', 'time': '2 min ago'},
+                    {'phone': '074 **** 905', 'email': 'm***@gmail.com', 'amount': withdrawal_packages[2], 'status': 'declined', 'status_label': 'Rejected', 'time': '4 min ago'},
+                    {'phone': '075 **** 117', 'email': 's***@yahoo.com', 'amount': withdrawal_packages[3], 'status': 'processing', 'status_label': 'Processing', 'time': '6 min ago'},
+                    {'phone': '079 **** 482', 'email': 'k***@gmail.com', 'amount': withdrawal_packages[4], 'status': 'pending', 'status_label': 'Pending', 'time': '8 min ago'}
                 ] %}
                 <div class="withdrawal-sample-row" data-withdrawal-kind="sample">
                     <div class="withdrawal-sample-person">
-                        <strong class="withdrawal-sample-name">{{ sample.name }}</strong>
-                        <span class="withdrawal-sample-phone">{{ sample.phone }}</span>
+                        <strong class="withdrawal-sample-destination">{{ sample.email if currency_code == 'USD' else sample.phone }}</strong>
                     </div>
                     <div class="withdrawal-sample-details">
                         <strong class="withdrawal-sample-amount">{{ sample.amount|money }}</strong>

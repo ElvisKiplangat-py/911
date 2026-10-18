@@ -1038,7 +1038,7 @@ textarea::placeholder {
     flex-direction: column;
 }
 
-.withdrawal-sample-name,
+.withdrawal-sample-destination,
 .withdrawal-sample-amount {
     overflow: hidden;
     color: var(--ink);
@@ -1048,7 +1048,6 @@ textarea::placeholder {
     white-space: nowrap;
 }
 
-.withdrawal-sample-phone,
 .withdrawal-sample-details > span {
     color: var(--muted);
     font-size: 10px;
@@ -1298,10 +1297,13 @@ body.dark-mode .meter-track span {
 }
 
 .flash.error,
-.flash-danger {
-    border-color: color-mix(in srgb, var(--red) 25%, transparent);
-    background: var(--red-soft);
-    color: var(--red);
+.flash-danger,
+.flash.danger,
+.flash-error {
+    border-color: #fda29b;
+    background: #fff1f0;
+    color: #b42318;
+    font-weight: 750;
 }
 
 .flash.warning,
@@ -1331,6 +1333,16 @@ body.dark-mode .flash-info {
     border-color: var(--line-strong);
     background: #171717;
     color: var(--muted);
+}
+
+body.dark-mode .flash.error,
+body.dark-mode .flash-danger,
+body.dark-mode .flash.danger,
+body.dark-mode .flash-error {
+    border-color: #7a271a;
+    background: #260f12;
+    color: #ff6b6b;
+    font-weight: 750;
 }
 
 body.dark-mode .deposit-message.success {
@@ -1701,12 +1713,11 @@ body.dark-mode .container-fluid .btn-primary:hover {
         padding: 7px 8px;
     }
 
-    .withdrawal-sample-name,
+    .withdrawal-sample-destination,
     .withdrawal-sample-amount {
         font-size: 11px;
     }
 
-    .withdrawal-sample-phone,
     .withdrawal-sample-details > span {
         font-size: 9px;
     }

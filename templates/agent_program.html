@@ -9,6 +9,11 @@
 {% block page_title %}Agent Program{% endblock %}
 
 {% block content %}
+{% set is_kenya_account = current_country_code == 'KE' %}
+{% set saved_agent_phone = agent_application.phone if agent_application and agent_application.phone else '' %}
+{% set saved_whatsapp_phone = agent_application.whatsapp_phone if agent_application and agent_application.whatsapp_phone else '' %}
+{% if not is_kenya_account and saved_agent_phone.lstrip('+').startswith('254') %}{% set saved_agent_phone = '' %}{% endif %}
+{% if not is_kenya_account and saved_whatsapp_phone.lstrip('+').startswith('254') %}{% set saved_whatsapp_phone = '' %}{% endif %}
 <section class="growth-page agent-page">
     <div class="growth-hero compact-hero">
         <div>
@@ -41,7 +46,7 @@
         <article class="growth-card">
             <span>Step 2</span>
             <strong>Pay {{ agent_program_fee|money }}</strong>
-            <p>Request a secure M-PESA prompt and approve it with your PIN.</p>
+            <p>{% if is_kenya_account %}Request a secure M-PESA prompt and approve it with your PIN.{% else %}The program payment option is not currently available for your account location.{% endif %}</p>
         </article>
         <article class="growth-card">
             <span>Step 3</span>
@@ -81,10 +86,10 @@
         <form class="growth-form" action="{{ url_for('agent_program') }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="action" value="apply">
-            <label for="agent-phone">Contact / M-PESA phone number</label>
-            <input id="agent-phone" name="phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ '+' ~ agent_application.phone if agent_application else '' }}" maxlength="20" required>
+            <label for="agent-phone">{{ 'Contact / M-PESA phone number' if is_kenya_account else 'Contact phone number' }}</label>
+            <input id="agent-phone" name="phone" type="tel" placeholder="{{ '+254 700 000 000' if is_kenya_account else 'Phone number including country code' }}" autocomplete="tel" value="{{ '+' ~ saved_agent_phone if saved_agent_phone else '' }}" maxlength="20" required>
             <label for="agent-whatsapp-phone">WhatsApp number</label>
-            <input id="agent-whatsapp-phone" name="whatsapp_phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ '+' ~ agent_application.whatsapp_phone if agent_application and agent_application.whatsapp_phone else '' }}" maxlength="20" required>
+            <input id="agent-whatsapp-phone" name="whatsapp_phone" type="tel" placeholder="{{ '+254 700 000 000' if is_kenya_account else 'Phone number including country code' }}" autocomplete="tel" value="{{ '+' ~ saved_whatsapp_phone if saved_whatsapp_phone else '' }}" maxlength="20" required>
             <p class="agent-whatsapp-hint">This number is added to your invite link so people you refer can message you directly for deposit, sign-in, or account help. WhatsApp Business is recommended.</p>
             <label class="agent-whatsapp-consent">
                 <input type="checkbox" name="whatsapp_contact_consent" value="yes" {% if agent_application and agent_application.whatsapp_contact_consent_at %}checked{% endif %} required>
@@ -107,7 +112,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="action" value="update_whatsapp">
                 <label for="agent-whatsapp-phone">WhatsApp support number</label>
-                <input id="agent-whatsapp-phone" name="whatsapp_phone" type="tel" placeholder="+254 700 000 000" autocomplete="tel" value="{{ '+' ~ agent_application.whatsapp_phone if agent_application.whatsapp_phone else '' }}" maxlength="20" required>
+                <input id="agent-whatsapp-phone" name="whatsapp_phone" type="tel" placeholder="{{ '+254 700 000 000' if is_kenya_account else 'Phone number including country code' }}" autocomplete="tel" value="{{ '+' ~ saved_whatsapp_phone if saved_whatsapp_phone else '' }}" maxlength="20" required>
                 <p class="agent-whatsapp-hint">People who join through your invite may use this number to message you about deposits and account help. WhatsApp Business is recommended.</p>
                 <label class="agent-whatsapp-consent">
                     <input type="checkbox" name="whatsapp_contact_consent" value="yes" {% if agent_application.whatsapp_contact_consent_at %}checked{% endif %} required>
@@ -155,8 +160,8 @@
         {% else %}
         <div class="agent-program-fee-copy">
             <p class="eyebrow">Payment method unavailable</p>
-            <h3>Agent applications require Kenyan M-PESA</h3>
-            <p>Your fee is shown in USD for your account, but the Agent Program currently accepts payment through Kenyan M-PESA only. Your saved application will remain awaiting payment.</p>
+            <h3>Agent program payment unavailable</h3>
+            <p>The payment option for this program is not currently available for your account location. Your saved application will remain awaiting payment.</p>
         </div>
         {% endif %}
     </section>

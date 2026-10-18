@@ -5,7 +5,7 @@
 {% block page_title %}Support{% endblock %}
 
 {% block head_extra %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/support.css', v='20261015-gemini-support') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/support.css', v='20261018-support-menu-fallback') }}">
 {% endblock %}
 
 {% block content %}
@@ -28,7 +28,7 @@
         <article>
             <span>Deposits</span>
             <strong>M-PESA status</strong>
-            <p>Include phone number, amount, time, and receipt reference when reporting a missing deposit.</p>
+                <p>Contact support directly, outside this chat, with the provider, amount, payment time, and receipt reference for a missing deposit.</p>
         </article>
         <article>
             <span>Cashback</span>
@@ -46,30 +46,29 @@
         <div class="chat-header">
             <div>
                 <h3>Website Support Assistant</h3>
-                {% if support_ai_enabled %}
-                <p>Ask a website question or choose a topic for a Gemini response. The assistant cannot view your account or payment status.</p>
-                {% else %}
-                <p>Ask a website question or choose a topic for a guided answer. The assistant cannot view your account or payment status.</p>
-                {% endif %}
+                <p>Choose a topic for help or ask a question. If Gemini is unavailable, the assistant will show a guided answer. It cannot view your account or payment status.</p>
             </div>
             <a href="{{ url_for('contact') }}">Contact details</a>
         </div>
         <aside class="support-ai-notice" aria-label="AI support privacy information">
             {% if support_ai_enabled %}
-            <p>Your typed questions and Gemini replies are sent to Google. Gemini stores interactions for follow-up context (one day on the unpaid tier and 55 days by default on the paid tier); Google may use unpaid-tier prompts and replies to improve products. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Google Gemini API terms</a>.</p>
+            <p>Questions sent to Gemini are processed by Google. This chat requests non-stored interactions, where supported. Review the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Google Gemini API terms</a>.</p>
             {% else %}
             <p>Gemini is not configured, so this assistant is using guided website answers.</p>
             {% endif %}
-            <p>Do not enter your phone number, email, payment reference, private account details, password, M-PESA PIN, CVV, or one-time code. Common sensitive patterns are blocked before a message is sent to Gemini, but please leave private details out of chat.</p>
+            <p>Do not enter your phone number, email, payment reference, private account details, password, M-PESA PIN, CVV, or one-time code. Common sensitive patterns are blocked before a message is sent to Gemini. This assistant cannot check your personal account or payment status.</p>
         </aside>
+        <div class="support-topic-menu" id="support-topic-menu" aria-label="Support topics">
+            <span class="support-topic-menu-label">Choose a topic</span>
+            <div class="chat-quick-replies">
+                {% for topic in support_chat_menu %}
+                <button type="button" class="chat-quick-reply" data-topic="{{ topic.key }}">{{ topic.label }}</button>
+                {% endfor %}
+            </div>
+        </div>
         <div class="chat-window" id="chat-window" aria-live="polite" aria-label="Support conversation">
             <div class="message bot-message">
-                <p>Hi! I can help with Sky View Agency website and account questions. Choose a topic below or type a short question about the site. Never share your password, M-PESA PIN, card CVV, reset link, or one-time code.</p>
-                <div class="chat-quick-replies">
-                    {% for topic in support_chat_menu %}
-                    <button type="button" class="chat-quick-reply" data-topic="{{ topic.key }}">{{ topic.label }}</button>
-                    {% endfor %}
-                </div>
+                <p>Hi! I can help with deposits, withdrawals, packages and tasks, wallet and cashback, referrals and agents, loans, and account access. Choose a topic above or ask a short website question. Never share passwords, reset links, M-PESA PINs, card CVVs, or one-time codes.</p>
             </div>
         </div>
         <form class="chat-input-form" id="chat-form" data-ask-url="{{ url_for('ask') }}">
@@ -77,6 +76,7 @@
             <input type="text" id="chat-input" placeholder="Ask a website support question..." autocomplete="off" maxlength="4000">
             <button type="submit">Send</button>
         </form>
+        <script type="application/json" id="support-guided-responses">{{ support_guided_responses|tojson }}</script>
     </div>
 
     <section class="faq-panel">
@@ -90,8 +90,8 @@
                 <p>Send the M-PESA receipt, amount, phone number used, and approximate payment time to support.</p>
             </article>
             <article>
-                <strong>Are task rewards or loans guaranteed?</strong>
-                <p>No. Task rewards are paid only for approved work, and loan applications are reviewed before a decision.</p>
+                <strong>How do task rewards and loan eligibility work?</strong>
+                <p>A listed task’s reward is credited when completed work meets its requirements and is verified. The Loans page shows the successful deposit requirement in your account currency.</p>
             </article>
             <article>
                 <strong>How do I update account details?</strong>
@@ -103,5 +103,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/support.js', v='20261016-support-deadline') }}"></script>
+<script src="{{ url_for('static', filename='js/support.js', v='20261018-support-menu-fallback') }}"></script>
 {% endblock %}

@@ -2,10 +2,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
     const chatWindow = document.getElementById('chat-window');
+    const chatContainer = chatForm?.closest('.chat-container');
     const csrfToken = chatForm?.querySelector('[name="csrf_token"]')?.value || '';
     const askUrl = chatForm?.dataset.askUrl || '/ask';
+    let guidedResponses = {};
 
-    if (!chatForm || !chatInput || !chatWindow) return;
+    try {
+        guidedResponses = JSON.parse(
+            document.getElementById('support-guided-responses')?.textContent || '{}',
+        );
+    } catch (error) {
+        console.error('Could not load support fallback answers:', error);
+    }
+
+    if (!chatForm || !chatInput || !chatWindow || !chatContainer) return;
 
     chatForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -15,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sendMessage(message);
     });
 
-    chatWindow.addEventListener('click', (event) => {
+    chatContainer.addEventListener('click', (event) => {
         const button = event.target.closest('button[data-topic]');
         if (!button || button.disabled) return;
         sendMessage(button.textContent.trim(), button.dataset.topic);
@@ -25,9 +35,9 @@ document.addEventListener('DOMContentLoaded', () => {
         appendMessage(message, 'user');
         setLoading(true);
         const controller = new AbortController();
-        // Flask's Gemini request has a 15 second provider timeout and then
-        // returns the guided answer. Leave a small buffer for that response.
-        const timeoutId = window.setTimeout(() => controller.abort(), 22000);
+        // The server gives Gemini 10 seconds. Show a local topic answer if the
+        // request itself stalls beyond this deadline.
+        const timeoutId = window.setTimeout(() => controller.abort(), 15000);
 
         try {
             const response = await fetch(askUrl, {
@@ -40,10 +50,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 },
                 body: JSON.stringify({ message, topic }),
             });
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                appendMessage(data.error || 'I could not process that request. Please try again or contact support.', 'bot');
+                const isInputError = response.status === 400 || response.status === 413;
+                appendMessage(
+                    isInputError && data.error
+                        ? data.error
+                        : getGuidedFallback(message, topic),
+                    'bot',
+                    [],
+                    null,
+                    'guided',
+                );
                 return;
             }
 
@@ -55,19 +74,38 @@ document.addEventListener('DOMContentLoaded', () => {
                     data.action || null,
                     data.provider || 'guided',
                 );
+            } else {
+                appendMessage(getGuidedFallback(message, topic), 'bot');
             }
         } catch (error) {
             console.error('Support assistant request failed:', error);
-            appendMessage(
-                error.name === 'AbortError'
-                    ? 'This is taking longer than expected. Please try again or use Contact details for help.'
-                    : 'The support assistant is temporarily unavailable. Please use Contact details for help.',
-                'bot',
-            );
+            appendMessage(getGuidedFallback(message, topic), 'bot');
         } finally {
             window.clearTimeout(timeoutId);
             setLoading(false);
         }
+    }
+
+    function getGuidedFallback(message, topic) {
+        const key = topic || inferTopic(message);
+        return guidedResponses[key] || guidedResponses.menu
+            || 'I can help with the topics in the menu above. Choose one to see the guided steps.';
+    }
+
+    function inferTopic(message) {
+        const normalized = message.toLowerCase();
+        const terms = [
+            ['deposits', ['deposit', 'recharge', 'top up', 'topup', 'paystack', 'paypal', 'm-pesa', 'mpesa']],
+            ['withdrawals', ['withdraw', 'payout', 'cash out']],
+            ['packages', ['package', 'task', 'pass', 'submission']],
+            ['wallet', ['wallet', 'cashback', 'cash back', 'claim', 'balance']],
+            ['referrals', ['referral', 'refer', 'invite', 'agent']],
+            ['loans', ['loan', 'borrow']],
+            ['account', ['login', 'log in', 'register', 'account', 'password', 'reset']],
+            ['contact', ['support', 'contact', 'email', 'help']],
+        ];
+        const match = terms.find(([, words]) => words.some((word) => normalized.includes(word)));
+        return match?.[0] || 'menu';
     }
 
     function appendMessage(message, sender, quickReplies = [], action = null, provider = 'guided') {
@@ -126,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
             sendButton.textContent = isLoading ? 'Loading…' : 'Send';
         }
         chatInput.disabled = isLoading;
-        chatWindow.querySelectorAll('button[data-topic]').forEach((button) => {
+        chatContainer.querySelectorAll('button[data-topic]').forEach((button) => {
             button.disabled = isLoading;
         });
     }

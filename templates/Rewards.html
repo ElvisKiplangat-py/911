@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">How you can earn</p>
             <h2>Clear steps</h2>
-            <p>Money is credited only for an approved task or a qualifying referral. Buying a package guarantees daily rewards</p>
+            <p>Each listed task shows its reward before you start. The reward is credited when completed work is verified against the task requirements.</p>
         </div>
         <a class="primary-link" href="{{ url_for('packages') }}">View task access options</a>
     </div>
@@ -36,7 +36,7 @@
             <span>Package fee</span>
             <h3>Task Board Pass</h3>
             <strong>From {{ packages['whatsapp-earn'].price|money }}</strong>
-            <p>This is a one-time access fee, not a deposit or reward. Higher-priced passes unlock higher-paying tasks. Tasks may be unavailable, and there is no guarantee you will earn back the pass fee.</p>
+            <p>This is a one-time access fee, not a deposit or reward. Higher-priced passes unlock higher-paying tasks.</p>
         </article>
     </div>
 
@@ -52,11 +52,11 @@
             </article>
             <article>
                 <strong>Work is reviewed before payment</strong>
-                <p>Submitting proof does not guarantee approval. The reward is added to your wallet only if the admin approves the work.</p>
+                <p>The listed reward is guaranteed when your completed work meets the task requirements. Review verifies the work before the reward is credited.</p>
             </article>
             <article>
                 <strong>Agent access is a separate application</strong>
-                <p>The Agent Program fee is {{ agent_program_fee|money }}. Payment lets you apply; you receive agent access and a referral code only after admin approval.</p>
+                <p>The Agent Program fee is {{ agent_program_fee|money }}. After payment is confirmed, the application is reviewed. Agent access and a referral code are activated when the application is approved.</p>
             </article>
         </div>
     </section>

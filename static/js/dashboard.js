@@ -35,15 +35,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const sidebarBackdrop = document.getElementById('sidebar-backdrop');
     let pendingPaymentId = 0;
     let pollingPaymentId = 0;
-    const sampleWithdrawals = [
-    "A. Mwangi", "B. Otieno", "C. Wanjiku", "D. Bonsori",
-    "E. Njeri", "F. Kiptoo", "G. Chebet", "H. Kibet",
-    "I. Said", "J. Kosgei", "K. Mutiso", "L. Wambui",
-    "M. Musyoka", "N. Kiprono", "O. Nyambura", "P. Kilumo",
-    "Q. Langat", "R. Bett", "S. Mumo", "T. Kiprotich",
-    "U. Too", "V. Barasa", "W. Muthoni", "X. Karanja",
-    "Y. Maina", "Z. Otieno"
-];
+    const sampleMaskedEmails = [
+        'j***@gmail.com', 'a***@outlook.com', 'm***@gmail.com',
+        's***@yahoo.com', 'k***@gmail.com', 'r***@outlook.com'
+    ];
     const withdrawalPackageAmounts = withdrawalFeed
         ? (withdrawalFeed.dataset.withdrawalPackages || '')
             .split(',')
@@ -67,8 +62,6 @@ const withdrawalTimes = [
         { value: 'processing', label: 'Processing' },
         { value: 'paid', label: 'Withdrawn successfully' }
     ];
-
-    let previousWithdrawalIndex = -1;
 
     const applyTheme = () => {
         const savedTheme = localStorage.getItem('theme');
@@ -314,6 +307,13 @@ const withdrawalTimes = [
         const configured = paystackDepositForm.dataset.configured === 'true';
         const currency = paystackDepositForm.dataset.displayCurrency || 'KES';
 
+        amountInput?.addEventListener('input', () => {
+            if (message?.classList.contains('error')) {
+                message.textContent = '';
+                message.className = 'deposit-message';
+            }
+        });
+
         paystackDepositForm.addEventListener('submit', async (event) => {
             event.preventDefault();
             if (!configured) {
@@ -324,12 +324,21 @@ const withdrawalTimes = [
                 return;
             }
 
-            const amount = Number(amountInput?.value || 0);
+            const rawAmount = amountInput?.value?.trim() || '';
+            const amount = Number(rawAmount);
             const minimum = Number(paystackDepositForm.dataset.minimum || 500);
-            const invalidPrecision = currency === 'KES' ? !Number.isInteger(amount) : Math.round(amount * 100) !== amount * 100;
-            if (!Number.isFinite(amount) || amount <= 0 || invalidPrecision || amount < minimum) {
+            const validAmountFormat = currency === 'KES'
+                ? /^\d{1,9}$/.test(rawAmount)
+                : /^\d{1,9}(?:\.\d{1,2})?$/.test(rawAmount);
+            if (!Number.isFinite(amount) || amount <= 0 || !validAmountFormat || amount < minimum) {
                 if (message) {
-                    message.textContent = `Minimum deposit is ${currency} ${minimum.toLocaleString()}.`;
+                    if (!validAmountFormat) {
+                        message.textContent = currency === 'KES'
+                            ? 'Enter a whole KES amount.'
+                            : 'Enter a USD amount with no more than two decimal places.';
+                    } else {
+                        message.textContent = `Minimum deposit is ${currency} ${minimum.toLocaleString()}.`;
+                    }
                     message.className = 'deposit-message error';
                 }
                 amountInput?.focus();
@@ -506,23 +515,16 @@ const withdrawalTimes = [
         let scrollTimer = null;
         let transitionTimer = null;
 
-        const randomSampleIndex = () => {
-            let index;
-            do {
-                index = Math.floor(Math.random() * sampleWithdrawals.length);
-            } while (index === previousWithdrawalIndex);
-            previousWithdrawalIndex = index;
-            return index;
-        };
-
         const populateWithdrawalRow = (row) => {
             if (row.dataset.withdrawalKind === 'request') return;
             if (!withdrawalPackageAmounts.length) return;
             const phoneNumber = `07${String(Math.floor(Math.random() * 100000000)).padStart(8, '0')}`;
             const amount = withdrawalPackageAmounts[Math.floor(Math.random() * withdrawalPackageAmounts.length)];
             const status = withdrawalSampleStatuses[Math.floor(Math.random() * withdrawalSampleStatuses.length)];
-            row.querySelector('.withdrawal-sample-name').textContent = sampleWithdrawals[randomSampleIndex()];
-            row.querySelector('.withdrawal-sample-phone').textContent = `${phoneNumber.slice(0, 3)} **** ${phoneNumber.slice(-3)}`;
+            const destination = displayCurrency === 'USD'
+                ? sampleMaskedEmails[Math.floor(Math.random() * sampleMaskedEmails.length)]
+                : `${phoneNumber.slice(0, 3)} **** ${phoneNumber.slice(-3)}`;
+            row.querySelector('.withdrawal-sample-destination').textContent = destination;
             row.querySelector('.withdrawal-sample-amount').textContent = formatWalletAmount(amount);
             const statusElement = row.querySelector('.withdrawal-sample-status');
             statusElement.className = `withdrawal-sample-status ${status.value}`;

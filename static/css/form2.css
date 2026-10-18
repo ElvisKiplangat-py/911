@@ -532,9 +532,10 @@ input {
 
 .flash-danger,
 .flash-error {
-    border-color: #f4d2d6;
-    background: #fff3f4;
-    color: #c65564;
+    border-color: #fda29b;
+    background: #fff1f0;
+    color: #b42318;
+    font-weight: 750;
 }
 
 .flash-warning {

@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sky View Agency</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261015-mobile-footer') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261016-reset-feedback') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css', v='20261018-dropdown-search') }}">
     {% if referral_support_whatsapp_url %}<link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">{% endif %}
     <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
@@ -38,7 +38,11 @@
 
             <div class="trust-strip" aria-label="Service disclosures">
                 <span>Manual review for claims and loans</span>
+                {% if visitor_country_code == 'KE' %}
                 <span>M-PESA deposit tracking</span>
+                {% else %}
+                <span>Secure deposit tracking</span>
+                {% endif %}
                 <span>Support: {{ company_profile.support_email }}</span>
             </div>
 
@@ -101,15 +105,16 @@
                     </div>
                     <div class="input-box">
                         <label>Phone Number</label>
-                        <input type="tel" name="phone" placeholder="+254 700 000 000" autocomplete="tel" data-optional="true" />
+                        <input type="tel" name="phone" placeholder="{{ '+254 700 000 000' if visitor_country_code == 'KE' else 'Phone number' }}" autocomplete="tel" data-optional="true" />
                     </div>
                     <div class="input-box">
-                        <label for="register-country">Country where you are currently located</label>
-                        <input id="register-country-search" class="country-search" type="search" placeholder="Search by country name or code" aria-label="Search countries by name or code" aria-controls="register-country" autocomplete="off" data-optional="true" />
-                        <select id="register-country" name="country_code" data-country-picker data-search-input="register-country-search" required>
-                            <option value="" disabled {% if not selected_country_code %}selected{% endif %}>Select your country</option>
+                        <label for="register-country-trigger">Country</label>
+                        <select id="register-country" name="country_code" data-country-picker required>
+                            <option value="" disabled {% if not selected_country_code or (visitor_country_code and visitor_country_code != 'KE' and selected_country_code == 'KE') %}selected{% endif %}>Select your country</option>
                             {% for code, name in countries %}
+                            {% if code != 'KE' or not visitor_country_code or visitor_country_code == 'KE' %}
                             <option value="{{ code }}" {% if code == selected_country_code %}selected{% endif %}>{{ name }}</option>
+                            {% endif %}
                             {% endfor %}
                         </select>
                         {% if country_location_enforcement and detected_country_code %}
@@ -173,7 +178,7 @@
                 </div>
 
                 <div class="auth-legal">
-                    <p>Guaranteed earnings and automatic loan approval. Activity is subject to account and payment review.</p>
+                    <p>Task rewards follow the listed requirements. Loan applications require successful deposits of at least {{ 'KES 7,000' if visitor_country_code == 'KE' else ('USD ' ~ ('%.2f'|format(7000 / (kes_per_usd_display|float))) if usd_display_ready else 'the displayed deposit threshold') }}.</p>
                     <nav aria-label="Legal links">
                         <a href="{{ url_for('terms') }}">Terms</a>
                         <a href="{{ url_for('privacy') }}">Privacy</a>
@@ -186,7 +191,7 @@
     {% include 'site_footer.html' %}
 
     {% include 'referral_whatsapp_bubble.html' %}
-    <script src="{{ url_for('static', filename='js/country-picker.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/country-picker.js', v='20261018-dropdown-search') }}"></script>
     <script src="{{ url_for('static', filename='js/form2.js', v='20261015-mobile-auth') }}"></script>
 </body>
 </html>
