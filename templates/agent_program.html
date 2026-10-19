@@ -46,7 +46,7 @@
         <article class="growth-card">
             <span>Step 2</span>
             <strong>Pay {{ agent_program_fee|money }}</strong>
-            <p>{% if is_kenya_account %}Request a secure M-PESA prompt and approve it with your PIN.{% else %}The program payment option is not currently available for your account location.{% endif %}</p>
+            <p>{% if is_kenya_account and mpesa_configured %}Request a secure M-PESA prompt and approve it with your PIN.{% elif is_kenya_account %}M-PESA payments are temporarily unavailable while the payment setup is completed. Payment is required before review.{% else %}The program payment option is not currently available for your account location.{% endif %}</p>
         </article>
         <article class="growth-card">
             <span>Step 3</span>
@@ -67,7 +67,7 @@
                 {% elif agent_application.status == 'revoked' %}
                     <p>Your agent program has been revoked, so Agent privileges are inactive. You can appeal the decision below.</p>
                 {% elif agent_application.status == 'awaiting_payment' %}
-                    <p>Your details are saved. Complete the {{ agent_program_fee|money }} payment below to submit your application for review.</p>
+                    {% if mpesa_configured %}<p>Your details are saved. Complete the {{ agent_program_fee|money }} payment below to submit your application for review.</p>{% else %}<p>Your details are saved. M-PESA payment is temporarily unavailable, so your application will remain awaiting payment until setup is complete.</p>{% endif %}
                 {% elif agent_application.status == 'pending' %}
                     <p>Your program fee is confirmed. Your application is awaiting review; we aim to respond within 24 hours.</p>
                 {% elif agent_application.status == 'declined' %}
@@ -133,7 +133,7 @@
 
     {% if agent_application and agent_application.status == 'awaiting_payment' and not agent_application.fee_paid_at %}
     <section class="agent-program-fee-panel" aria-labelledby="agent-fee-title">
-        {% if current_country_code == 'KE' %}
+        {% if current_country_code == 'KE' and mpesa_configured %}
         <div class="agent-program-fee-copy">
             <p class="eyebrow">Secure M-PESA payment</p>
             <h3 id="agent-fee-title">Pay the agent program fee</h3>
@@ -162,7 +162,7 @@
         <div class="agent-program-fee-copy">
             <p class="eyebrow">Payment method unavailable</p>
             <h3>Agent program payment unavailable</h3>
-            <p>The payment option for this program is not currently available for your account location. Your saved application will remain awaiting payment.</p>
+            <p>{% if is_kenya_account %}M-PESA payments are temporarily unavailable while the payment setup is completed. Your saved application will remain awaiting payment.{% else %}The payment option for this program is not currently available for your account location. Your saved application will remain awaiting payment.{% endif %}</p>
         </div>
         {% endif %}
     </section>

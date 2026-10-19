@@ -207,6 +207,7 @@ app.config["REMEMBER_COOKIE_SECURE"] = env_bool("REMEMBER_COOKIE_SECURE", defaul
 app.config["GOOGLE_CLIENT_ID"] = env_first("GOOGLE_CLIENT_ID")
 app.config["GOOGLE_CLIENT_SECRET"] = env_first("GOOGLE_CLIENT_SECRET")
 app.config["MPESA_ENV"] = env_first("MPESA_ENV", default="sandbox").lower()
+app.config["MPESA_ENABLED"] = env_bool("MPESA_ENABLED", default=not is_production)
 app.config["MPESA_CONSUMER_KEY"] = env_first("MPESA_CONSUMER_KEY", "DARAJA_CONSUMER_KEY")
 app.config["MPESA_CONSUMER_SECRET"] = env_first("MPESA_CONSUMER_SECRET", "DARAJA_CONSUMER_SECRET")
 app.config["MPESA_SHORTCODE"] = env_first("MPESA_SHORTCODE", "DARAJA_SHORTCODE", default="174379")
@@ -236,6 +237,7 @@ if live_mpesa_credentials_configured and not is_production:
     raise RuntimeError("Set APP_ENV=production before configuring live M-PESA credentials.")
 if (
     is_production
+    and app.config["MPESA_ENABLED"]
     and app.config["MPESA_CALLBACK_URL"]
     and urlsplit(app.config["MPESA_CALLBACK_URL"]).scheme != "https"
 ):
@@ -409,9 +411,17 @@ if (
         "Enable Cloudflare IP Geolocation, restrict the origin to Cloudflare IPs, "
         "then set TRUST_CLOUDFLARE_IP_HEADER=true."
     )
-if (is_production or live_mpesa_credentials_configured) and not app.config["MPESA_CALLBACK_TOKEN"]:
+if (
+    app.config["MPESA_ENABLED"]
+    and (is_production or live_mpesa_credentials_configured)
+    and not app.config["MPESA_CALLBACK_TOKEN"]
+):
     raise RuntimeError("Production requires MPESA_CALLBACK_TOKEN to authenticate payment callbacks.")
-if (is_production or live_mpesa_credentials_configured) and len(app.config["MPESA_CALLBACK_TOKEN"]) < 32:
+if (
+    app.config["MPESA_ENABLED"]
+    and (is_production or live_mpesa_credentials_configured)
+    and len(app.config["MPESA_CALLBACK_TOKEN"]) < 32
+):
     raise RuntimeError("MPESA_CALLBACK_TOKEN must contain at least 32 characters in production.")
 
 
@@ -1100,7 +1110,8 @@ def mpesa_callback_url():
 
 def is_mpesa_configured():
     return bool(
-        app.config["MPESA_CONSUMER_KEY"]
+        app.config["MPESA_ENABLED"]
+        and app.config["MPESA_CONSUMER_KEY"]
         and app.config["MPESA_CONSUMER_SECRET"]
         and app.config["MPESA_SHORTCODE"]
         and app.config["MPESA_PASSKEY"]
@@ -2818,6 +2829,7 @@ def deposit():
         paypal_configured=is_paypal_configured(),
         paypal_kes_per_usd=str(paypal_kes_per_usd() or ""),
         paystack_configured=is_paystack_configured(),
+        mpesa_configured=is_mpesa_configured(),
         suggested_deposit_amount=suggested_deposit_amount,
         suggested_deposit_display=user_currency_amount(suggested_deposit_amount),
     )
@@ -3502,6 +3514,8 @@ def start_stk_payment(payment_type="wallet_deposit", fixed_amount=None):
         return jsonify({
             "error": "Agent Program payments currently require a Kenyan M-PESA account."
         }), 400
+    if not app.config["MPESA_ENABLED"]:
+        return jsonify({"error": "M-PESA payments are temporarily unavailable."}), 503
     if not is_mpesa_configured():
         if payment_type == "agent_program_fee":
             return jsonify({
@@ -3615,6 +3629,8 @@ def payment_status(payment_id):
 
 @app.route("/payments/mpesa/callback", methods=["POST"])
 def mpesa_callback():
+    if not app.config["MPESA_ENABLED"]:
+        return jsonify({"ResultCode": 1, "ResultDesc": "M-PESA callbacks are disabled"}), 503
     callback_token = app.config["MPESA_CALLBACK_TOKEN"]
     supplied_token = request.args.get("callback_token", "")
     if callback_token and not secrets.compare_digest(callback_token, supplied_token):
@@ -4512,6 +4528,7 @@ def agent_program():
         agent_stats=agent_stats,
         agent_program_fee=AGENT_PROGRAM_FEE,
         latest_fee_payment=latest_fee_payment,
+        mpesa_configured=is_mpesa_configured(),
     )
 
 
