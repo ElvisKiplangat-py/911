@@ -5,7 +5,7 @@
 {% block page_title %}Support{% endblock %}
 
 {% block head_extra %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/support.css', v='20261018-support-menu-fallback') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/support.css', v='20261018-support-reply-ux') }}">
 {% endblock %}
 
 {% block content %}
@@ -27,8 +27,8 @@
     <div class="support-grid">
         <article>
             <span>Deposits</span>
-            <strong>M-PESA status</strong>
-                <p>Contact support directly, outside this chat, with the provider, amount, payment time, and receipt reference for a missing deposit.</p>
+            <strong>{% if support_is_kenyan %}M-PESA status{% else %}Payment status{% endif %}</strong>
+            <p>Contact support directly, outside this chat, with the provider, amount, payment time, and receipt reference for a missing deposit.</p>
         </article>
         <article>
             <span>Cashback</span>
@@ -38,7 +38,7 @@
         <article>
             <span>Account</span>
             <strong>Access and security</strong>
-            <p>Never share passwords, M-PESA PINs, reset links, or one-time codes in chat.</p>
+            <p>Never share passwords, {% if support_is_kenyan %}M-PESA{% else %}payment{% endif %} PINs, reset links, or one-time codes in chat.</p>
         </article>
     </div>
 
@@ -50,14 +50,20 @@
             </div>
             <a href="{{ url_for('contact') }}">Contact details</a>
         </div>
-        <aside class="support-ai-notice" aria-label="AI support privacy information">
-            {% if support_ai_enabled %}
-            <p>Questions sent to Gemini are processed by Google. This chat requests non-stored interactions, where supported. Review the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Google Gemini API terms</a>.</p>
-            {% else %}
-            <p>Gemini is not configured, so this assistant is using guided website answers.</p>
-            {% endif %}
-            <p>Do not enter your phone number, email, payment reference, private account details, password, M-PESA PIN, CVV, or one-time code. Common sensitive patterns are blocked before a message is sent to Gemini. This assistant cannot check your personal account or payment status.</p>
-        </aside>
+        <details class="support-ai-notice">
+            <summary>
+                <strong>Privacy and safety</strong>
+                <span>How chat messages are handled</span>
+            </summary>
+            <div class="support-ai-notice-content" aria-label="AI support privacy information">
+                {% if support_ai_enabled %}
+                <p>Questions sent to Gemini are processed by Google. This chat requests non-stored interactions, where supported. Review the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Google Gemini API terms</a>.</p>
+                {% else %}
+                <p>Gemini is not configured, so this assistant is using guided website answers.</p>
+                {% endif %}
+                <p>Do not enter your phone number, email, payment reference, private account details, password, {% if support_is_kenyan %}M-PESA{% else %}payment{% endif %} PIN, CVV, or one-time code. Common sensitive patterns are blocked before a message is sent to Gemini. This assistant cannot check your personal account or payment status.</p>
+            </div>
+        </details>
         <div class="support-topic-menu" id="support-topic-menu" aria-label="Support topics">
             <span class="support-topic-menu-label">Choose a topic</span>
             <div class="chat-quick-replies">
@@ -68,7 +74,9 @@
         </div>
         <div class="chat-window" id="chat-window" aria-live="polite" aria-label="Support conversation">
             <div class="message bot-message">
-                <p>Hi! I can help with deposits, withdrawals, packages and tasks, wallet and cashback, referrals and agents, loans, and account access. Choose a topic above or ask a short website question. Never share passwords, reset links, M-PESA PINs, card CVVs, or one-time codes.</p>
+                <div class="message-content">
+                    <p>Hi! I can help with deposits, withdrawals, packages and tasks, wallet and cashback, referrals and agents, loans, and account access. Choose a topic above or ask a short website question. Never share passwords, reset links, {% if support_is_kenyan %}M-PESA{% else %}payment{% endif %} PINs, card CVVs, or one-time codes.</p>
+                </div>
             </div>
         </div>
         <form class="chat-input-form" id="chat-form" data-ask-url="{{ url_for('ask') }}">
@@ -87,7 +95,7 @@
         <div class="faq-list">
             <article>
                 <strong>How do I report a missing deposit?</strong>
-                <p>Send the M-PESA receipt, amount, phone number used, and approximate payment time to support.</p>
+                <p>{% if support_is_kenyan %}Send the M-PESA receipt, amount, phone number used, and approximate payment time{% else %}Send the payment provider, amount, payment time, and receipt reference{% endif %} to support.</p>
             </article>
             <article>
                 <strong>How do task rewards and loan eligibility work?</strong>
@@ -103,5 +111,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/support.js', v='20261018-support-menu-fallback') }}"></script>
+<script src="{{ url_for('static', filename='js/support.js', v='20261018-support-reply-ux') }}"></script>
 {% endblock %}

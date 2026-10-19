@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if page == 'trust' %}Trust Center{% elif page == 'terms' %}Terms{% elif page == 'privacy' %}Privacy{% else %}Contact{% endif %} - Sky View Agency</title>
+    <title>{% if page == 'trust' %}Trust Center{% elif page == 'terms' %}Terms of Service{% elif page == 'privacy' %}Privacy Policy{% else %}Contact{% endif %} - Sky View Agency</title>
+    <meta name="description" content="{% if page == 'trust' %}Learn about Sky View Agency's wallet records, support, service reviews, and published policies.{% elif page == 'terms' %}Review the terms for Sky View Agency wallet, deposit, reward, referral, package, agent, and loan request features.{% elif page == 'privacy' %}Read how Sky View Agency uses account, wallet, support, and payment data and how to contact us about privacy.{% else %}Contact Sky View Agency about account access, wallet activity, deposits, rewards, referrals, and service questions.{% endif %}">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="{{ canonical_base_url }}{{ request.path }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/public.css', v='20261015-site-footer') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261015-footer-contrast') }}">
     <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">

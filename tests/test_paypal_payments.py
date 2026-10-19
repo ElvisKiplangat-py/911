@@ -48,7 +48,7 @@ class PayPalPaymentTests(unittest.TestCase):
         db.drop_all()
         db.create_all()
         self.user = User("PayPal Member", "paypal-member@example.test", "test-hash")
-        self.user.country_code = "KE"
+        self.user.country_code = "US"
         db.session.add(self.user)
         db.session.commit()
         self.user_id = self.user.id
@@ -111,7 +111,7 @@ class PayPalPaymentTests(unittest.TestCase):
         }) as paypal_request:
             response = self.client.post(
                 "/payments/paypal/order",
-                json={"amount": 1500},
+                json={"amount": 10.00},
                 headers={"X-CSRF-Token": "test-csrf-token"},
             )
         self.assertEqual(response.status_code, 200)
@@ -137,10 +137,14 @@ class PayPalPaymentTests(unittest.TestCase):
             "action": "login",
             "email": self.user.email,
             "password": "StrongPass!123",
-            "country_code": "US",
             "csrf_token": "login-country-test-token",
         })
         self.assertEqual(response.status_code, 302)
+        selection_response = client.post("/country-selection", data={
+            "country_code": "US",
+            "csrf_token": "login-country-test-token",
+        })
+        self.assertEqual(selection_response.status_code, 302)
         db.session.expire_all()
         self.assertEqual(db.session.get(User, self.user_id).country_code, "US")
         settings_response = client.get("/account-settings")
@@ -214,7 +218,7 @@ class PayPalPaymentTests(unittest.TestCase):
         with patch("app.paypal_json_request") as paypal_request:
             response = self.client.post(
                 "/payments/paypal/order",
-                json={"amount": 1500},
+                json={"amount": 10.00},
                 headers={"X-CSRF-Token": "test-csrf-token"},
             )
         self.assertEqual(response.status_code, 200)

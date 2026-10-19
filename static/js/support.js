@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function sendMessage(message, topic = null) {
         appendMessage(message, 'user');
         setLoading(true);
+        const typingIndicator = appendTypingIndicator();
         const controller = new AbortController();
         // The server gives Gemini 10 seconds. Show a local topic answer if the
         // request itself stalls beyond this deadline.
@@ -59,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         ? data.error
                         : getGuidedFallback(message, topic),
                     'bot',
-                    [],
+                    isInputError ? [] : getLocalQuickReplies(topic || inferTopic(message)),
                     null,
                     'guided',
                 );
@@ -75,13 +76,22 @@ document.addEventListener('DOMContentLoaded', () => {
                     data.provider || 'guided',
                 );
             } else {
-                appendMessage(getGuidedFallback(message, topic), 'bot');
+                appendMessage(
+                    getGuidedFallback(message, topic),
+                    'bot',
+                    getLocalQuickReplies(topic || inferTopic(message)),
+                );
             }
         } catch (error) {
             console.error('Support assistant request failed:', error);
-            appendMessage(getGuidedFallback(message, topic), 'bot');
+            appendMessage(
+                getGuidedFallback(message, topic),
+                'bot',
+                getLocalQuickReplies(topic || inferTopic(message)),
+            );
         } finally {
             window.clearTimeout(timeoutId);
+            typingIndicator.remove();
             setLoading(false);
         }
     }
@@ -90,6 +100,26 @@ document.addEventListener('DOMContentLoaded', () => {
         const key = topic || inferTopic(message);
         return guidedResponses[key] || guidedResponses.menu
             || 'I can help with the topics in the menu above. Choose one to see the guided steps.';
+    }
+
+    function getLocalQuickReplies(topic) {
+        const followUps = {
+            deposits: ['wallet', 'withdrawals', 'contact'],
+            withdrawals: ['deposits', 'wallet', 'contact'],
+            packages: ['wallet', 'referrals', 'contact'],
+            wallet: ['deposits', 'loans', 'contact'],
+            referrals: ['packages', 'wallet', 'contact'],
+            loans: ['wallet', 'deposits', 'contact'],
+            account: ['contact', 'deposits'],
+            contact: ['deposits', 'account'],
+        };
+        const labels = new Map(
+            Array.from(chatContainer.querySelectorAll('.support-topic-menu [data-topic]'))
+                .map((button) => [button.dataset.topic, button.textContent.trim()]),
+        );
+        return (followUps[topic] || ['deposits', 'account', 'contact'])
+            .filter((key) => labels.has(key))
+            .map((key) => ({ topic: key, label: labels.get(key) }));
     }
 
     function inferTopic(message) {
@@ -119,9 +149,10 @@ document.addEventListener('DOMContentLoaded', () => {
             messageElement.appendChild(sourceLabel);
         }
 
-        const paragraph = document.createElement('p');
-        paragraph.textContent = message;
-        messageElement.appendChild(paragraph);
+        const content = document.createElement('div');
+        content.className = 'message-content';
+        appendFormattedText(content, message);
+        messageElement.appendChild(content);
 
         if (action?.href && action?.label) {
             try {
@@ -157,11 +188,148 @@ document.addEventListener('DOMContentLoaded', () => {
         chatWindow.scrollTop = chatWindow.scrollHeight;
     }
 
+    function appendTypingIndicator() {
+        const indicator = document.createElement('div');
+        indicator.className = 'message bot-message is-typing';
+        indicator.setAttribute('role', 'status');
+        indicator.setAttribute('aria-label', 'The support assistant is preparing a reply');
+
+        const label = document.createElement('span');
+        label.className = 'message-provider';
+        label.textContent = 'Support assistant';
+        indicator.appendChild(label);
+
+        const content = document.createElement('div');
+        content.className = 'typing-dots';
+        content.setAttribute('aria-hidden', 'true');
+        const statusText = document.createElement('small');
+        statusText.className = 'typing-label';
+        statusText.textContent = 'Thinking';
+        content.appendChild(statusText);
+        for (let index = 0; index < 3; index += 1) {
+            const dot = document.createElement('span');
+            dot.className = 'typing-dot';
+            content.appendChild(dot);
+        }
+        indicator.appendChild(content);
+        chatWindow.appendChild(indicator);
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+        return indicator;
+    }
+
+    function appendFormattedText(container, text) {
+        const lines = String(text || '').replace(/\r/g, '').split('\n');
+        let paragraphLines = [];
+        let activeList = null;
+
+        const flushParagraph = () => {
+            if (!paragraphLines.length) return;
+            const paragraph = document.createElement('p');
+            appendInlineFormatting(paragraph, paragraphLines.join(' '));
+            container.appendChild(paragraph);
+            paragraphLines = [];
+        };
+
+        const closeList = () => {
+            activeList = null;
+        };
+
+        lines.forEach((line) => {
+            const trimmed = line.trim();
+            if (!trimmed) {
+                flushParagraph();
+                closeList();
+                return;
+            }
+
+            const heading = trimmed.match(/^#{1,3}\s+(.+)$/);
+            if (heading) {
+                flushParagraph();
+                closeList();
+                const title = document.createElement('h4');
+                appendInlineFormatting(title, heading[1]);
+                container.appendChild(title);
+                return;
+            }
+
+            const ordered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+            const unordered = trimmed.match(/^[-*]\s+(.+)$/);
+            const item = ordered || unordered;
+            if (item) {
+                flushParagraph();
+                const tagName = ordered ? 'ol' : 'ul';
+                if (!activeList || activeList.tagName.toLowerCase() !== tagName) {
+                    activeList = document.createElement(tagName);
+                    container.appendChild(activeList);
+                }
+                const listItem = document.createElement('li');
+                appendInlineFormatting(listItem, item[1]);
+                activeList.appendChild(listItem);
+                return;
+            }
+
+            closeList();
+            paragraphLines.push(trimmed);
+        });
+
+        flushParagraph();
+    }
+
+    function appendInlineFormatting(parent, text) {
+        const tokenPattern = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g;
+        let cursor = 0;
+        let match;
+
+        while ((match = tokenPattern.exec(text)) !== null) {
+            if (match.index > cursor) {
+                parent.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+            }
+            const token = match[0];
+            let element;
+            if (token.startsWith('**') || token.startsWith('__')) {
+                element = document.createElement('strong');
+                element.textContent = token.slice(2, -2);
+            } else if (token.startsWith('`')) {
+                element = document.createElement('code');
+                element.textContent = token.slice(1, -1);
+            } else if (token.startsWith('*') || token.startsWith('_')) {
+                element = document.createElement('em');
+                element.textContent = token.slice(1, -1);
+            } else {
+                const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+                let safeUrl;
+                try {
+                    const parsedUrl = new URL(linkMatch[2], window.location.origin);
+                    if (parsedUrl.protocol === 'https:' || parsedUrl.origin === window.location.origin) {
+                        safeUrl = parsedUrl.href;
+                    }
+                } catch (_) {
+                    // Keep malformed or unsafe links as plain text.
+                }
+                if (safeUrl) {
+                    element = document.createElement('a');
+                    element.href = safeUrl;
+                    element.target = '_blank';
+                    element.rel = 'noopener noreferrer';
+                    element.textContent = linkMatch[1];
+                } else {
+                    element = document.createTextNode(token);
+                }
+            }
+            parent.appendChild(element);
+            cursor = match.index + token.length;
+        }
+
+        if (cursor < text.length) {
+            parent.appendChild(document.createTextNode(text.slice(cursor)));
+        }
+    }
+
     function setLoading(isLoading) {
         const sendButton = chatForm.querySelector('button[type="submit"]');
         if (sendButton) {
             sendButton.disabled = isLoading;
-            sendButton.textContent = isLoading ? 'Loading…' : 'Send';
+            sendButton.textContent = isLoading ? 'Thinking…' : 'Send';
         }
         chatInput.disabled = isLoading;
         chatContainer.querySelectorAll('button[data-topic]').forEach((button) => {

@@ -149,6 +149,7 @@
               data-payment-url="{{ url_for('create_agent_program_fee_payment') }}"
               data-status-url-template="{{ url_for('payment_status', payment_id=0) }}"
               data-page-url="{{ url_for('agent_program') }}"
+              data-fee-label="{{ agent_program_fee|money }}"
               data-pending-payment-id="{{ latest_fee_payment.id if latest_fee_payment and latest_fee_payment.status == 'pending' else '' }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label for="agent-fee-phone">M-PESA phone number</label>

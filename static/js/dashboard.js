@@ -476,7 +476,8 @@ const withdrawalTimes = [
                 submitButton.disabled = true;
                 submitButton.textContent = 'Sending secure payment prompt…';
             }
-            showAgentFeeMessage('Requesting an M-PESA prompt for KES 2,000…', 'pending');
+            const feeLabel = agentFeeForm.dataset.feeLabel || 'the displayed program fee';
+            showAgentFeeMessage(`Requesting an M-PESA prompt for ${feeLabel}…`, 'pending');
             try {
                 const response = await fetch(agentFeeForm.dataset.paymentUrl, {
                     method: 'POST',

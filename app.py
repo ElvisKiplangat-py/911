@@ -1,6 +1,5 @@
 import os
 import json
-import smtplib
 import base64
 import time
 import hashlib
@@ -13,7 +12,6 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from collections import defaultdict
 from threading import Lock
 from functools import wraps
-from email.message import EmailMessage
 from base64 import b32encode, b32decode, urlsafe_b64encode
 from urllib import error as urllib_error
 from urllib import request as urllib_request
@@ -55,6 +53,12 @@ except ZoneInfoNotFoundError:
     # Kenya uses EAT (UTC+3) year round; retain the correct offset in slim images
     # that do not include the system IANA timezone database.
     NAIROBI_TIMEZONE = timezone(timedelta(hours=3), name="EAT")
+
+
+def utc_now_naive():
+    """Return UTC time without tzinfo for the app's existing naive DB columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 try:
     from authlib.integrations.flask_client import OAuth
@@ -271,8 +275,6 @@ app.config["COMPANY_REGISTRATION_NUMBER"] = env_first("COMPANY_REGISTRATION_NUMB
 app.config["COMPANY_ADDRESS"] = env_first("COMPANY_ADDRESS", default="P.O BOX 10-20200")
 app.config["SUPPORT_EMAIL"] = env_first(
     "SUPPORT_EMAIL",
-    "MAIL_DEFAULT_SENDER",
-    "MAIL_USERNAME",
     default="mymail9115@proton.me",
 )
 app.config["SUPPORT_PHONE"] = env_first("SUPPORT_PHONE", default="Contact Referee for support")
@@ -830,6 +832,7 @@ def inject_company_profile():
             referral_support_contact["name"] if referral_support_contact else None
         ),
         "csrf_token": get_csrf_token(),
+        "canonical_base_url": base_url,
         "company_profile": {
             "legal_name": app.config["COMPANY_LEGAL_NAME"],
             "registration_number": app.config["COMPANY_REGISTRATION_NUMBER"],
@@ -841,40 +844,19 @@ def inject_company_profile():
         }
     }
 
-# ----------------- MAIL CONFIG -----------------
-app.config["MAIL_SERVER"] = env_first("MAIL_SERVER", default="smtp.gmail.com")
-app.config["MAIL_PORT"] = env_int("MAIL_PORT", default=587)
-app.config["MAIL_USE_TLS"] = env_bool("MAIL_USE_TLS", default=True)
-app.config["MAIL_USE_SSL"] = env_bool("MAIL_USE_SSL", default=False)
-app.config["MAIL_USERNAME"] = env_first("MAIL_USERNAME")
-app.config["MAIL_PASSWORD"] = env_first("MAIL_PASSWORD")
-app.config["MAIL_DEFAULT_SENDER"] = env_first("MAIL_DEFAULT_SENDER", "MAIL_USERNAME")
-app.config["MAIL_TIMEOUT"] = env_int("MAIL_TIMEOUT", default=20)
-app.config["EMAIL_BACKEND"] = env_first("EMAIL_BACKEND")
+# ----------------- RESEND EMAIL CONFIG -----------------
 app.config["RESEND_API_KEY"] = env_first("RESEND_API_KEY")
 app.config["RESEND_API_BASE"] = env_first("RESEND_API_BASE", default="https://api.resend.com")
-app.config["RESEND_FROM_EMAIL"] = env_first(
-    "RESEND_FROM_EMAIL",
-    "MAIL_DEFAULT_SENDER",
-    "MAIL_USERNAME",
-)
+app.config["RESEND_FROM_EMAIL"] = env_first("RESEND_FROM_EMAIL")
+app.config["RESEND_REQUEST_TIMEOUT"] = max(5, env_int("RESEND_REQUEST_TIMEOUT", default=20))
 app.config["ADMIN_NOTIFICATION_EMAIL"] = env_first(
     "ADMIN_NOTIFICATION_EMAIL",
     "WITHDRAWAL_NOTIFICATION_EMAIL",
-    default="mymail9115@gmail.com",
+    default=app.config["SUPPORT_EMAIL"],
 )
 PASSWORD_RESET_NOT_SENT_MESSAGE = (
     "NOT SENT. We couldn’t send the reset email. Check the address or try again later."
 )
-
-if not app.config["EMAIL_BACKEND"]:
-    app.config["EMAIL_BACKEND"] = "resend" if app.config["RESEND_API_KEY"] else "smtp"
-else:
-    app.config["EMAIL_BACKEND"] = app.config["EMAIL_BACKEND"].strip().lower()
-
-if app.config["MAIL_USE_TLS"] and app.config["MAIL_USE_SSL"]:
-    raise RuntimeError("MAIL_USE_TLS and MAIL_USE_SSL cannot both be enabled")
-
 
 def send_reset_email(recipient_email, reset_link):
     subject = "Password Reset Request"
@@ -922,63 +904,16 @@ def send_reset_email(recipient_email, reset_link):
 
 
 def send_email(recipient_email, subject, text_body, html_body):
-    backend = app.config["EMAIL_BACKEND"]
-    if backend == "resend":
-        send_email_via_resend(recipient_email, subject, text_body, html_body)
-        return
-    if backend == "smtp":
-        send_email_via_smtp(recipient_email, subject, text_body, html_body)
-        return
-    raise RuntimeError("Unsupported EMAIL_BACKEND. Use 'smtp' or 'resend'.")
-
-
-def send_email_via_smtp(recipient_email, subject, text_body, html_body):
-    sender = app.config["MAIL_DEFAULT_SENDER"] or app.config["MAIL_USERNAME"]
-    if not sender:
-        raise RuntimeError("MAIL_DEFAULT_SENDER or MAIL_USERNAME is required")
-
-    message = EmailMessage()
-    message["Subject"] = subject
-    message["From"] = sender
-    message["To"] = recipient_email
-    message.set_content(text_body)
-    message.add_alternative(html_body, subtype="html")
-
-    if app.config["MAIL_USE_SSL"]:
-        with smtplib.SMTP_SSL(
-            app.config["MAIL_SERVER"],
-            app.config["MAIL_PORT"],
-            timeout=app.config["MAIL_TIMEOUT"],
-        ) as smtp_conn:
-            if app.config["MAIL_USERNAME"] and app.config["MAIL_PASSWORD"]:
-                smtp_conn.login(app.config["MAIL_USERNAME"], app.config["MAIL_PASSWORD"])
-            refused_recipients = smtp_conn.send_message(message)
-            if refused_recipients:
-                raise smtplib.SMTPRecipientsRefused(refused_recipients)
-    else:
-        with smtplib.SMTP(
-            app.config["MAIL_SERVER"],
-            app.config["MAIL_PORT"],
-            timeout=app.config["MAIL_TIMEOUT"],
-        ) as smtp_conn:
-            smtp_conn.ehlo()
-            if app.config["MAIL_USE_TLS"]:
-                smtp_conn.starttls()
-                smtp_conn.ehlo()
-            if app.config["MAIL_USERNAME"] and app.config["MAIL_PASSWORD"]:
-                smtp_conn.login(app.config["MAIL_USERNAME"], app.config["MAIL_PASSWORD"])
-            refused_recipients = smtp_conn.send_message(message)
-            if refused_recipients:
-                raise smtplib.SMTPRecipientsRefused(refused_recipients)
+    send_email_via_resend(recipient_email, subject, text_body, html_body)
 
 
 def send_email_via_resend(recipient_email, subject, text_body, html_body):
     api_key = app.config["RESEND_API_KEY"]
-    sender = app.config["RESEND_FROM_EMAIL"] or app.config["MAIL_DEFAULT_SENDER"] or app.config["MAIL_USERNAME"]
+    sender = app.config["RESEND_FROM_EMAIL"]
     if not api_key:
-        raise RuntimeError("RESEND_API_KEY is required when EMAIL_BACKEND=resend")
+        raise RuntimeError("RESEND_API_KEY is required")
     if not sender:
-        raise RuntimeError("RESEND_FROM_EMAIL or MAIL_DEFAULT_SENDER is required")
+        raise RuntimeError("RESEND_FROM_EMAIL is required")
 
     payload = {
         "from": sender,
@@ -999,7 +934,7 @@ def send_email_via_resend(recipient_email, subject, text_body, html_body):
     )
 
     try:
-        with urllib_request.urlopen(request, timeout=app.config["MAIL_TIMEOUT"]) as response:
+        with urllib_request.urlopen(request, timeout=app.config["RESEND_REQUEST_TIMEOUT"]) as response:
             status = getattr(response, "status", response.getcode())
             if status >= 400:
                 raise RuntimeError(f"Resend API failed with status {status}")
@@ -1011,13 +946,7 @@ def send_email_via_resend(recipient_email, subject, text_body, html_body):
 
 
 def is_email_service_configured():
-    backend = app.config["EMAIL_BACKEND"]
-    if backend == "smtp":
-        return bool(app.config["MAIL_USERNAME"] and app.config["MAIL_PASSWORD"])
-    if backend == "resend":
-        sender = app.config["RESEND_FROM_EMAIL"] or app.config["MAIL_DEFAULT_SENDER"] or app.config["MAIL_USERNAME"]
-        return bool(app.config["RESEND_API_KEY"] and sender)
-    return False
+    return bool(app.config["RESEND_API_KEY"] and app.config["RESEND_FROM_EMAIL"])
 
 
 def send_withdrawal_notification(withdrawal):
@@ -1669,7 +1598,7 @@ class ActiveSession(db.Model):
     __tablename__ = "active_sessions"
     session_key = db.Column(db.String(64), primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    last_seen_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    last_seen_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
     __table_args__ = (
         db.Index("idx_active_sessions_user_seen", "user_id", "last_seen_at"),
         db.Index("idx_active_sessions_last_seen_at", "last_seen_at"),
@@ -1681,7 +1610,7 @@ class UserRole(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     role_name = db.Column(db.String(32), nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
     __table_args__ = (db.UniqueConstraint("user_id", "role_name", name="uq_user_role"),)
 
 
@@ -1691,7 +1620,7 @@ class AdminMFA(db.Model):
     secret_encrypted = db.Column(db.String(512), nullable=False)
     verified_at = db.Column(db.DateTime, nullable=True)
     last_counter = db.Column(db.BigInteger, nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
 
 
 class OAuthIdentity(db.Model):
@@ -1711,7 +1640,7 @@ class APIKey(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     key = db.Column(db.String(64), unique=True, nullable=False, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now_naive)
     last_used_at = db.Column(db.DateTime, nullable=True)
 
     def __init__(self, user_id):
@@ -1725,7 +1654,7 @@ class AnalysisHistory(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     filename = db.Column(db.String(255), nullable=False)
     result = db.Column(db.JSON, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now_naive)
 
 
 class Payment(db.Model):
@@ -1750,8 +1679,8 @@ class Payment(db.Model):
     exchange_rate = db.Column(db.Numeric(12, 4), nullable=True)
     raw_request = db.Column(db.JSON, nullable=True)
     raw_callback = db.Column(db.JSON, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now_naive)
+    updated_at = db.Column(db.DateTime, default=utc_now_naive, onupdate=utc_now_naive)
     user = db.relationship("User", foreign_keys=[user_id], backref=db.backref("payments", lazy=True))
 
 
@@ -1767,8 +1696,8 @@ class LoanRequest(db.Model):
     credit_awarded_at = db.Column(db.DateTime, nullable=True)
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive, onupdate=utc_now_naive)
 
     user = db.relationship("User", foreign_keys=[user_id], backref=db.backref("loan_requests", lazy=True))
     reviewer = db.relationship("User", foreign_keys=[reviewed_by])
@@ -1794,8 +1723,8 @@ class WithdrawalRequest(db.Model):
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
     processed_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive, onupdate=utc_now_naive)
 
     user = db.relationship("User", foreign_keys=[user_id], backref=db.backref("withdrawal_requests", lazy=True))
     reviewer = db.relationship("User", foreign_keys=[reviewed_by])
@@ -1819,8 +1748,8 @@ class AgentApplication(db.Model):
     admin_note = db.Column(db.String(500), nullable=True)
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive, onupdate=utc_now_naive)
 
     user = db.relationship("User", foreign_keys=[user_id], backref=db.backref("agent_application", uselist=False))
     reviewer = db.relationship("User", foreign_keys=[reviewed_by])
@@ -1843,7 +1772,7 @@ class AgentAppeal(db.Model):
     status = db.Column(db.String(24), nullable=False, default="pending", index=True)
     review_note = db.Column(db.String(500), nullable=True)
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    submitted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    submitted_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
     reviewed_at = db.Column(db.DateTime, nullable=True)
 
     application = db.relationship(
@@ -1864,7 +1793,7 @@ class Referral(db.Model):
     referral_code_id = db.Column(db.Integer, db.ForeignKey("api_keys.id", ondelete="SET NULL"), nullable=True)
     qualifying_payment_id = db.Column(db.Integer, db.ForeignKey("payments.id", ondelete="SET NULL"), nullable=True, unique=True)
     status = db.Column(db.String(24), nullable=False, default="pending", index=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
     qualified_at = db.Column(db.DateTime, nullable=True)
 
     referrer = db.relationship("User", foreign_keys=[referrer_user_id], backref=db.backref("sent_referrals", lazy=True))
@@ -1885,7 +1814,7 @@ class ReferralReward(db.Model):
     recipient_role = db.Column(db.String(16), nullable=False)
     amount = db.Column(db.Integer, nullable=False, default=REFERRAL_REWARD_AMOUNT)
     source_payment_id = db.Column(db.Integer, db.ForeignKey("payments.id", ondelete="SET NULL"), nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
 
     referral = db.relationship("Referral", backref=db.backref("rewards", lazy=True, cascade="all, delete-orphan"))
     recipient = db.relationship("User", foreign_keys=[recipient_user_id])
@@ -1925,7 +1854,7 @@ class AgentDepositCommission(db.Model):
     commission_target_amount = db.Column(db.Integer, nullable=False)
     commission_amount = db.Column(db.Integer, nullable=False)
     commission_rate_bps = db.Column(db.Integer, nullable=False, default=AGENT_DEPOSIT_SHARE_BPS)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
 
     referral = db.relationship(
         "Referral",
@@ -1946,7 +1875,7 @@ class PackagePurchase(db.Model):
     package_key = db.Column(db.String(40), nullable=False)
     package_name = db.Column(db.String(100), nullable=False)
     amount = db.Column(db.Integer, nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
 
     user = db.relationship("User", backref=db.backref("package_purchases", lazy=True))
     __table_args__ = (
@@ -1968,8 +1897,8 @@ class TaskOffer(db.Model):
     budget_amount = db.Column(db.Integer, nullable=False)
     status = db.Column(db.String(16), nullable=False, default="active", index=True)
     created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive, onupdate=utc_now_naive)
 
     creator = db.relationship("User", foreign_keys=[created_by])
     __table_args__ = (
@@ -1987,7 +1916,7 @@ class TaskSubmission(db.Model):
     status = db.Column(db.String(16), nullable=False, default="pending", index=True)
     review_note = db.Column(db.String(500), nullable=True)
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    submitted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    submitted_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
     reviewed_at = db.Column(db.DateTime, nullable=True)
     reward_credited_at = db.Column(db.DateTime, nullable=True)
 
@@ -2086,7 +2015,7 @@ def attach_referral(referred_user, referral_key):
         referral_code_id=referral_key.id,
     )
     db.session.add(referral)
-    referral_key.last_used_at = datetime.utcnow()
+    referral_key.last_used_at = utc_now_naive()
     return referral
 
 
@@ -2103,7 +2032,7 @@ def award_first_deposit_referral_rewards(payment):
 
     referral.status = "rewarded"
     referral.qualifying_payment_id = payment.id
-    referral.qualified_at = datetime.utcnow()
+    referral.qualified_at = utc_now_naive()
     db.session.add_all([
         ReferralReward(
             referral_id=referral.id,
@@ -2189,7 +2118,7 @@ def reconcile_referral_agent_commissions(referral, credited_at=None):
             commission_target_amount=target_share,
             commission_amount=incremental_commission,
             commission_rate_bps=AGENT_DEPOSIT_SHARE_BPS,
-            created_at=(credited_at or deposit.updated_at or deposit.created_at or datetime.utcnow()),
+            created_at=(credited_at or deposit.updated_at or deposit.created_at or utc_now_naive()),
         ))
         commission_credited += incremental_commission
         created_count += 1
@@ -2205,7 +2134,7 @@ def award_agent_deposit_commission(payment):
     referral = Referral.query.filter_by(referred_user_id=payment.user_id).first()
     if not referral:
         return 0
-    return reconcile_referral_agent_commissions(referral, credited_at=datetime.utcnow())
+    return reconcile_referral_agent_commissions(referral, credited_at=utc_now_naive())
 
 
 def reconcile_existing_agent_deposit_commissions():
@@ -2365,6 +2294,62 @@ def oauth_callback(provider):
 @app.route("/favicon.ico")
 def favicon():
     return redirect(url_for("static", filename="favicon.png"))
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    blocked_paths = (
+        "/account-settings",
+        "/agent-program",
+        "/api-keys",
+        "/ask",
+        "/auth/",
+        "/chatbot",
+        "/control-center",
+        "/country-selection",
+        "/dashboard",
+        "/deposit",
+        "/grok-models",
+        "/Loans",
+        "/loans",
+        "/packages",
+        "/payments/",
+        "/presence/",
+        "/referral-code",
+        "/referrals/validate",
+        "/rewards",
+        "/reset/",
+        "/Rewardss",
+        "/support",
+        "/tasks",
+        "/wallet",
+        "/withdrawals",
+        "/logout",
+    )
+    lines = ["User-agent: *", "Allow: /"]
+    lines.extend(f"Disallow: {path}" for path in blocked_paths)
+    lines.append(f"Sitemap: {base_url}/sitemap.xml")
+    response = app.response_class("\n".join(lines) + "\n", mimetype="text/plain")
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    public_endpoints = ("form2", "trust_center", "terms", "privacy", "contact")
+    urls = [f"{base_url}{url_for(endpoint)}" for endpoint in public_endpoints]
+    xml_lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+    xml_lines.extend(
+        f"  <url><loc>{html.escape(page_url, quote=True)}</loc></url>"
+        for page_url in urls
+    )
+    xml_lines.append("</urlset>")
+    response = app.response_class("\n".join(xml_lines) + "\n", mimetype="application/xml")
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
 
 
 # ----------------- SINGLE FORM ROUTE -----------------
@@ -2539,8 +2524,7 @@ def form2():
 
             if not is_email_service_configured():
                 app.logger.error(
-                    "Password reset email was not sent: email service is not configured (backend=%s)",
-                    app.config["EMAIL_BACKEND"],
+                    "Password reset email was not sent: Resend is not configured",
                 )
                 flash(PASSWORD_RESET_NOT_SENT_MESSAGE, "danger")
                 return redirect(url_for("form2", next="forgot"))
@@ -2552,8 +2536,7 @@ def form2():
                 send_reset_email(email, reset_link)
             except Exception:
                 app.logger.exception(
-                    "Password reset email delivery failed via %s",
-                    app.config["EMAIL_BACKEND"],
+                    "Password reset email delivery failed via Resend",
                 )
                 try:
                     user.reset_token = None
@@ -2650,7 +2633,7 @@ CLAIMABLE_CASHBACK = 5500
 DEPOSIT_REQUIREMENT_RATE = 0.40
 MINIMUM_WALLET_DEPOSIT = 500
 MINIMUM_LOAN_DEPOSIT = 7000
-AGENT_PROGRAM_FEE = 2000
+AGENT_PROGRAM_FEE = 5000
 WITHDRAWAL_PACKAGES = (5500, 7500, 10000, 15000, 20000, 25000, 30000, 35000)
 WITHDRAWAL_REVIEW_HOURS = 12
 
@@ -3712,7 +3695,7 @@ def mpesa_callback():
             application = AgentApplication.query.filter_by(user_id=payment.user_id).first()
             if application and not application.fee_paid_at:
                 application.fee_payment_id = payment.id
-                application.fee_paid_at = datetime.utcnow()
+                application.fee_paid_at = utc_now_naive()
                 if application.status == "awaiting_payment":
                     application.status = "pending"
                 application.admin_note = None
@@ -3967,10 +3950,42 @@ SUPPORT_TOPIC_ACTIONS = {
     "contact": ("contact", "Open Contact details"),
 }
 
+SUPPORT_FOLLOW_UP_TOPICS = {
+    "deposits": ("wallet", "withdrawals", "contact"),
+    "withdrawals": ("deposits", "wallet", "contact"),
+    "packages": ("wallet", "referrals", "contact"),
+    "wallet": ("deposits", "loans", "contact"),
+    "referrals": ("packages", "wallet", "contact"),
+    "loans": ("wallet", "deposits", "contact"),
+    "account": ("contact", "deposits"),
+    "contact": ("deposits", "account"),
+}
+
+
+def support_follow_up_replies(topic):
+    topic_keys = SUPPORT_FOLLOW_UP_TOPICS.get(topic, ("deposits", "account", "contact"))
+    return [
+        {"topic": key, "label": SUPPORT_CHAT_MENU_BY_KEY[key]["label"]}
+        for key in topic_keys
+        if key in SUPPORT_CHAT_MENU_BY_KEY
+    ]
+
+
+def support_guided_responses_for_country(country_code):
+    responses = dict(SUPPORT_GUIDED_RESPONSES)
+    if country_code != "KE":
+        responses["withdrawals"] = (
+            "Open Withdrawals and choose one of the listed amounts. Enter the email linked to your PayPal account. "
+            "An administrator reviews each request. Funds stay reserved while it is pending, and the site aims to "
+            "process requests within 12 hours."
+        )
+        responses["contact"] = responses["contact"].replace("M-PESA PIN", "payment PIN")
+    return responses
+
 SUPPORT_GEMINI_SYSTEM_INSTRUCTION = """
 You are the Sky View Agency website support assistant. Answer only questions about using this website and its services. You cannot access a member’s account, transactions, application status, or payment provider records. Never claim that you checked a user’s account or a specific payment, loan, task, referral, or withdrawal status.
 
-Website facts: deposits are made from Deposit using a payment method shown for the member’s country and wallets are credited after provider confirmation. Loan eligibility requires at least KES 7,000 in successful wallet deposits; the USD display uses the configured exchange rate. Other wallet credits do not count toward that deposit requirement. Loan requests are reviewed in the Control Center and their status appears on the Loans page. Withdrawals use M-PESA for Kenyan accounts and PayPal email for accounts outside Kenya; an administrator reviews requests, pending funds are reserved, and the site aims to process within 12 hours. Task rewards are credited after submitted work is verified against the listed requirements. Only approved agents can share referral codes; referral rewards require the invited member’s first successful deposit. Password reset starts from the login page; profile options are in Account Settings.
+Website facts: deposits are made from Deposit using a payment method shown for the member’s country and wallets are credited after provider confirmation. Loan eligibility requires at least KES 7,000 in successful wallet deposits; the USD display uses the configured exchange rate. Other wallet credits do not count toward that deposit requirement. Loan requests are reviewed in the Control Center and their status appears on the Loans page. Withdrawal instructions depend on the member’s country and the options shown on the Withdrawals page; an administrator reviews requests, pending funds are reserved, and the site aims to process within 12 hours. Task rewards are credited after submitted work is verified against the listed requirements. Only approved agents can share referral codes; referral rewards require the invited member’s first successful deposit. Password reset starts from the login page; profile options are in Account Settings.
 
 Keep answers brief and practical, with numbered steps when useful. If the question is unrelated or asks for private account/payment status, explain the limitation and direct the user to the menu or Contact details. Never request or repeat passwords, reset links, authenticator codes, one-time codes, M-PESA PINs, card numbers, or CVVs. Do not claim to have verified an application or promise a specific processing time.
 """.strip()
@@ -4031,7 +4046,10 @@ def support_message_contains_private_data(message):
 
 def get_offline_chat_response(message, topic=None):
     selected_topic = topic if topic in SUPPORT_CHAT_MENU_BY_KEY else infer_support_topic(message)
-    return SUPPORT_GUIDED_RESPONSES.get(selected_topic or "menu", SUPPORT_GUIDED_RESPONSES["menu"])
+    responses = support_guided_responses_for_country(
+        current_user.country_code if current_user.is_authenticated else None
+    )
+    return responses.get(selected_topic or "menu", responses["menu"])
 
 
 def gemini_support_reply(message, topic=None):
@@ -4054,11 +4072,17 @@ def gemini_support_reply(message, topic=None):
     support_email = app.config.get("SUPPORT_EMAIL", "")
     support_hours = app.config.get("SUPPORT_HOURS", "")
     system_instruction = SUPPORT_GEMINI_SYSTEM_INSTRUCTION
+    if current_user.country_code != "KE":
+        system_instruction = system_instruction.replace("M-PESA PINs", "payment PINs")
     if support_email or support_hours:
         system_instruction += (
             f"\nOfficial support contact: {support_email or 'Use the Contact details link on the page.'}"
             f"\nSupport hours: {support_hours or 'See the Contact details page.'}"
         )
+    if current_user.country_code == "KE":
+        system_instruction += "\nThis member is in Kenya. For withdrawals, explain that the form requests a Kenyan M-PESA phone number."
+    else:
+        system_instruction += "\nThis member is outside Kenya. Do not mention Kenya, M-PESA, or +254. For withdrawals, explain that the form requests the email linked to the member’s PayPal account."
 
     try:
         with genai.Client(
@@ -4205,6 +4229,7 @@ def packages():
         packages=PACKAGE_OPTIONS,
         purchases=purchases,
         purchased_package_keys={purchase.package_key for purchase in purchases},
+        agent_program_fee=AGENT_PROGRAM_FEE,
         wallet=wallet_summary_for_user(current_user.id),
         task_offers=task_offers,
         task_capacities=task_capacities,
@@ -4335,7 +4360,7 @@ def agent_program():
                     flash(str(exc), "danger")
                 else:
                     agent_application.whatsapp_phone = whatsapp_phone
-                    agent_application.whatsapp_contact_consent_at = datetime.utcnow()
+                    agent_application.whatsapp_contact_consent_at = utc_now_naive()
                     db.session.commit()
                     app.logger.info(
                         "agent_whatsapp_contact_updated user_id=%s application_id=%s",
@@ -4412,7 +4437,7 @@ def agent_program():
                     db.session.add(agent_application)
                 agent_application.phone = phone
                 agent_application.whatsapp_phone = whatsapp_phone
-                agent_application.whatsapp_contact_consent_at = datetime.utcnow()
+                agent_application.whatsapp_contact_consent_at = utc_now_naive()
                 agent_application.location = location
                 agent_application.network = network
                 agent_application.status = "pending" if agent_application.fee_paid_at else "awaiting_payment"
@@ -4893,7 +4918,7 @@ def control_center_setup_mfa():
                 "control_center_mfa_setup.html",
                 totp_secret=mfa_secret,
             ), 401
-        mfa_record.verified_at = datetime.utcnow()
+        mfa_record.verified_at = utc_now_naive()
         db.session.commit()
         session.pop("admin_mfa_setup_user_id", None)
         session.pop("admin_mfa_setup_started_at", None)
@@ -4931,7 +4956,7 @@ def presence_heartbeat():
     if not valid_csrf_request():
         abort(400)
 
-    now = datetime.utcnow()
+    now = utc_now_naive()
     key = presence_session_key()
     active_session = db.session.get(ActiveSession, key)
     if active_session is None:
@@ -4949,7 +4974,7 @@ def presence_heartbeat():
 
 
 def active_members_snapshot():
-    now = datetime.utcnow()
+    now = utc_now_naive()
     active_since = now - timedelta(minutes=3)
     latest_activity = (
         db.session.query(
@@ -5165,7 +5190,7 @@ def admin_withdrawals():
         (WithdrawalRequest.status == "processing").desc(),
         WithdrawalRequest.created_at.asc(),
     ).all()
-    now = datetime.utcnow()
+    now = utc_now_naive()
     counts = {
         "all": WithdrawalRequest.query.count(),
         "pending": WithdrawalRequest.query.filter_by(status="pending").count(),
@@ -5403,7 +5428,7 @@ def update_task_offer_status(task_id):
         flash("Choose a valid task status.", "danger")
     else:
         offer.status = decision
-        offer.updated_at = datetime.utcnow()
+        offer.updated_at = utc_now_naive()
         db.session.commit()
         flash(f"{offer.title} is now {decision}.", "success")
     return redirect(url_for("admin_tasks"))
@@ -5435,7 +5460,7 @@ def review_task_submission(submission_id):
         submission.status = decision
         submission.review_note = review_note or None
         submission.reviewed_by = current_user.id
-        submission.reviewed_at = datetime.utcnow()
+        submission.reviewed_at = utc_now_naive()
         if decision == "approved":
             submission.reward_credited_at = submission.reviewed_at
         db.session.commit()
@@ -5495,7 +5520,7 @@ def review_withdrawal_request(withdrawal_id):
     elif decision not in {"processing", "paid", "declined"}:
         flash("Choose a valid withdrawal action.", "danger")
     else:
-        now = datetime.utcnow()
+        now = utc_now_naive()
         previous_status = withdrawal.status
         withdrawal.reviewed_by = current_user.id
         withdrawal.reviewed_at = now
@@ -5564,6 +5589,7 @@ def admin_agent_applications():
         appeals_for_review=appeals_for_review,
         selected_status=selected_status,
         counts=counts,
+        agent_program_fee=AGENT_PROGRAM_FEE,
     )
 
 
@@ -5582,7 +5608,7 @@ def review_agent_application(application_id):
     if decision not in {"approved", "declined", "revoked"}:
         flash("Choose approve, decline, or revoke to record a decision.", "danger")
     elif decision == "approved" and not application.fee_paid_at:
-        flash("The KES 2,000 agent program fee must be confirmed before approval.", "danger")
+        flash(f"The {format_user_money(AGENT_PROGRAM_FEE)} agent program fee must be confirmed before approval.", "danger")
     elif decision in {"approved", "declined"} and application.status != "pending":
         flash("Only pending agent applications can be approved or declined.", "warning")
     elif decision == "revoked" and application.status not in {"pending", "approved"}:
@@ -5596,7 +5622,7 @@ def review_agent_application(application_id):
         application.status = decision
         application.admin_note = admin_note or None
         application.reviewed_by = current_user.id
-        application.reviewed_at = datetime.utcnow()
+        application.reviewed_at = utc_now_naive()
         set_agent_role(application.user_id, decision == "approved")
         db.session.commit()
         app.logger.info(
@@ -5639,11 +5665,11 @@ def review_agent_appeal(appeal_id):
         appeal.status = decision
         appeal.review_note = review_note or None
         appeal.reviewed_by = current_user.id
-        appeal.reviewed_at = datetime.utcnow()
+        appeal.reviewed_at = utc_now_naive()
         if decision == "approved":
             appeal.application.status = "approved"
             appeal.application.reviewed_by = current_user.id
-            appeal.application.reviewed_at = datetime.utcnow()
+            appeal.application.reviewed_at = utc_now_naive()
             set_agent_role(appeal.application.user_id, True)
         else:
             set_agent_role(appeal.application.user_id, False)
@@ -5694,10 +5720,10 @@ def review_loan_request(loan_id):
         if decision in {"approved", "declined", "revoked"}:
             loan_request.status = decision
         if decision in {"approved", "credit"}:
-            loan_request.credit_awarded_at = datetime.utcnow()
+            loan_request.credit_awarded_at = utc_now_naive()
         loan_request.admin_note = admin_note or None
         loan_request.reviewed_by = current_user.id
-        loan_request.reviewed_at = datetime.utcnow()
+        loan_request.reviewed_at = utc_now_naive()
         db.session.commit()
         app.logger.info(
             "loan_request_reviewed loan_id=%s reviewer_id=%s previous_status=%s decision=%s amount=%s",
@@ -5721,11 +5747,13 @@ def review_loan_request(loan_id):
 @app.route("/support")
 @login_required
 def support():
+    is_kenyan = current_user.country_code == "KE"
     return render_template(
         "support.html",
         support_chat_menu=SUPPORT_CHAT_MENU,
-        support_guided_responses=SUPPORT_GUIDED_RESPONSES,
+        support_guided_responses=support_guided_responses_for_country(current_user.country_code),
         support_ai_enabled=bool(env_first("GEMINI_API_KEY")),
+        support_is_kenyan=is_kenyan,
     )
 
 
@@ -5759,22 +5787,26 @@ def ask():
     if support_message_contains_private_data(user_message):
         bot_response = SUPPORT_GUIDED_RESPONSES["sensitive"]
         provider = "guided"
-        action = None
+        action = {"label": "Open Contact details", "href": url_for("contact")}
+        quick_replies = support_follow_up_replies("contact")
     else:
         bot_response = gemini_support_reply(user_message, topic=topic)
         provider = "gemini" if bot_response else "guided"
         if not bot_response:
             bot_response = get_offline_chat_response(user_message, topic=topic)
+        response_topic = topic or infer_support_topic(user_message)
         action = None
-        action_config = SUPPORT_TOPIC_ACTIONS.get(topic or infer_support_topic(user_message))
+        action_config = SUPPORT_TOPIC_ACTIONS.get(response_topic)
         if action_config:
             endpoint, label = action_config
             action = {"label": label, "href": url_for(endpoint)}
+        quick_replies = support_follow_up_replies(response_topic)
 
     return jsonify({
         "response": bot_response,
         "provider": provider,
         "action": action,
+        "quick_replies": quick_replies,
     })
 
 

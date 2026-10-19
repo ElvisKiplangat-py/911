@@ -192,7 +192,7 @@
                 </form>
                 {% elif application.status == 'awaiting_payment' %}
                 <div class="admin-loan-decision">
-                    <span>Waiting for confirmed KES 2,000 payment. Review actions unlock after payment is verified by M-PESA.</span>
+                    <span>Waiting for confirmed {{ agent_program_fee|money }} payment. Review actions unlock after payment is verified by M-PESA.</span>
                 </div>
                 {% else %}
                 <div class="admin-loan-decision">
