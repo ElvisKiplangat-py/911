@@ -282,8 +282,9 @@ app.config["SUPPORT_HOURS"] = env_first("SUPPORT_HOURS", default="Monday to Frid
 app.config["POLICY_LAST_UPDATED"] = env_first("POLICY_LAST_UPDATED", default="July 8, 2026")
 app.config["ADMIN_EMAILS"] = env_first("ADMIN_EMAILS", default="")
 app.config["TRUST_CLOUDFLARE_IP_HEADER"] = env_bool("TRUST_CLOUDFLARE_IP_HEADER", default=False)
-app.config["COUNTRY_LOCATION_ENFORCEMENT"] = (
-    is_production or env_bool("COUNTRY_LOCATION_ENFORCEMENT", default=False)
+app.config["COUNTRY_LOCATION_ENFORCEMENT"] = env_bool(
+    "COUNTRY_LOCATION_ENFORCEMENT",
+    default=is_production,
 )
 app.config["RATELIMIT_STORAGE_URI"] = env_first(
     "RATELIMIT_STORAGE_URI",
@@ -398,7 +399,11 @@ else:
             "in-memory limits do not span workers or instances."
         )
 
-if is_production and not app.config["TRUST_CLOUDFLARE_IP_HEADER"]:
+if (
+    is_production
+    and app.config["COUNTRY_LOCATION_ENFORCEMENT"]
+    and not app.config["TRUST_CLOUDFLARE_IP_HEADER"]
+):
     raise RuntimeError(
         "Production country verification requires Cloudflare proxy headers. "
         "Enable Cloudflare IP Geolocation, restrict the origin to Cloudflare IPs, "
