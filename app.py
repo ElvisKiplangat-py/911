@@ -124,9 +124,15 @@ if is_production and len(app.secret_key) < 32:
 def normalize_database_uri(uri):
     if not uri:
         return uri
-    # Render provides postgres://, but SQLAlchemy needs postgresql://
+    # Railway or other hosts may provide postgres:// or an explicit psycopg 3
+    # URL. This app installs psycopg2-binary, so select that driver explicitly
+    # instead of relying on SQLAlchemy's default PostgreSQL driver.
     if uri.startswith("postgres://"):
-        return "postgresql://" + uri[len("postgres://"):]
+        uri = "postgresql://" + uri[len("postgres://"):]
+    if uri.startswith("postgresql+psycopg://"):
+        return "postgresql+psycopg2://" + uri[len("postgresql+psycopg://"):]
+    if uri.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + uri[len("postgresql://"):]
     # Railway provides mysql://, but SQLAlchemy needs mysql+pymysql://
     if uri.startswith("mysql://"):
         return "mysql+pymysql://" + uri[len("mysql://"):]
