@@ -318,7 +318,7 @@ const withdrawalTimes = [
             event.preventDefault();
             if (!configured) {
                 if (message) {
-                    message.textContent = 'Paystack test setup is incomplete. Ask the administrator to finish the secure configuration.';
+                    message.textContent = 'Paystack card checkout is not configured for this currency. Contact support.';
                     message.className = 'deposit-message error';
                 }
                 return;

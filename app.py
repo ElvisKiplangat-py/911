@@ -2862,15 +2862,13 @@ def payment_success(payment_id):
 def initialize_paystack_payment():
     if not valid_csrf_request():
         return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
-    if current_user.country_code == "KE":
-        return jsonify({"error": "Card deposits are not available for Kenyan accounts. Please use M-PESA."}), 403
     if not is_paystack_configured():
         if current_currency_code() == "USD" and not app.config.get("PAYSTACK_USD_ENABLED"):
             message = "Paystack USD card payments are not enabled for this account yet. Choose PayPal or contact support."
         elif current_currency_code() == "USD" and not currency_kes_per_usd():
             message = "The USD conversion rate is not configured. Contact support before using card payments."
         else:
-            message = "Paystack test setup is incomplete. Ask the administrator to add the test secret key."
+            message = "Paystack card checkout is not configured for this currency. Contact support."
         return jsonify({"error": message}), 503
 
     data = request.get_json(silent=True)
