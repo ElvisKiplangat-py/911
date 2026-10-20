@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}My SkyView Passport{% endblock %}
+{% block page_title %}My SkyView Passport{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261020-passport') }}">
+{% endblock %}
+
+{% block content %}
+<main class="passport-page">
+    <section class="passport-hero">
+        <div class="passport-hero-copy">
+            <p class="eyebrow">YOUR SKYVIEW STORY</p>
+            <h2>Progress looks good on you.</h2>
+            <p>Your Passport turns completed milestones into a card you can share with friends.</p>
+            <div class="passport-hero-tags">
+                <span>Verified progress</span>
+                <span>Made to share</span>
+                <span>Private by default</span>
+            </div>
+        </div>
+        <div class="passport-hero-art" role="img" aria-label="A preview area for SkyView Passport artwork">
+            <span class="passport-orbit passport-orbit-one"></span>
+            <span class="passport-orbit passport-orbit-two"></span>
+            <span class="passport-spark passport-spark-one">✦</span>
+            <span class="passport-spark passport-spark-two">✦</span>
+            <div class="passport-art-card">
+                <span class="passport-art-mark">SV</span>
+                <span>YOUR JOURNEY</span>
+                <strong>In progress</strong>
+                <span class="passport-art-line"></span>
+            </div>
+        </div>
+    </section>
+
+    <section class="passport-overview" aria-labelledby="passport-progress-heading">
+        <div class="passport-section-heading">
+            <div>
+                <p class="eyebrow">YOUR VERIFIED ACTIVITY</p>
+                <h3 id="passport-progress-heading">Progress to share</h3>
+            </div>
+            <span class="passport-country-count">SkyView members across {{ country_count }} {{ 'country' if country_count == 1 else 'countries' }}</span>
+        </div>
+        <div class="passport-stats-grid">
+            <article class="passport-stat-card">
+                <span class="passport-stat-icon task" aria-hidden="true">✓</span>
+                <span>Tasks completed</span>
+                <strong>{{ passport.completed_tasks }}</strong>
+            </article>
+            <article class="passport-stat-card">
+                <span class="passport-stat-icon invite" aria-hidden="true">↗</span>
+                <span>Friends invited</span>
+                <strong>{{ passport.invited_members }}</strong>
+            </article>
+            <article class="passport-stat-card">
+                <span class="passport-stat-icon community" aria-hidden="true">◎</span>
+                <span>Invited friends with a successful first deposit</span>
+                <strong>{{ passport.qualified_invites }}</strong>
+            </article>
+        </div>
+    </section>
+
+    <section class="passport-lower-grid">
+        <article class="passport-panel passport-milestones">
+            <div class="passport-section-heading compact">
+                <div>
+                    <p class="eyebrow">MILESTONES</p>
+                    <h3>Your journey so far</h3>
+                </div>
+                <span>{{ passport.milestones|length }} unlocked</span>
+            </div>
+            {% if passport.milestones %}
+            <ul class="passport-milestone-list">
+                {% for milestone in passport.milestones %}
+                <li><span aria-hidden="true">✦</span><strong>{{ milestone }}</strong><span class="passport-earned-label">Verified</span></li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="passport-empty-state">
+                <span class="passport-empty-star" aria-hidden="true">✧</span>
+                <strong>Every journey starts somewhere.</strong>
+                <p>Complete an approved task or invite a friend to unlock your first milestone.</p>
+                <a href="{{ url_for('packages') }}">Explore tasks</a>
+            </div>
+            {% endif %}
+        </article>
+
+        <article class="passport-panel passport-sharing-panel">
+            <p class="eyebrow">SHARE YOUR PASSPORT</p>
+            <h3>Let your progress travel.</h3>
+            <p>Your public card shows your first name, verified activity counts, and earned milestone names. It never shows wallet balances, deposit amounts, phone numbers, or email.</p>
+            {% if share_url %}
+            <div class="passport-share-ready" role="status">
+                <label for="passport-share-link">Your share link</label>
+                <div class="passport-share-link-row">
+                    <input id="passport-share-link" type="url" value="{{ share_url }}" readonly>
+                    <button type="button" class="passport-copy-button" data-copy-target="passport-share-link">Copy</button>
+                </div>
+                <div class="passport-share-actions">
+                    <a class="passport-primary-action" href="{{ whatsapp_share_url }}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+                    <a class="passport-secondary-action" href="{{ share_url }}" target="_blank" rel="noopener noreferrer">Preview public card</a>
+                </div>
+            </div>
+            {% else %}
+            <form class="passport-consent-form" action="{{ url_for('passport') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="passport-consent">
+                    <input type="checkbox" name="share_consent" value="yes" required>
+                    <span>I agree that anyone with my link can see my first name, verified activity counts, and the earned milestones shown above.</span>
+                </label>
+                <button type="submit" class="passport-primary-action">Create my share link</button>
+            </form>
+            {% endif %}
+            <p class="passport-sharing-note">A Passport invitation records who invited a new member. It does not create a referral bonus. Agent referral codes keep their separate published rules.</p>
+        </article>
+    </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/passport.js', v='20261020-passport') }}" defer></script>
+{% endblock %}

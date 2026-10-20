@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ passport.display_name }}’s SkyView Passport | Sky View Agency</title>
+    <meta name="description" content="See a SkyView member’s verified activity milestones and explore Sky View Agency.">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <meta property="og:title" content="{{ passport.display_name }}’s SkyView Passport">
+    <meta property="og:description" content="A few verified milestones from the SkyView community. Explore Sky View Agency.">
+    <meta property="og:image" content="{{ canonical_base_url }}{{ url_for('static', filename='logo.jpeg', v='20261020') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261020-passport') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+</head>
+<body class="passport-public-body">
+    <main class="passport-public-shell">
+        <header class="passport-public-header">
+            <a href="{{ canonical_base_url }}" class="passport-public-brand">
+                <img src="{{ url_for('static', filename='logo.jpeg', v='20261020') }}" alt="Sky View Agency">
+                <span>Sky View Agency</span>
+            </a>
+            <span class="passport-public-label">A member’s Passport</span>
+        </header>
+
+        <section class="passport-public-card" aria-labelledby="public-passport-title">
+            <div class="passport-public-card-top">
+                <span class="passport-public-monogram" aria-hidden="true">{{ passport.display_name[:1]|upper }}</span>
+                <span class="passport-public-verified"><span aria-hidden="true">✓</span> Verified activity</span>
+            </div>
+            <p class="eyebrow">SKYVIEW PASSPORT</p>
+            <h1 id="public-passport-title">{{ passport.display_name }}’s journey</h1>
+            <p class="passport-public-intro">A snapshot of completed activity in the SkyView community.</p>
+
+            <div class="passport-public-stats">
+                <article><span>Approved tasks completed</span><strong>{{ passport.completed_tasks }}</strong></article>
+                <article><span>Friends invited</span><strong>{{ passport.invited_members }}</strong></article>
+                <article><span>Invited friends with a successful first deposit</span><strong>{{ passport.qualified_invites }}</strong></article>
+            </div>
+
+            <div class="passport-public-milestones">
+                <h2>Milestones</h2>
+                {% if passport.milestones %}
+                <ul>
+                    {% for milestone in passport.milestones %}<li><span aria-hidden="true">✦</span>{{ milestone }}</li>{% endfor %}
+                </ul>
+                {% else %}
+                <p>Every journey starts somewhere. This member’s first milestone is still ahead.</p>
+                {% endif %}
+            </div>
+
+            <p class="passport-public-privacy">This card shows a first name, activity counts, and earned milestones only. It does not show account balances, payment amounts, contact details, or loan information.</p>
+            <a class="passport-primary-action passport-public-cta" href="{{ invite_url }}">Explore Sky View Agency</a>
+            <p class="passport-public-community">SkyView members currently represent {{ country_count }} {{ 'country' if country_count == 1 else 'countries' }}.</p>
+        </section>
+        <footer class="passport-public-footer">
+            <span>Sky View Agency</span>
+            <a href="{{ canonical_base_url }}/privacy">Privacy</a>
+            <a href="{{ canonical_base_url }}/terms">Terms</a>
+        </footer>
+    </main>
+</body>
+</html>

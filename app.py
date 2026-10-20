@@ -19,7 +19,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
 from flask import (
-    Flask, render_template,
+    Flask, render_template, make_response,
     request, redirect,
     url_for, flash, jsonify, g, session, abort
 )
@@ -631,6 +631,10 @@ def require_cloudflare_origin_and_member_country():
         return redirect(url_for("country_selection"))
 
 serializer = URLSafeTimedSerializer(app.secret_key)
+passport_serializer = URLSafeTimedSerializer(
+    app.secret_key,
+    salt="skyview-passport-invite-v1",
+)
 
 
 def is_admin_user(user=None):
@@ -2094,6 +2098,66 @@ def find_referral_key(code):
     return referral_key
 
 
+def make_passport_invite_token(user_id):
+    return passport_serializer.dumps({"user_id": int(user_id)})
+
+
+def passport_inviter_id_from_token(token):
+    if not token:
+        return None
+    try:
+        payload = passport_serializer.loads(token)
+        user_id = int(payload.get("user_id"))
+    except (BadSignature, TypeError, ValueError, AttributeError):
+        return None
+    return user_id if db.session.get(User, user_id) else None
+
+
+def passport_stats_for_user(user):
+    completed_tasks = TaskSubmission.query.filter_by(
+        user_id=user.id,
+        status="approved",
+    ).filter(TaskSubmission.reward_credited_at.isnot(None)).count()
+    invited_members = Referral.query.filter_by(referrer_user_id=user.id).count()
+    qualified_invites = Referral.query.filter_by(
+        referrer_user_id=user.id,
+        status="rewarded",
+    ).count()
+    is_agent = user_has_role(user, "agent")
+    first_name = next(iter((user.full_name or "").strip().split()), "SkyView member")[:32]
+    return {
+        "display_name": first_name,
+        "completed_tasks": completed_tasks,
+        "invited_members": invited_members,
+        "qualified_invites": qualified_invites,
+        "is_agent": is_agent,
+        "milestones": [
+            label for condition, label in (
+                (completed_tasks >= 1, "First task completed"),
+                (completed_tasks >= 5, "Five tasks completed"),
+                (invited_members >= 1, "First friend invited"),
+                (qualified_invites >= 1, "First invited member completed a deposit"),
+                (is_agent, "Approved SkyView agent"),
+            ) if condition
+        ],
+    }
+
+
+def attach_passport_invite(referred_user, inviter_user_id):
+    if not inviter_user_id or int(inviter_user_id) == referred_user.id:
+        return None
+    inviter = db.session.get(User, int(inviter_user_id))
+    if not inviter or Referral.query.filter_by(referred_user_id=referred_user.id).first():
+        return None
+
+    referral = Referral(
+        referrer_user_id=inviter.id,
+        referred_user_id=referred_user.id,
+    )
+    db.session.add(referral)
+    return referral
+
+
 def agent_whatsapp_support_contact(user_id):
     application = AgentApplication.query.filter_by(
         user_id=user_id,
@@ -2159,6 +2223,8 @@ def award_first_deposit_referral_rewards(payment):
     referral.status = "rewarded"
     referral.qualifying_payment_id = payment.id
     referral.qualified_at = utc_now_naive()
+    if not referral.referral_code_id or not user_has_role(referral.referrer, "agent"):
+        return True
     db.session.add_all([
         ReferralReward(
             referral_id=referral.id,
@@ -2180,7 +2246,11 @@ def award_first_deposit_referral_rewards(payment):
 
 def reconcile_referral_agent_commissions(referral, credited_at=None):
     referral = Referral.query.filter_by(id=referral.id).with_for_update().first()
-    if not referral:
+    if (
+        not referral
+        or not referral.referral_code_id
+        or not user_has_role(referral.referrer, "agent")
+    ):
         return 0
 
     paid_deposits = (
@@ -2317,7 +2387,7 @@ def get_verified_google_profile(client):
     }
 
 
-def login_or_create_social_user(profile, provider, referral_code=""):
+def login_or_create_social_user(profile, provider, referral_code="", passport_inviter_id=None):
     provider_user_id = profile.get("provider_user_id")
     if not provider_user_id:
         raise ValueError(f"{provider.title()} did not return an account identifier.")
@@ -2345,6 +2415,8 @@ def login_or_create_social_user(profile, provider, referral_code=""):
             raise ValueError("That referral code is invalid or expired.")
         if code:
             attach_referral(user, code)
+        elif passport_inviter_id:
+            attach_passport_invite(user, passport_inviter_id)
     if not identity:
         db.session.add(OAuthIdentity(
             provider=provider,
@@ -2377,6 +2449,12 @@ def oauth_login(provider):
         normalize_referral_code(request.args.get("referral_code", ""))
         if section == "register" else ""
     )
+    passport_token = (
+        request.args.get("passport_invite", "").strip()
+        or session.get("passport_invite_token", "")
+        if section == "register" else ""
+    )
+    session["oauth_passport_inviter_id"] = passport_inviter_id_from_token(passport_token)
     try:
         return client.authorize_redirect(oauth_redirect_uri(provider))
     except Exception as exc:
@@ -2402,9 +2480,12 @@ def oauth_callback(provider):
             profile,
             provider,
             referral_code=session.get("oauth_referral_code", ""),
+            passport_inviter_id=session.get("oauth_passport_inviter_id"),
         )
         session.pop("oauth_section", None)
         session.pop("oauth_referral_code", None)
+        session.pop("oauth_passport_inviter_id", None)
+        session.pop("passport_invite_token", None)
         return redirect(
             url_for("country_selection")
             if not user.country_code
@@ -2414,6 +2495,7 @@ def oauth_callback(provider):
         app.logger.exception("OAuth callback failed for %s", provider)
         section = session.pop("oauth_section", "register")
         session.pop("oauth_referral_code", None)
+        session.pop("oauth_passport_inviter_id", None)
         flash(f"Could not complete {provider.title()} sign up: {exc}", "danger")
         return redirect(url_for("form2", next=section))
 
@@ -2536,6 +2618,9 @@ def form2():
             password = request.form.get("password", "").strip()
             confirm_password = request.form.get("confirmPassword", "").strip()
             referral_code = normalize_referral_code(request.form.get("referral_code", ""))
+            passport_inviter_id = passport_inviter_id_from_token(
+                session.get("passport_invite_token", "")
+            )
             country_code = request.form.get("country_code", "").strip().upper()
 
             if country_code not in COUNTRY_NAME_BY_CODE:
@@ -2593,7 +2678,10 @@ def form2():
             grant_configured_admin_role(new_user)
             if referral_key:
                 attach_referral(new_user, referral_key)
+            elif passport_inviter_id:
+                attach_passport_invite(new_user, passport_inviter_id)
             db.session.commit()
+            session.pop("passport_invite_token", None)
 
             flash("Account created successfully! Please login.", "success")
             return redirect(
@@ -2622,6 +2710,7 @@ def form2():
                 session.pop("control_center_authenticated_at", None)
                 session.pop("admin_mfa_setup_user_id", None)
                 session.pop("admin_mfa_setup_started_at", None)
+                session.pop("passport_invite_token", None)
                 return redirect(url_for("dashboard"))
 
             log_security_event("login_failed", identifier, "invalid_credentials")
@@ -2685,6 +2774,12 @@ def form2():
     if section not in {"register", "login", "forgot"}:
         section = "register"
     referral_code = normalize_referral_code(request.args.get("referral_code", ""))
+    passport_token = request.args.get("passport_invite", "").strip()
+    if passport_token:
+        if passport_inviter_id_from_token(passport_token):
+            session["passport_invite_token"] = passport_token
+        else:
+            session.pop("passport_invite_token", None)
     selected_country_code = request.args.get("country_code", "").strip().upper()
     if selected_country_code not in COUNTRY_NAME_BY_CODE:
         selected_country_code = ""
@@ -2708,6 +2803,7 @@ def form2():
         detected_country_name=COUNTRY_NAME_BY_CODE.get(detected_country, "") if detected_country else "",
         country_location_enforcement=app.config.get("COUNTRY_LOCATION_ENFORCEMENT"),
         referral_code=referral_code,
+        passport_invite_token=session.get("passport_invite_token", ""),
         referral_support_whatsapp_url=(
             referral_support_contact["url"] if referral_support_contact else None
         ),
@@ -4023,6 +4119,68 @@ def mpesa_callback():
     return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
 
 
+@app.route("/passport", methods=["GET", "POST"])
+@login_required
+def passport():
+    if request.method == "POST":
+        if not valid_csrf_request():
+            abort(400)
+        if request.form.get("share_consent") != "yes":
+            flash("Confirm the public-card disclosure before creating a share link.", "warning")
+            return redirect(url_for("passport"))
+        token = make_passport_invite_token(current_user.id)
+        return redirect(url_for("passport", share=token))
+
+    stats = passport_stats_for_user(current_user)
+    share_token = request.args.get("share", "").strip()
+    share_url = None
+    if share_token and passport_inviter_id_from_token(share_token) == current_user.id:
+        share_url = f"{base_url}{url_for('passport_share', token=share_token)}"
+    country_count = int(
+        db.session.query(db.func.count(db.distinct(User.country_code)))
+        .filter(User.country_code.isnot(None), User.country_code != "")
+        .scalar()
+        or 0
+    )
+    share_text = urlencode({
+        "text": f"Take a look at my SkyView Passport and explore Sky View Agency: {share_url}"
+    }) if share_url else ""
+    return render_template(
+        "passport.html",
+        passport=stats,
+        share_url=share_url,
+        whatsapp_share_url=f"https://wa.me/?{share_text}" if share_url else None,
+        country_count=country_count,
+    )
+
+
+@app.route("/passport/share/<token>")
+@limiter.limit("120 per hour", key_func=get_client_ip)
+def passport_share(token):
+    inviter_id = passport_inviter_id_from_token(token)
+    if not inviter_id:
+        abort(404)
+    inviter = db.session.get(User, inviter_id)
+    if not inviter:
+        abort(404)
+    stats = passport_stats_for_user(inviter)
+    invite_url = f"{base_url}{url_for('form2', passport_invite=token, next='register')}"
+    country_count = int(
+        db.session.query(db.func.count(db.distinct(User.country_code)))
+        .filter(User.country_code.isnot(None), User.country_code != "")
+        .scalar()
+        or 0
+    )
+    response = make_response(render_template(
+        "passport_public.html",
+        passport=stats,
+        invite_url=invite_url,
+        country_count=country_count,
+    ))
+    response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    return response
+
+
 @app.route("/referral-code", methods=["GET", "POST"])
 @login_required
 def referral_code():
@@ -4095,6 +4253,9 @@ def referral_code():
         {
             "referral": referral,
             "reward": referral_bonus_by_id.get(referral.id),
+            "reward_eligible": bool(
+                referral.referral_code_id and user_has_role(referral.referrer, "agent")
+            ),
             "deposit_total": deposit_totals_by_user.get(referral.referred_user_id, 0),
             "deposit_share": commissions_by_referral.get(referral.id, 0),
             "total_agent_credits": (
@@ -4111,6 +4272,11 @@ def referral_code():
             recipient_role="referred",
         ).first()
         if incoming_referral else None
+    )
+    incoming_referral_agent = bool(
+        incoming_referral
+        and incoming_referral.referral_code_id
+        and user_has_role(incoming_referral.referrer, "agent")
     )
     agent_support_contact = (
         agent_whatsapp_support_contact(current_user.id) if has_agent_role else None
@@ -4131,6 +4297,7 @@ def referral_code():
         referral_history=referral_history,
         incoming_referral=incoming_referral,
         incoming_reward=incoming_reward,
+        incoming_referral_agent=incoming_referral_agent,
         reward_balance=referral_reward_balance(current_user.id),
         agent_deposit_commission_balance=agent_deposit_share_total,
         qualified_referrals=sum(referral.status == "rewarded" for referral in referrals),
@@ -6356,6 +6523,7 @@ def logout():
     session.pop("control_center_authenticated_at", None)
     session.pop("admin_mfa_setup_user_id", None)
     session.pop("admin_mfa_setup_started_at", None)
+    session.pop("passport_invite_token", None)
     # Flash messages are page-local. Do not carry notices from the previous
     # authenticated session into the next sign-in screen.
     session.pop("_flashes", None)

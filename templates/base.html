@@ -57,6 +57,12 @@
                     <p>Growth</p>
                     <ul>
                         <li>
+                            <a href="{{ url_for('passport') }}" class="nav-link {{ 'active' if request.endpoint == 'passport' else '' }}">
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><circle cx="10" cy="10" r="2.5"/><path d="M7 16c.6-1.7 1.6-2.5 3-2.5s2.4.8 3 2.5m2-7h2m-2 4h2"/></svg></span>
+                                <span>My Passport</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="{{ url_for('referral_code') }}" class="nav-link {{ 'active' if request.endpoint == 'referral_code' else '' }}">
                                 <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg></span>
                                 <span>{{ 'Referral Code' if has_agent_role else 'Referral Rewards' }}</span>

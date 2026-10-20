@@ -17,7 +17,7 @@
             {% if has_agent_role %}
             <p>You and the member first receive {{ referral_reward_amount|money }} after their first successful deposit. Your bonus counts toward 85% of their cumulative successful wallet deposits. Extra credits fill the gap to that target, while the member keeps their full deposit. If the bonus is already above 85% of early deposits, extra share starts when later deposits raise the target.</p>
             {% else %}
-            <p>Referral codes are available to approved agents. You can still review rewards from invitations linked to your account.</p>
+            <p>Share your SkyView Passport to invite friends and celebrate progress. Referral codes and referral credits are available to approved agents.</p>
             {% endif %}
         </div>
         {% if has_agent_role and not keys %}
@@ -104,14 +104,16 @@
             <strong>You joined through {{ incoming_referral.referrer.full_name }}’s invite</strong>
             {% if incoming_reward %}
                 <p>Your {{ referral_reward_amount|money }} referral credit was awarded on {{ incoming_reward.created_at|strftime('%d %b %Y') }}.</p>
-            {% else %}
+            {% elif incoming_referral_agent %}
                 <p>Make your first successful deposit to receive your {{ referral_reward_amount|money }} credit. Your inviter receives {{ referral_reward_amount|money }} at the same time.</p>
+            {% else %}
+                <p>You joined through a SkyView Passport invitation. Passport invitations do not include a referral credit.</p>
             {% endif %}
             {% if referral_support_whatsapp_url %}
                 <p>Need help? The WhatsApp button on the page opens a message to your inviter.</p>
             {% endif %}
         </div>
-        <span class="referral-status {{ 'rewarded' if incoming_reward else 'pending' }}">{{ 'Credited' if incoming_reward else 'Waiting for first deposit' }}</span>
+        <span class="referral-status {{ 'rewarded' if incoming_reward or incoming_referral.status == 'rewarded' else 'pending' }}">{{ 'Credited' if incoming_reward else ('First deposit completed' if incoming_referral.status == 'rewarded' else ('Waiting for first deposit' if incoming_referral_agent else 'Passport invite')) }}</span>
     </section>
     {% endif %}
 
@@ -148,7 +150,7 @@
                                 <td>{{ referral.created_at|strftime('%d %b %Y') }}</td>
                                 <td><span class="referral-status {{ 'rewarded' if referral.status == 'rewarded' else 'pending' }}">{{ 'Completed' if referral.status == 'rewarded' else 'Not yet made' }}</span></td>
                                 <td>{{ item.deposit_total|money }}</td>
-                                <td class="referral-credit-cell">{% if item.reward %}{{ item.reward.amount|money }} credited{% else %}{{ referral_reward_amount|money }} pending{% endif %}</td>
+                                <td class="referral-credit-cell">{% if item.reward %}{{ item.reward.amount|money }} credited{% elif item.reward_eligible %}{{ referral_reward_amount|money }} pending{% else %}No referral bonus{% endif %}</td>
                                 <td class="referral-credit-cell">{{ item.deposit_share|money }}</td>
                                 <td class="referral-credit-cell">{{ item.total_agent_credits|money }}</td>
                             </tr>
