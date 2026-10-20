@@ -246,6 +246,22 @@ CREATE TABLE IF NOT EXISTS package_purchases (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS daily_voucher_redemptions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    redeemed_on DATE NOT NULL,
+    package_purchase_id INT NOT NULL UNIQUE,
+    discount_amount INT NOT NULL,
+    qualifying_deposit_amount INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_daily_voucher_user_day UNIQUE (user_id, redeemed_on),
+    CONSTRAINT ck_daily_voucher_positive_discount CHECK (discount_amount > 0),
+    CONSTRAINT ck_daily_voucher_qualifying_deposit CHECK (qualifying_deposit_amount >= 1000),
+    INDEX idx_daily_voucher_redemptions_day (redeemed_on),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (package_purchase_id) REFERENCES package_purchases(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS task_offers (
     id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(120) NOT NULL,

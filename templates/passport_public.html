@@ -9,8 +9,16 @@
     <meta name="referrer" content="no-referrer">
     <meta property="og:title" content="{{ passport.display_name }}’s SkyView Passport">
     <meta property="og:description" content="A few verified milestones from the SkyView community. Explore Sky View Agency.">
-    <meta property="og:image" content="{{ canonical_base_url }}{{ url_for('static', filename='logo.jpeg', v='20261020') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261020-passport') }}">
+    <meta property="og:image" content="{{ canonical_base_url }}{{ url_for('static', filename='img/pages/growth.jpg', v='20261020-passport-card') }}">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="4990">
+    <meta property="og:image:height" content="3327">
+    <meta property="og:image:alt" content="A growing plant among coins, representing a member’s SkyView progress">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ passport.display_name }}’s SkyView Passport">
+    <meta name="twitter:description" content="A few verified milestones from the SkyView community. Explore Sky View Agency.">
+    <meta name="twitter:image" content="{{ canonical_base_url }}{{ url_for('static', filename='img/pages/growth.jpg', v='20261020-passport-card') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261020-passport-card-art') }}">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body class="passport-public-body">
@@ -24,6 +32,9 @@
         </header>
 
         <section class="passport-public-card" aria-labelledby="public-passport-title">
+            <div class="passport-public-art">
+                <img src="{{ url_for('static', filename='img/pages/growth.jpg', v='20261020-passport-card') }}" alt="" width="4990" height="3327" fetchpriority="high">
+            </div>
             <div class="passport-public-card-top">
                 <span class="passport-public-monogram" aria-hidden="true">{{ passport.display_name[:1]|upper }}</span>
                 <span class="passport-public-verified"><span aria-hidden="true">✓</span> Verified activity</span>

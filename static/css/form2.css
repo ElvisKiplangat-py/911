@@ -488,6 +488,28 @@ input {
     line-height: 1.55;
 }
 
+.turnstile-box {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    margin: 14px 0 12px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--page);
+}
+
+.turnstile-box p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+}
+
+.turnstile-box .cf-turnstile {
+    max-width: 100%;
+}
+
 .auth-legal {
     margin-top: 18px;
     padding-top: 13px;

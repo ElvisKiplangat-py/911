@@ -1,5 +1,6 @@
 const authForm = document.querySelector("form");
 const authShell = document.querySelector(".auth-shell");
+const turnstileEnabled = authForm?.dataset.turnstileEnabled === "true";
 const passwordInput = document.getElementById("password");
 const confirmPasswordInput = document.getElementById("confirmPassword");
 const passwordMessage = document.getElementById("password-message");
@@ -25,6 +26,42 @@ const visualMessages = {
         text: "Reset your password and get back to your cashback wallet."
     }
 };
+
+if (turnstileEnabled) {
+    document.querySelectorAll("a.google-signin").forEach(link => {
+        link.addEventListener("click", event => {
+            event.preventDefault();
+            const token = authForm.querySelector('input[name="cf-turnstile-response"]')?.value || "";
+            const status = document.querySelector(".turnstile-box [role='status']");
+            if (!token) {
+                if (status) status.textContent = "Complete the security check before continuing with Google.";
+                document.querySelector(".turnstile-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                return;
+            }
+
+            const oauthUrl = new URL(link.href, window.location.href);
+            const oauthForm = document.createElement("form");
+            oauthForm.method = "POST";
+            oauthForm.action = oauthUrl.pathname;
+            const fields = {
+                csrf_token: authForm.querySelector('input[name="csrf_token"]')?.value || "",
+                "cf-turnstile-response": token,
+                section: oauthUrl.searchParams.get("section") || "register",
+                referral_code: oauthUrl.searchParams.get("referral_code") || "",
+                passport_invite: oauthUrl.searchParams.get("passport_invite") || ""
+            };
+            Object.entries(fields).forEach(([name, value]) => {
+                const input = document.createElement("input");
+                input.type = "hidden";
+                input.name = name;
+                input.value = value;
+                oauthForm.appendChild(input);
+            });
+            document.body.appendChild(oauthForm);
+            oauthForm.submit();
+        });
+    });
+}
 
     // SHOW SECTION LOGIC
     function showSection(section) {

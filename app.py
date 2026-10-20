@@ -8,6 +8,7 @@ import struct
 import re
 import ipaddress
 import html
+import uuid
 from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_HALF_UP, ROUND_UP
 from collections import defaultdict
 from threading import Lock
@@ -289,6 +290,23 @@ app.config["SUPPORT_PHONE"] = env_first("SUPPORT_PHONE", default="Contact Refere
 app.config["SUPPORT_HOURS"] = env_first("SUPPORT_HOURS", default="Monday to Friday, 9:00 AM - 5:00 PM")
 app.config["POLICY_LAST_UPDATED"] = env_first("POLICY_LAST_UPDATED", default="July 8, 2026")
 app.config["ADMIN_EMAILS"] = env_first("ADMIN_EMAILS", default="")
+app.config["TURNSTILE_SITE_KEY"] = env_first("TURNSTILE_SITE_KEY", default="")
+app.config["TURNSTILE_SECRET_KEY"] = env_first("TURNSTILE_SECRET_KEY", default="")
+turnstile_keys_configured = bool(
+    app.config["TURNSTILE_SITE_KEY"] and app.config["TURNSTILE_SECRET_KEY"]
+)
+if bool(app.config["TURNSTILE_SITE_KEY"]) != bool(app.config["TURNSTILE_SECRET_KEY"]):
+    raise RuntimeError("Configure both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or remove both.")
+app.config["TURNSTILE_ENABLED"] = env_bool(
+    "TURNSTILE_ENABLED",
+    default=turnstile_keys_configured,
+)
+if app.config["TURNSTILE_ENABLED"] and not turnstile_keys_configured:
+    raise RuntimeError("TURNSTILE_ENABLED requires both Turnstile keys.")
+app.config["TURNSTILE_REQUEST_TIMEOUT"] = max(
+    3,
+    env_int("TURNSTILE_REQUEST_TIMEOUT", default=8),
+)
 app.config["TRUST_CLOUDFLARE_IP_HEADER"] = env_bool("TRUST_CLOUDFLARE_IP_HEADER", default=False)
 app.config["CLOUDFLARE_ORIGIN_TOKEN"] = env_first("CLOUDFLARE_ORIGIN_TOKEN", default="")
 app.config["COUNTRY_LOCATION_ENFORCEMENT"] = env_bool(
@@ -578,13 +596,17 @@ def parse_user_amount_to_kes(raw_value, *, allow_decimals=False):
 # Add security headers to prevent caching
 @app.after_request
 def add_security_headers(response):
-    is_shared_logo = (
+    static_filename = (request.view_args or {}).get("filename", "")
+    is_shared_static_image = (
         request.endpoint == "static"
-        and (request.view_args or {}).get("filename") == "logo.jpeg"
+        and bool(request.args.get("v"))
+        and (
+            static_filename == "logo.jpeg"
+            or static_filename.startswith(("img/pages/", "img/dashboard/"))
+        )
     )
-    if is_shared_logo:
-        # The logo URL is versioned in templates. Let browsers reuse this image
-        # across full-page navigation instead of revalidating it on every page.
+    if is_shared_static_image:
+        # These versioned images are safe to reuse across full-page navigation.
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         response.headers.pop("Pragma", None)
         response.headers.pop("Expires", None)
@@ -844,6 +866,50 @@ def valid_csrf_request():
         or request.headers.get("X-CSRF-Token", "")
     )
     return bool(expected and submitted and secrets.compare_digest(expected, submitted))
+
+
+def verify_turnstile_response(token):
+    """Validate a Turnstile token with Cloudflare before accepting an auth form."""
+    if not app.config.get("TURNSTILE_ENABLED"):
+        return True
+    if not token or len(token) > 2048:
+        return False
+
+    payload = urlencode({
+        "secret": app.config["TURNSTILE_SECRET_KEY"],
+        "response": token,
+        "idempotency_key": str(uuid.uuid4()),
+    }).encode("utf-8")
+    verification_request = urllib_request.Request(
+        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        data=payload,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+
+    try:
+        with urllib_request.urlopen(
+            verification_request,
+            timeout=app.config["TURNSTILE_REQUEST_TIMEOUT"],
+        ) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        # Fail closed, but never log the submitted token or secret key.
+        app.logger.warning("Turnstile verification request failed: %s", type(exc).__name__)
+        return False
+
+    if not isinstance(result, dict) or not result.get("success"):
+        error_codes = result.get("error-codes", []) if isinstance(result, dict) else []
+        app.logger.info("Turnstile verification rejected auth form codes=%s", error_codes)
+        return False
+
+    expected_host = (urlsplit(request.host_url).hostname or "").lower()
+    verified_host = str(result.get("hostname", "")).lower()
+    return bool(
+        expected_host
+        and verified_host == expected_host
+        and result.get("action") == "account_access"
+    )
 
 
 def presence_rate_key():
@@ -2013,6 +2079,31 @@ class PackagePurchase(db.Model):
     )
 
 
+class DailyVoucherRedemption(db.Model):
+    __tablename__ = "daily_voucher_redemptions"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    redeemed_on = db.Column(db.Date, nullable=False)
+    package_purchase_id = db.Column(
+        db.Integer,
+        db.ForeignKey("package_purchases.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    discount_amount = db.Column(db.Integer, nullable=False)
+    qualifying_deposit_amount = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+
+    user = db.relationship("User", foreign_keys=[user_id])
+    package_purchase = db.relationship("PackagePurchase", foreign_keys=[package_purchase_id])
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "redeemed_on", name="uq_daily_voucher_user_day"),
+        db.CheckConstraint("discount_amount > 0", name="ck_daily_voucher_positive_discount"),
+        db.CheckConstraint("qualifying_deposit_amount >= 1000", name="ck_daily_voucher_qualifying_deposit"),
+        db.Index("idx_daily_voucher_redemptions_day", "redeemed_on"),
+    )
+
+
 class TaskOffer(db.Model):
     __tablename__ = "task_offers"
     id = db.Column(db.Integer, primary_key=True)
@@ -2434,23 +2525,37 @@ def login_or_create_social_user(profile, provider, referral_code="", passport_in
     return user
 
 
-@app.route("/auth/<provider>")
+@app.route("/auth/<provider>", methods=["GET", "POST"])
 def oauth_login(provider):
+    source = request.form if request.method == "POST" else request.args
+    section = source.get("section", "register")
+    if section not in {"register", "login"}:
+        section = "register"
+    referral_code = normalize_referral_code(source.get("referral_code", ""))
+
+    if app.config.get("TURNSTILE_ENABLED"):
+        if request.method != "POST":
+            flash("Complete the security check on the sign-in page first.", "warning")
+            return redirect(url_for("form2", next=section))
+        if not valid_csrf_request():
+            abort(400)
+        if not verify_turnstile_response(
+            request.form.get("cf-turnstile-response", "").strip()
+        ):
+            flash("Please complete the security check and try again.", "warning")
+            return redirect(url_for("form2", next=section, referral_code=referral_code))
+
     client = get_oauth_client(provider)
     if not client:
         flash(f"{provider.title()} sign up is not configured yet.", "warning")
-        return redirect(url_for("form2"))
+        return redirect(url_for("form2", next=section))
 
-    section = request.args.get("section", "register")
-    if section not in {"register", "login"}:
-        section = "register"
     session["oauth_section"] = section
     session["oauth_referral_code"] = (
-        normalize_referral_code(request.args.get("referral_code", ""))
-        if section == "register" else ""
+        referral_code if section == "register" else ""
     )
     passport_token = (
-        request.args.get("passport_invite", "").strip()
+        source.get("passport_invite", "").strip()
         or session.get("passport_invite_token", "")
         if section == "register" else ""
     )
@@ -2610,6 +2715,12 @@ def form2():
         if action not in {"register", "login", "forgot"}:
             flash("Invalid request.", "danger")
             return redirect(url_for("form2"))
+
+        if app.config.get("TURNSTILE_ENABLED") and not verify_turnstile_response(
+            request.form.get("cf-turnstile-response", "").strip()
+        ):
+            flash("Please complete the security check and try again.", "warning")
+            return redirect(url_for("form2", next=action))
 
         # ----------------- REGISTER -----------------
         if action == "register":
@@ -2802,6 +2913,8 @@ def form2():
         visitor_country_code=visitor_country,
         detected_country_name=COUNTRY_NAME_BY_CODE.get(detected_country, "") if detected_country else "",
         country_location_enforcement=app.config.get("COUNTRY_LOCATION_ENFORCEMENT"),
+        turnstile_enabled=app.config.get("TURNSTILE_ENABLED"),
+        turnstile_site_key=app.config.get("TURNSTILE_SITE_KEY"),
         referral_code=referral_code,
         passport_invite_token=session.get("passport_invite_token", ""),
         referral_support_whatsapp_url=(
@@ -3009,9 +3122,18 @@ def dashboard():
             "status_label": withdrawal_status_labels.get(withdrawal.status, withdrawal.status.title()),
             "created_at": withdrawal.created_at,
         })
+    dashboard_art_options = (
+        "img/dashboard/dashboard-1.jpg",
+        "img/dashboard/dashboards-3.jpg",
+        "img/dashboard/dashboard-4.jpg",
+    )
+    dashboard_art = dashboard_art_options[
+        (datetime.now(NAIROBI_TIMEZONE).timetuple().tm_yday - 1) % len(dashboard_art_options)
+    ]
     return render_template(
         "dashboard.html",
         current_user=current_user,
+        dashboard_art=dashboard_art,
         recent_payments=recent_payments,
         wallet=wallet_summary_for_user(current_user.id),
         withdrawal_packages=WITHDRAWAL_PACKAGES,
@@ -4629,6 +4751,84 @@ PACKAGE_OPTIONS = {
     },
 }
 
+DAILY_VOUCHER_MINIMUM_DEPOSIT = 1000
+DAILY_VOUCHER_DISCOUNT_BPS = 200
+DAILY_VOUCHER_MAX_DISCOUNT = 300
+
+
+def daily_voucher_discount(package_price):
+    """Return the fixed, non-cash package discount for today's voucher."""
+    return min(
+        int(package_price) * DAILY_VOUCHER_DISCOUNT_BPS // 10000,
+        DAILY_VOUCHER_MAX_DISCOUNT,
+    )
+
+
+def daily_voucher_state_for_user(user_id):
+    """Offer one package discount after a same-day, confirmed wallet deposit."""
+    today = datetime.now(NAIROBI_TIMEZONE).date()
+    try:
+        voucher_table_ready = sqlalchemy_inspect(db.engine).has_table("daily_voucher_redemptions")
+    except Exception:
+        app.logger.exception("Could not check daily voucher storage readiness")
+        voucher_table_ready = False
+    if not voucher_table_ready:
+        return {
+            "ready": False,
+            "eligible": False,
+            "redeemed": False,
+            "deposit_total": 0,
+            "minimum_deposit": DAILY_VOUCHER_MINIMUM_DEPOSIT,
+            "discount_percent": DAILY_VOUCHER_DISCOUNT_BPS // 100,
+            "max_discount": DAILY_VOUCHER_MAX_DISCOUNT,
+            "message": "Daily vouchers are being set up. Check back soon.",
+            "redeemed_on": today,
+        }
+    tomorrow = today + timedelta(days=1)
+    start_local = datetime.combine(today, datetime.min.time()).replace(tzinfo=NAIROBI_TIMEZONE)
+    end_local = datetime.combine(tomorrow, datetime.min.time()).replace(tzinfo=NAIROBI_TIMEZONE)
+    start_utc = start_local.astimezone(timezone.utc).replace(tzinfo=None)
+    end_utc = end_local.astimezone(timezone.utc).replace(tzinfo=None)
+
+    deposited_today = int(
+        db.session.query(db.func.coalesce(db.func.sum(Payment.amount), 0))
+        .filter(
+            Payment.user_id == user_id,
+            Payment.payment_type == "wallet_deposit",
+            Payment.status == "paid",
+            db.func.coalesce(Payment.updated_at, Payment.created_at) >= start_utc,
+            db.func.coalesce(Payment.updated_at, Payment.created_at) < end_utc,
+        )
+        .scalar()
+        or 0
+    )
+    redemption = DailyVoucherRedemption.query.filter_by(
+        user_id=user_id,
+        redeemed_on=today,
+    ).first()
+    eligible = deposited_today >= DAILY_VOUCHER_MINIMUM_DEPOSIT and redemption is None
+    if redemption:
+        message = "Today's voucher has already been used. A new offer is available tomorrow."
+    elif deposited_today < DAILY_VOUCHER_MINIMUM_DEPOSIT:
+        message = (
+            f"Make confirmed deposits totaling {format_user_money(DAILY_VOUCHER_MINIMUM_DEPOSIT)} today "
+            "to unlock today's voucher."
+        )
+    else:
+        message = "Today's voucher is ready to use on one task pass."
+
+    return {
+        "ready": True,
+        "eligible": eligible,
+        "redeemed": redemption is not None,
+        "deposit_total": deposited_today,
+        "minimum_deposit": DAILY_VOUCHER_MINIMUM_DEPOSIT,
+        "discount_percent": DAILY_VOUCHER_DISCOUNT_BPS // 100,
+        "max_discount": DAILY_VOUCHER_MAX_DISCOUNT,
+        "message": message,
+        "redeemed_on": today,
+    }
+
 
 @app.route("/packages", methods=["GET", "POST"])
 @login_required
@@ -4657,12 +4857,25 @@ def packages():
             elif not locked_user:
                 abort(404)
             else:
+                voucher_requested = request.form.get("use_daily_voucher") == "yes"
+                voucher_state = daily_voucher_state_for_user(current_user.id) if voucher_requested else None
+                if voucher_requested and not voucher_state["eligible"]:
+                    flash(voucher_state["message"], "warning")
+                    return redirect(url_for("packages"))
+
+                voucher_discount = daily_voucher_discount(package["price"]) if voucher_requested else 0
+                purchase_amount = package["price"] - voucher_discount
+                if voucher_requested and datetime.now(NAIROBI_TIMEZONE).date() != voucher_state["redeemed_on"]:
+                    flash("Today's voucher has expired. Check back for tomorrow's offer.", "warning")
+                    return redirect(url_for("packages"))
                 wallet = wallet_summary_for_user(current_user.id)
-                if package["price"] > wallet["available_balance"]:
-                    shortfall = package["price"] - wallet["available_balance"]
+                if purchase_amount > wallet["available_balance"]:
+                    shortfall = purchase_amount - wallet["available_balance"]
+                    voucher_phrase = " after today's voucher" if voucher_discount else ""
                     flash(
                         f"Your available wallet balance is {format_user_money(wallet['available_balance'])}. "
-                        f"{package['name']} costs {format_user_money(package['price'])}; "
+                        f"{package['name']} costs {format_user_money(purchase_amount)}"
+                        f"{voucher_phrase}; "
                         f"add {format_user_money(shortfall)} to continue.",
                         "warning",
                     )
@@ -4671,21 +4884,39 @@ def packages():
                         user_id=current_user.id,
                         package_key=package_key,
                         package_name=package["name"],
-                        amount=package["price"],
+                        amount=purchase_amount,
                     )
                     db.session.add(purchase)
+                    if voucher_discount:
+                        db.session.flush()
+                        db.session.add(DailyVoucherRedemption(
+                            user_id=current_user.id,
+                            redeemed_on=voucher_state["redeemed_on"],
+                            package_purchase_id=purchase.id,
+                            discount_amount=voucher_discount,
+                            qualifying_deposit_amount=voucher_state["deposit_total"],
+                        ))
                     db.session.commit()
                     app.logger.info(
-                        "package_purchased purchase_id=%s user_id=%s package=%s amount=%s",
+                        "package_purchased purchase_id=%s user_id=%s package=%s amount=%s voucher_discount=%s",
                         purchase.id,
                         current_user.id,
                         package_key,
-                        package["price"],
+                        purchase_amount,
+                        voucher_discount,
                     )
-                    flash(
-                        f"{package['name']} is active. {format_user_money(package['price'])} was deducted from your wallet.",
-                        "success",
-                    )
+                    if voucher_discount:
+                        flash(
+                            f"{package['name']} is active. Today's voucher saved you "
+                            f"{format_user_money(voucher_discount)}; "
+                            f"{format_user_money(purchase_amount)} was deducted from your wallet.",
+                            "success",
+                        )
+                    else:
+                        flash(
+                            f"{package['name']} is active. {format_user_money(purchase_amount)} was deducted from your wallet.",
+                            "success",
+                        )
         return redirect(url_for("packages"))
 
     purchases = PackagePurchase.query.filter_by(user_id=current_user.id).order_by(
@@ -4717,6 +4948,11 @@ def packages():
         purchased_package_keys={purchase.package_key for purchase in purchases},
         agent_program_fee=AGENT_PROGRAM_FEE,
         wallet=wallet_summary_for_user(current_user.id),
+        daily_voucher=daily_voucher_state_for_user(current_user.id),
+        daily_voucher_discounts={
+            key: daily_voucher_discount(package["price"])
+            for key, package in PACKAGE_OPTIONS.items()
+        },
         task_offers=task_offers,
         task_capacities=task_capacities,
         task_submissions=task_submissions,

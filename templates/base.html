@@ -6,7 +6,7 @@
     <title>{% block title %}Sky View Agency{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Manage your Sky View Agency wallet, deposits, rewards, applications, and account settings.{% endblock %}">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261017-masked-withdrawal-destinations') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261020-page-art') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">
     {% block head_extra %}{% endblock %}
@@ -183,6 +183,34 @@
                     {% endif %}
                 </div>
             </header>
+
+            {% set page_art_files = {
+                'deposit': 'img/pages/wallet.jpg',
+                'payment_success': 'img/pages/wallet.jpg',
+                'withdrawals': 'img/dashboard/dashboard-4.jpg',
+                'grok_models': 'img/pages/growth.jpg',
+                'passport': 'img/pages/growth.jpg',
+                'passport_share': 'img/pages/growth.jpg',
+                'referral_code': 'img/pages/growth.jpg',
+                'packages': 'img/dashboard/dashboards-3.jpg',
+                'agent_program': 'img/dashboard/dashboard-1.jpg',
+                'loans': 'img/pages/loans.jpg',
+                'support': 'img/dashboard/dashboard-1.jpg',
+                'account_settings': 'img/dashboard/dashboards-3.jpg',
+                'api_keys': 'img/dashboard/dashboards-3.jpg',
+                'api_test_page': 'img/dashboard/dashboards-3.jpg',
+                'country_selection': 'img/pages/growth.jpg'
+            } %}
+            {% if not is_control_center_page and (request.endpoint == 'dashboard' or page_art_files.get(request.endpoint)) %}
+            {% if request.endpoint == 'dashboard' and dashboard_art is defined %}
+            {% set page_art_url = url_for('static', filename=dashboard_art, v='20261020-daily-art') %}
+            {% else %}
+            {% set page_art_url = url_for('static', filename=page_art_files.get(request.endpoint), v='20261020-page-art') %}
+            {% endif %}
+            <div class="page-art-strip" aria-hidden="true">
+                <img src="{{ page_art_url }}" alt="" loading="lazy" decoding="async">
+            </div>
+            {% endif %}
 
             <div class="container">
                 {% if current_user.is_authenticated and current_user.country_code != 'KE' and not usd_display_ready %}

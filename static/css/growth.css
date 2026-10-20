@@ -1333,6 +1333,57 @@
     margin-top: auto;
 }
 
+.daily-voucher-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(190px, .65fr);
+    align-items: center;
+    gap: 15px;
+    padding: 18px 21px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(115deg, var(--panel), var(--panel-soft));
+    box-shadow: var(--shadow);
+}
+
+.daily-voucher-card.is-ready {
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+    background: linear-gradient(115deg, var(--panel), color-mix(in srgb, var(--primary-soft) 75%, var(--panel)));
+}
+
+.daily-voucher-icon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 13px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 22px;
+}
+
+.daily-voucher-copy .eyebrow { margin: 0 0 4px; color: var(--primary); font-size: 9px; font-weight: 800; letter-spacing: .1em; }
+.daily-voucher-copy h3 { margin: 0; color: var(--ink); font: 750 17px/1.25 Manrope, "DM Sans", sans-serif; }
+.daily-voucher-copy > p:not(.eyebrow) { margin: 5px 0; color: var(--ink); font-size: 11px; line-height: 1.55; }
+.daily-voucher-copy small { display: block; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.daily-voucher-status { display: grid; gap: 5px; justify-items: start; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.daily-voucher-status strong { color: var(--ink); font-size: 11px; }
+.daily-voucher-status a { color: var(--primary); font-weight: 750; text-decoration: none; }
+.daily-voucher-status a:hover { text-decoration: underline; }
+
+.daily-voucher-toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 0 10px;
+    color: var(--primary);
+    font-size: 10px;
+    font-weight: 750;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.daily-voucher-toggle input { width: 15px; height: 15px; flex: 0 0 15px; margin: 0; accent-color: var(--primary); }
+
 .select-package {
     width: 100%;
     min-height: 39px;
@@ -1558,6 +1609,9 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .daily-voucher-card { grid-template-columns: auto minmax(0, 1fr); }
+    .daily-voucher-status { grid-column: 2; }
+
     .growth-grid.three > :last-child,
     .settings-grid > :last-child {
         grid-column: 1 / -1;
@@ -1595,6 +1649,9 @@
     .package-grid {
         grid-template-columns: 1fr;
     }
+
+    .daily-voucher-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 16px; }
+    .daily-voucher-status { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--line); }
 
     .growth-grid.three > :last-child,
     .settings-grid > :last-child {

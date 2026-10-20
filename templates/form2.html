@@ -7,7 +7,7 @@
     <meta name="description" content="Sky View Agency offers a member portal for wallet activity, deposits, cashback, tasks, referrals, and account support.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ canonical_base_url }}/">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261016-reset-feedback') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261020-turnstile') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css', v='20261018-dropdown-search') }}">
     {% if referral_support_whatsapp_url %}<link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">{% endif %}
@@ -53,7 +53,7 @@
         </section>
 
         <section class="auth-panel">
-            <form method="POST" action="/" data-initial-section="{{ section }}" class="auth-card">
+            <form method="POST" action="/" data-initial-section="{{ section }}" data-turnstile-enabled="{{ 'true' if turnstile_enabled else 'false' }}" class="auth-card">
                 <button type="button" class="mobile-auth-back" onclick="showMobileHome()" aria-label="Back to homepage">← <span>Home</span></button>
                 {% with messages = get_flashed_messages(with_categories=true) %}
                   {% if messages %}
@@ -181,6 +181,16 @@
                     </div>
                 </div>
 
+                {% if turnstile_enabled %}
+                <div class="turnstile-box">
+                    <p role="status" aria-live="polite">Complete this security check to continue.</p>
+                    <div class="cf-turnstile"
+                         data-sitekey="{{ turnstile_site_key }}"
+                         data-action="account_access"
+                         data-theme="auto"></div>
+                </div>
+                {% endif %}
+
                 <div class="auth-legal">
                     <p>Task rewards follow the listed requirements. Loan request limits depend on your successful deposit band and are shown in your account currency on the Loans page.</p>
                     <nav aria-label="Legal links">
@@ -196,6 +206,7 @@
 
     {% include 'referral_whatsapp_bubble.html' %}
     <script src="{{ url_for('static', filename='js/country-picker.js', v='20261018-dropdown-search') }}"></script>
-    <script src="{{ url_for('static', filename='js/form2.js', v='20261015-mobile-auth') }}"></script>
+    {% if turnstile_enabled %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
+    <script src="{{ url_for('static', filename='js/form2.js', v='20261020-turnstile') }}"></script>
 </body>
 </html>

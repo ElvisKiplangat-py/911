@@ -3,7 +3,7 @@
 {% block title %}Packages & Tasks{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261020-daily-vouchers') }}">
 {% endblock %}
 
 {% block page_title %}Packages & Tasks{% endblock %}
@@ -50,6 +50,27 @@
         </div>
     </section>
 
+    <section class="daily-voucher-card {{ 'is-ready' if daily_voucher.eligible else '' }}" aria-labelledby="daily-voucher-heading">
+        <div class="daily-voucher-icon" aria-hidden="true">✦</div>
+        <div class="daily-voucher-copy">
+            <p class="eyebrow">DAILY VOUCHER · EAT</p>
+            <h3 id="daily-voucher-heading">A little extra for today</h3>
+            {% if daily_voucher.ready %}
+            <p>Make confirmed deposits totaling {{ daily_voucher.minimum_deposit|money }} today to unlock {{ daily_voucher.discount_percent }}% off one task pass, up to {{ daily_voucher.max_discount|money }}. It expires at midnight EAT.</p>
+            <small>Package discount only. It is not cash, cannot be withdrawn, and does not count toward deposits or loan collateral. One use per member each day.</small>
+            {% else %}
+            <p>The daily voucher offer is being prepared. It will appear here when it is ready to use.</p>
+            {% endif %}
+        </div>
+        <div class="daily-voucher-status" role="status">
+            <strong>{{ daily_voucher.message }}</strong>
+            {% if daily_voucher.ready and not daily_voucher.eligible and not daily_voucher.redeemed %}
+            <span>Confirmed today: {{ daily_voucher.deposit_total|money }}</span>
+            <a href="{{ url_for('deposit') }}">Make a deposit</a>
+            {% endif %}
+        </div>
+    </section>
+
     <div class="package-grid">
         {% for package_key, package in packages.items() %}
         {% set owned = package_key in purchased_package_keys %}
@@ -67,10 +88,19 @@
             <button type="button" class="select-package package-owned-button" disabled>Purchased</button>
             {% else %}
             <form class="package-purchase-form" action="{{ url_for('packages') }}" method="POST"
-                  data-package-name="{{ package.name }}" data-package-price="{{ package.price }}" data-package-price-label="{{ package.price|money }}">
+                  data-package-name="{{ package.name }}" data-package-price="{{ package.price }}" data-package-price-label="{{ package.price|money }}"
+                  data-voucher-discount="{{ daily_voucher_discounts[package_key] }}" data-voucher-discount-label="{{ daily_voucher_discounts[package_key]|money }}"
+                  data-voucher-price-label="{{ (package.price - daily_voucher_discounts[package_key])|money }}"
+                  data-wallet-balance="{{ wallet.available_balance }}" data-usd-display-ready="{{ 'true' if usd_display_ready else 'false' }}" data-currency-code="{{ currency_code }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="package" value="{{ package_key }}">
-                <button type="submit" class="select-package" {% if wallet.available_balance < package.price %}title="Available balance is below the package price"{% elif currency_code == 'USD' and not usd_display_ready %}disabled title="USD conversion is not configured"{% endif %}>
+                {% if daily_voucher.eligible %}
+                <label class="daily-voucher-toggle">
+                    <input type="checkbox" name="use_daily_voucher" value="yes">
+                    <span>Use today’s voucher · save {{ daily_voucher_discounts[package_key]|money }}</span>
+                </label>
+                {% endif %}
+                <button type="submit" class="select-package" {% if wallet.available_balance < package.price %}disabled title="Available balance is below the package price"{% elif currency_code == 'USD' and not usd_display_ready %}disabled title="USD conversion is not configured"{% endif %}>
                     Buy pass · {{ package.price|money }}
                 </button>
             </form>
@@ -209,6 +239,32 @@
     }
 
     document.querySelectorAll('.package-purchase-form').forEach((form) => {
+        const purchaseButton = form.querySelector('button[type="submit"]');
+        const voucherCheckbox = form.querySelector('[name="use_daily_voucher"]');
+        const basePriceLabel = form.dataset.packagePriceLabel || '';
+        const voucherPriceLabel = form.dataset.voucherPriceLabel || basePriceLabel;
+        if (purchaseButton && voucherCheckbox) {
+            const updateButtonLabel = () => {
+                const usingVoucher = voucherCheckbox.checked;
+                const price = Number(form.dataset.packagePrice || 0);
+                const discount = usingVoucher ? Number(form.dataset.voucherDiscount || 0) : 0;
+                const priceLabel = usingVoucher ? voucherPriceLabel : basePriceLabel;
+                purchaseButton.textContent = `Buy pass · ${priceLabel}`;
+                const usdUnavailable = form.dataset.currencyCode === 'USD' && form.dataset.usdDisplayReady !== 'true';
+                const affordable = Number(form.dataset.walletBalance || 0) >= price - discount;
+                purchaseButton.disabled = usdUnavailable || !affordable;
+                if (usdUnavailable) {
+                    purchaseButton.title = 'USD conversion is not configured';
+                } else if (!affordable) {
+                    purchaseButton.title = 'Available balance is below the selected price';
+                } else {
+                    purchaseButton.removeAttribute('title');
+                }
+            };
+            updateButtonLabel();
+            voucherCheckbox.addEventListener('change', updateButtonLabel);
+        }
+
         form.addEventListener('submit', (event) => {
             if (confirmedForm === form) {
                 confirmedForm = null;
@@ -219,8 +275,14 @@
             pendingForm = form;
             const packageName = form.dataset.packageName || 'this package';
             const price = Number(form.dataset.packagePrice || 0);
-            const priceLabel = form.dataset.packagePriceLabel || `KES ${formatter.format(price)}`;
-            message.textContent = `You selected ${packageName} for ${priceLabel}. This amount will be deducted from your available wallet balance. Is this the package you intended to buy?`;
+            const voucherCheckbox = form.querySelector('[name="use_daily_voucher"]');
+            const usingVoucher = Boolean(voucherCheckbox && voucherCheckbox.checked);
+            const discount = usingVoucher ? Number(form.dataset.voucherDiscount || 0) : 0;
+            const priceLabel = usingVoucher
+                ? (form.dataset.voucherPriceLabel || `KES ${formatter.format(price - discount)}`)
+                : (form.dataset.packagePriceLabel || `KES ${formatter.format(price)}`);
+            const voucherNote = usingVoucher ? ` Today's voucher saves ${form.dataset.voucherDiscountLabel || ''}.` : '';
+            message.textContent = `You selected ${packageName} for ${priceLabel}.${voucherNote} This amount will be deducted from your available wallet balance. Is this the package you intended to buy?`;
 
             if (typeof dialog.showModal === 'function') {
                 dialog.showModal();
