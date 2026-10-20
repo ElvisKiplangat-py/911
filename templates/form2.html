@@ -89,6 +89,8 @@
                     </a>
                     <div class="form-footer">
                         <a href="#" onclick="showSection('forgot'); return false;">Forgot Password?</a>
+                        <span>Enter your account email above to resend its confirmation link.</span>
+                        <button type="button" class="ghost-link" onclick="resendEmailVerification()">Resend confirmation email</button>
                         <p>New here? <a href="#" onclick="showSection('register'); return false;">Create account</a></p>
                     </div>
                 </div>
@@ -207,6 +209,6 @@
     {% include 'referral_whatsapp_bubble.html' %}
     <script src="{{ url_for('static', filename='js/country-picker.js', v='20261018-dropdown-search') }}"></script>
     {% if turnstile_enabled %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
-    <script src="{{ url_for('static', filename='js/form2.js', v='20261020-turnstile') }}"></script>
+    <script src="{{ url_for('static', filename='js/form2.js', v='20261021-email-verification') }}"></script>
 </body>
 </html>

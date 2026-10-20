@@ -786,6 +786,10 @@ def is_forgot_password_attempt(response):
     return request.form.get("action", "").strip().lower() == "forgot"
 
 
+def is_resend_email_verification_attempt(response):
+    return request.form.get("action", "").strip().lower() == "resend_verification"
+
+
 def hashed_form_value_rate_key(prefix, field):
     value = request.form.get(field, "").strip().lower()[:254] or "unknown"
     digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
@@ -796,6 +800,12 @@ def password_reset_rate_key():
     token = (request.view_args or {}).get("token", "")
     digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
     return f"password-reset:{digest}"
+
+
+def email_verification_rate_key():
+    token = (request.view_args or {}).get("token", "")
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return f"email-verification:{digest}"
 
 
 def authenticated_user_rate_key():
@@ -1010,6 +1020,53 @@ app.config["ADMIN_NOTIFICATION_EMAIL"] = env_first(
 PASSWORD_RESET_NOT_SENT_MESSAGE = (
     "NOT SENT. We couldn’t send the reset email. Check the address or try again later."
 )
+
+
+def rotate_email_verification_token(user):
+    """Create a one-time, 24-hour email confirmation token for a local account."""
+    token = secrets.token_urlsafe(32)
+    verification = EmailVerification.query.filter_by(user_id=user.id).first()
+    if verification is None:
+        verification = EmailVerification(user_id=user.id)
+        db.session.add(verification)
+    verification.token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    verification.expires_at = utc_now_naive() + timedelta(hours=24)
+    verification.verified_at = None
+    verification.created_at = utc_now_naive()
+    return token
+
+
+def mark_email_verified(user):
+    """Mark an existing pending address verified after a trusted proof of ownership."""
+    verification = EmailVerification.query.filter_by(user_id=user.id).first()
+    if verification and verification.verified_at is None:
+        verification.verified_at = utc_now_naive()
+        verification.token_hash = None
+        db.session.add(verification)
+
+
+def send_email_verification(recipient_email, full_name, verification_link):
+    safe_name = html.escape(full_name or "there")
+    subject = "Confirm your Sky View Agency email"
+    text_body = (
+        f"Hi {full_name or 'there'},\n\n"
+        "Please confirm your email address to finish setting up your Sky View Agency account.\n\n"
+        f"Confirm your email within 24 hours: {verification_link}\n\n"
+        "If you did not create this account, you can ignore this message."
+    )
+    html_body = f"""
+        <html><body style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.6">
+          <h2>Welcome to Sky View Agency</h2>
+          <p>Hi {safe_name},</p>
+          <p>Please confirm your email address to finish setting up your account.</p>
+          <p><a href="{html.escape(verification_link, quote=True)}"
+             style="display:inline-block;padding:12px 20px;background:#625cf0;color:#fff;
+             text-decoration:none;border-radius:8px;font-weight:bold">Confirm email</a></p>
+          <p>This link expires in 24 hours. If you did not create this account, ignore this email.</p>
+        </body></html>
+    """
+    send_email(recipient_email, subject, text_body, html_body)
+
 
 def send_reset_email(recipient_email, reset_link):
     subject = "Password Reset Request"
@@ -1762,6 +1819,7 @@ class User(db.Model):
     password_hash = db.Column(db.String(128), nullable=False)
     country_code = db.Column(db.String(2), nullable=True, index=True)
     reset_token = db.Column(db.String(100), unique=True, nullable=True)
+    deleted_at = db.Column(db.DateTime, nullable=True)
     keys = db.relationship('APIKey', backref='user', lazy=True, cascade="all, delete-orphan")
     __table_args__ = (db.Index("idx_users_full_name", "full_name"),)
 
@@ -1775,7 +1833,7 @@ class User(db.Model):
 
     @property
     def is_active(self):
-        return True
+        return self.deleted_at is None
 
     @property
     def is_authenticated(self):
@@ -1784,6 +1842,21 @@ class User(db.Model):
     @property
     def is_anonymous(self):
         return False
+
+
+class EmailVerification(db.Model):
+    __tablename__ = "email_verifications"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    token_hash = db.Column(db.String(64), nullable=True, unique=True)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    verified_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
 
 
 class ActiveSession(db.Model):
@@ -2153,7 +2226,8 @@ class TaskSubmission(db.Model):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    user = db.session.get(User, int(user_id))
+    return user if user and user.is_active else None
 
 
 def get_oauth_client(provider):
@@ -2201,7 +2275,8 @@ def passport_inviter_id_from_token(token):
         user_id = int(payload.get("user_id"))
     except (BadSignature, TypeError, ValueError, AttributeError):
         return None
-    return user_id if db.session.get(User, user_id) else None
+    inviter = db.session.get(User, user_id)
+    return user_id if inviter and inviter.is_active else None
 
 
 def passport_stats_for_user(user):
@@ -2238,7 +2313,11 @@ def attach_passport_invite(referred_user, inviter_user_id):
     if not inviter_user_id or int(inviter_user_id) == referred_user.id:
         return None
     inviter = db.session.get(User, int(inviter_user_id))
-    if not inviter or Referral.query.filter_by(referred_user_id=referred_user.id).first():
+    if (
+        not inviter
+        or not inviter.is_active
+        or Referral.query.filter_by(referred_user_id=referred_user.id).first()
+    ):
         return None
 
     referral = Referral(
@@ -2308,7 +2387,7 @@ def award_first_deposit_referral_rewards(payment):
         .with_for_update()
         .first()
     )
-    if not referral or referral.status == "rewarded":
+    if not referral or referral.status in {"rewarded", "closed"}:
         return False
 
     referral.status = "rewarded"
@@ -2339,6 +2418,7 @@ def reconcile_referral_agent_commissions(referral, credited_at=None):
     referral = Referral.query.filter_by(id=referral.id).with_for_update().first()
     if (
         not referral
+        or referral.status == "closed"
         or not referral.referral_code_id
         or not user_has_role(referral.referrer, "agent")
     ):
@@ -2515,6 +2595,7 @@ def login_or_create_social_user(profile, provider, referral_code="", passport_in
             user_id=user.id,
         ))
 
+    mark_email_verified(user)
     db.session.commit()
 
     login_user(user)
@@ -2707,12 +2788,25 @@ def sitemap_xml():
     methods=["POST"],
     deduct_when=is_forgot_password_attempt,
 )
+@limiter.limit(
+    "3 per hour",
+    key_func=lambda: hashed_form_value_rate_key("email-verification-resend", "email"),
+    methods=["POST"],
+    deduct_when=is_resend_email_verification_attempt,
+    error_message="Too many confirmation email requests for this address. Please wait and try again.",
+)
+@limiter.limit(
+    "10 per hour",
+    key_func=get_client_ip,
+    methods=["POST"],
+    deduct_when=is_resend_email_verification_attempt,
+)
 def form2():
     if request.method == "POST":
         if not valid_csrf_request():
             abort(400)
         action = request.form.get("action", "").strip().lower()
-        if action not in {"register", "login", "forgot"}:
+        if action not in {"register", "login", "forgot", "resend_verification"}:
             flash("Invalid request.", "danger")
             return redirect(url_for("form2"))
 
@@ -2720,7 +2814,40 @@ def form2():
             request.form.get("cf-turnstile-response", "").strip()
         ):
             flash("Please complete the security check and try again.", "warning")
-            return redirect(url_for("form2", next=action))
+            return redirect(url_for(
+                "form2",
+                next="login" if action == "resend_verification" else action,
+            ))
+
+        if action == "resend_verification":
+            email = request.form.get("email", "").strip().lower()
+            user = User.query.filter_by(email=email).first() if email else None
+            verification = (
+                EmailVerification.query.filter_by(user_id=user.id).first()
+                if user else None
+            )
+            if user and verification and verification.verified_at is None:
+                token = rotate_email_verification_token(user)
+                db.session.commit()
+                try:
+                    if not is_email_service_configured():
+                        raise RuntimeError("Transactional email is not configured")
+                    send_email_verification(
+                        user.email,
+                        user.full_name,
+                        f"{base_url}{url_for('confirm_email', token=token)}",
+                    )
+                except Exception:
+                    app.logger.exception(
+                        "Email confirmation resend failed user_id=%s", user.id
+                    )
+            flash(
+                "If this email belongs to an account that still needs confirmation, "
+                "we’ll send a fresh link. Check your inbox and Spam folder; if it "
+                "doesn’t arrive, contact support.",
+                "success",
+            )
+            return redirect(url_for("form2", next="login"))
 
         # ----------------- REGISTER -----------------
         if action == "register":
@@ -2768,6 +2895,10 @@ def form2():
                 flash("Name and email must be no longer than 100 characters.", "danger")
                 return redirect(url_for("form2", next="register"))
 
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+                flash("Enter a valid email address so we can send your confirmation link.", "danger")
+                return redirect(url_for("form2", next="register"))
+
             existing_user = User.query.filter_by(email=email).first()
 
             if existing_user:
@@ -2791,10 +2922,34 @@ def form2():
                 attach_referral(new_user, referral_key)
             elif passport_inviter_id:
                 attach_passport_invite(new_user, passport_inviter_id)
+            verification_token = rotate_email_verification_token(new_user)
             db.session.commit()
             session.pop("passport_invite_token", None)
 
-            flash("Account created successfully! Please login.", "success")
+            try:
+                if not is_email_service_configured():
+                    raise RuntimeError("Transactional email is not configured")
+                send_email_verification(
+                    new_user.email,
+                    new_user.full_name,
+                    f"{base_url}{url_for('confirm_email', token=verification_token)}",
+                )
+            except Exception:
+                app.logger.exception(
+                    "Email confirmation delivery failed user_id=%s", new_user.id
+                )
+                flash(
+                    "Your account was created, but we couldn’t send the confirmation "
+                    "email. Use ‘Resend confirmation email’ on the login screen, or "
+                    "contact support if it still doesn’t arrive.",
+                    "warning",
+                )
+            else:
+                flash(
+                    "Account created. Check your email and confirm your address "
+                    "before signing in.",
+                    "success",
+                )
             return redirect(
                 url_for("form2", referral_code=referral_code, next="login", country_code=country_code)
                 if referral_code else url_for("form2", next="login", country_code=country_code)
@@ -2816,6 +2971,14 @@ def form2():
             ).first()
 
             if user and bcrypt.check_password_hash(user.password_hash, password):
+                verification = EmailVerification.query.filter_by(user_id=user.id).first()
+                if verification and verification.verified_at is None:
+                    flash(
+                        "Confirm your email before signing in. Check your inbox, or "
+                        "use ‘Resend confirmation email’ below.",
+                        "warning",
+                    )
+                    return redirect(url_for("form2", next="login"))
                 login_user(user)
                 session.pop("control_center_user_id", None)
                 session.pop("control_center_authenticated_at", None)
@@ -3124,8 +3287,10 @@ def dashboard():
         })
     dashboard_art_options = (
         "img/dashboard/dashboard-1.jpg",
+        "img/dashboard/dashboard-2.jpg",
         "img/dashboard/dashboards-3.jpg",
         "img/dashboard/dashboard-4.jpg",
+        "img/pages/Wallet.jpeg",
     )
     dashboard_art = dashboard_art_options[
         (datetime.now(NAIROBI_TIMEZONE).timetuple().tm_yday - 1) % len(dashboard_art_options)
@@ -3240,7 +3405,9 @@ def initialize_paystack_payment():
     if amount_minor <= 0 or amount_minor > 99_999_999_999:
         return jsonify({"error": "This amount is outside Paystack’s supported range."}), 400
 
-    db.session.query(User.id).filter_by(id=current_user.id).with_for_update().first()
+    locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
+    if not locked_user or not locked_user.is_active:
+        return jsonify({"error": "This account is closed."}), 403
     existing_payment = Payment.query.filter_by(
         user_id=current_user.id,
         payment_type="wallet_deposit",
@@ -3542,7 +3709,9 @@ def create_paypal_order():
 
     # Serialize checkout creation per account so two rapid requests cannot create
     # two simultaneous pending orders for the same wallet.
-    db.session.query(User.id).filter_by(id=current_user.id).with_for_update().first()
+    locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
+    if not locked_user or not locked_user.is_active:
+        return jsonify({"error": "This account is closed."}), 403
     existing_payment = Payment.query.filter_by(
         user_id=current_user.id,
         payment_type="wallet_deposit",
@@ -3987,6 +4156,12 @@ def paypal_webhook():
 
 
 def start_stk_payment(payment_type="wallet_deposit", fixed_amount=None):
+    # Coordinate payment creation with account closure, which takes this same
+    # user-row lock before checking for outstanding transactions.
+    locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
+    if not locked_user or not locked_user.is_active:
+        return jsonify({"error": "This account is closed."}), 403
+
     if payment_type == "agent_program_fee" and current_user.country_code != "KE":
         return jsonify({
             "error": "Agent Program payments currently require a Kenyan M-PESA account."
@@ -4854,7 +5029,7 @@ def packages():
             ).first()
             if existing:
                 flash(f"{package['name']} is already active on your account.", "info")
-            elif not locked_user:
+            elif not locked_user or not locked_user.is_active:
                 abort(404)
             else:
                 voucher_requested = request.form.get("use_daily_voucher") == "yes"
@@ -4997,6 +5172,9 @@ def task_offer_capacity(offer):
 def submit_task(task_id):
     if not valid_csrf_request():
         abort(400)
+    locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
+    if not locked_user or not locked_user.is_active:
+        abort(403)
     offer = TaskOffer.query.filter_by(id=task_id, status="active").with_for_update().first()
     proof = request.form.get("proof", "").strip()
     if not offer:
@@ -5064,6 +5242,11 @@ def agent_program():
     if request.method == "POST":
         if not valid_csrf_request():
             abort(400)
+
+        locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
+        if not locked_user or not locked_user.is_active:
+            abort(403)
+        agent_application = AgentApplication.query.filter_by(user_id=locked_user.id).first()
 
         action = request.form.get("action", "apply").strip().lower()
         if action == "update_whatsapp":
@@ -5326,7 +5509,7 @@ def loans():
         # Serialize loan submissions with other wallet actions so concurrent
         # requests cannot use a stale balance or create duplicate pending loans.
         locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
-        if locked_user is None:
+        if locked_user is None or not locked_user.is_active:
             abort(404)
         wallet = wallet_summary_for_user(locked_user.id)
         qualifying_loan_deposit_balance = qualifying_loan_balance_for_wallet(wallet)
@@ -5494,7 +5677,7 @@ def withdrawals():
             # cannot spend the same available balance twice on databases that support row locks.
             locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
             wallet = wallet_summary_for_user(current_user.id)
-            if not locked_user:
+            if not locked_user or not locked_user.is_active:
                 abort(404)
             if amount > wallet["available_balance"]:
                 flash(
@@ -6228,6 +6411,12 @@ def update_task_offer_status(task_id):
 def review_task_submission(submission_id):
     if not valid_csrf_request():
         abort(400)
+    submission_lookup = db.session.get(TaskSubmission, submission_id)
+    if not submission_lookup:
+        abort(404)
+    locked_user = User.query.filter_by(id=submission_lookup.user_id).with_for_update().first()
+    if not locked_user:
+        abort(404)
     submission = db.session.get(TaskSubmission, submission_id, with_for_update=True)
     if not submission:
         abort(404)
@@ -6241,10 +6430,9 @@ def review_task_submission(submission_id):
         flash("Add a decline reason between 10 and 500 characters.", "danger")
     elif len(review_note) > 500:
         flash("Review notes must be 500 characters or fewer.", "danger")
+    elif not locked_user.is_active:
+        flash("This member account is closed. The task cannot be reviewed or credited.", "warning")
     else:
-        locked_user = User.query.filter_by(id=submission.user_id).with_for_update().first()
-        if not locked_user:
-            abort(404)
         submission.status = decision
         submission.review_note = review_note or None
         submission.reviewed_by = current_user.id
@@ -6388,12 +6576,16 @@ def review_agent_application(application_id):
     if not valid_csrf_request():
         abort(400)
 
-    application = AgentApplication.query.get_or_404(application_id)
+    application_lookup = AgentApplication.query.get_or_404(application_id)
+    application_user = User.query.filter_by(id=application_lookup.user_id).with_for_update().first()
+    application = AgentApplication.query.filter_by(id=application_id).with_for_update().first_or_404()
     decision = request.form.get("decision", "").strip().lower()
     admin_note = request.form.get("admin_note", "").strip()
     selected_status = request.args.get("status", "all")
 
-    if decision not in {"approved", "declined", "revoked"}:
+    if not application_user or not application_user.is_active:
+        flash("This member account is closed, so its agent access cannot be changed.", "warning")
+    elif decision not in {"approved", "declined", "revoked"}:
         flash("Choose approve, decline, or revoke to record a decision.", "danger")
     elif decision == "approved" and not (application.fee_paid_at or application.fee_waived_at):
         flash(f"The {format_user_money(AGENT_PROGRAM_FEE)} agent program fee must be paid or explicitly waived before approval.", "danger")
@@ -6437,13 +6629,17 @@ def waive_agent_application_fee(application_id):
     if not valid_csrf_request():
         abort(400)
 
+    application_lookup = AgentApplication.query.get_or_404(application_id)
+    application_user = User.query.filter_by(id=application_lookup.user_id).with_for_update().first()
     application = AgentApplication.query.filter_by(id=application_id).with_for_update().first_or_404()
     waiver_note = request.form.get("fee_waiver_note", "").strip()
     selected_status = request.args.get("status", "all")
     if selected_status not in {"all", "awaiting_payment", "pending", "approved", "declined", "revoked", "appeals"}:
         selected_status = "all"
 
-    if application.status != "awaiting_payment":
+    if not application_user or not application_user.is_active:
+        flash("This member account is closed, so its agent fee cannot be changed.", "warning")
+    elif application.status != "awaiting_payment":
         flash("Only applications awaiting payment can receive a fee waiver.", "warning")
     elif application.fee_paid_at or application.fee_waived_at:
         flash("This application already has a paid or waived program fee.", "warning")
@@ -6479,11 +6675,16 @@ def review_agent_appeal(appeal_id):
     if not valid_csrf_request():
         abort(400)
 
-    appeal = AgentAppeal.query.get_or_404(appeal_id)
+    appeal_lookup = AgentAppeal.query.get_or_404(appeal_id)
+    appeal_user_id = appeal_lookup.application.user_id
+    appeal_user = User.query.filter_by(id=appeal_user_id).with_for_update().first()
+    appeal = AgentAppeal.query.filter_by(id=appeal_id).with_for_update().first_or_404()
     decision = request.form.get("decision", "").strip().lower()
     review_note = request.form.get("review_note", "").strip()
 
-    if decision not in {"approved", "declined"}:
+    if not appeal_user or not appeal_user.is_active:
+        flash("This member account is closed, so its appeal cannot change account access.", "warning")
+    elif decision not in {"approved", "declined"}:
         flash("Choose approve or decline to record an appeal decision.", "danger")
     elif appeal.status != "pending":
         flash("Only pending appeals can be reviewed.", "warning")
@@ -6667,6 +6868,218 @@ def account_password_change_rate_key():
     return f"password-change:{user_id}:{get_client_ip()}"
 
 
+def account_closure_block_reason(user):
+    pending_withdrawal = (
+        WithdrawalRequest.query.filter(
+            WithdrawalRequest.user_id == user.id,
+            WithdrawalRequest.status.in_(("pending", "processing")),
+        )
+        .with_for_update()
+        .first()
+    )
+    if pending_withdrawal:
+        return "A withdrawal is still being processed. Contact support after it is resolved."
+
+    open_loan = (
+        LoanRequest.query.filter(
+            LoanRequest.user_id == user.id,
+            LoanRequest.status.in_(("pending", "approved")),
+        )
+        .with_for_update()
+        .first()
+    )
+    if open_loan:
+        return "A loan request or approved loan is still open. Contact support to resolve it before closing your account."
+
+    open_agent_application = AgentApplication.query.filter(
+        AgentApplication.user_id == user.id,
+        AgentApplication.status.in_(("awaiting_payment", "pending")),
+    ).with_for_update().first()
+    if open_agent_application:
+        return "Your agent application is still being processed. Contact support before closing your account."
+
+    pending_task = TaskSubmission.query.filter_by(
+        user_id=user.id,
+        status="pending",
+    ).with_for_update().first()
+    if pending_task:
+        return "A task submission is still awaiting review. Wait for the review or contact support before closing your account."
+
+    wallet = wallet_summary_for_user(user.id)
+    if wallet["account_balance"] > 0:
+        if wallet["account_balance"] < min(WITHDRAWAL_PACKAGES):
+            return (
+                f"Your wallet still has {format_user_money(wallet['account_balance'])}, "
+                f"below the smallest listed withdrawal package ({format_user_money(min(WITHDRAWAL_PACKAGES))}). "
+                "Contact support to settle the remaining balance before closing your account."
+            )
+        return (
+            f"Your wallet still has {format_user_money(wallet['account_balance'])}. "
+            "Withdraw your available funds before closing your account. If the listed withdrawal packages leave a remainder, contact support to settle it."
+        )
+    return None
+
+
+@app.route("/account-settings/close", methods=["POST"])
+@login_required
+@limiter.limit("3 per hour", key_func=account_password_change_rate_key, methods=["POST"])
+@limiter.limit("10 per hour", key_func=get_client_ip, methods=["POST"])
+def close_account():
+    if not valid_csrf_request():
+        abort(400)
+
+    current_password = request.form.get("current_password", "")
+    confirmation = request.form.get("confirmation", "").strip()
+    if not current_password or not bcrypt.check_password_hash(current_user.password_hash, current_password):
+        log_security_event("account_closure_failed", current_user.email, "invalid_password")
+        flash("Your password was not accepted. Your account is still open.", "danger")
+        return redirect(url_for("account_settings"))
+    if confirmation != "DELETE":
+        flash('Type DELETE exactly to confirm account closure.', "danger")
+        return redirect(url_for("account_settings"))
+
+    user_id = current_user.id
+    locked_user = User.query.filter_by(id=user_id).with_for_update().first()
+    if not locked_user or not locked_user.is_active:
+        logout_user()
+        session.clear()
+        session["_remember"] = "clear"
+        return redirect(url_for("form2", next="login"))
+
+    # Payment callbacks lock the payment before touching referral rows. Use the
+    # same order here so closure cannot deadlock with a callback in progress.
+    pending_payment = (
+        Payment.query.filter_by(user_id=user_id, status="pending")
+        .with_for_update()
+        .first()
+    )
+    if pending_payment:
+        db.session.rollback()
+        flash(
+            "An account payment is still awaiting confirmation. Wait for it to finish or contact support before closing your account.",
+            "warning",
+        )
+        return redirect(url_for("account_settings"))
+
+    # Close this account's pending referral opportunities under row locks before
+    # checking balances. A simultaneous referred-member deposit either finishes
+    # first and appears in the balance check, or sees a closed referral.
+    Referral.query.filter(
+        db.or_(
+            Referral.referrer_user_id == user_id,
+            db.and_(Referral.referred_user_id == user_id, Referral.status != "rewarded"),
+        )
+    ).update({Referral.status: "closed"}, synchronize_session=False)
+
+    blocker = account_closure_block_reason(locked_user)
+    if blocker:
+        db.session.rollback()
+        flash(blocker, "warning")
+        return redirect(url_for("account_settings"))
+
+    closed_at = utc_now_naive()
+    try:
+        # Preserve financial ledgers and their internal account links, while
+        # removing profile data and credentials that directly identify the user.
+        Payment.query.filter_by(user_id=user_id).update({
+            Payment.phone: "",
+            Payment.response_description: None,
+            Payment.result_description: None,
+            Payment.raw_request: None,
+            Payment.raw_callback: None,
+        }, synchronize_session=False)
+        WithdrawalRequest.query.filter_by(user_id=user_id).update({
+            WithdrawalRequest.phone: "",
+            WithdrawalRequest.payout_details: "",
+            WithdrawalRequest.admin_note: None,
+        }, synchronize_session=False)
+        LoanRequest.query.filter_by(user_id=user_id).update({
+            LoanRequest.phone: "",
+            LoanRequest.purpose: "closed",
+            LoanRequest.admin_note: None,
+        }, synchronize_session=False)
+        TaskSubmission.query.filter_by(user_id=user_id).update({
+            TaskSubmission.proof: "[removed on account closure]",
+            TaskSubmission.review_note: None,
+        }, synchronize_session=False)
+
+        application_ids = [row.id for row in AgentApplication.query.filter_by(user_id=user_id).all()]
+        if application_ids:
+            AgentAppeal.query.filter(
+                AgentAppeal.application_id.in_(application_ids)
+            ).delete(synchronize_session=False)
+            AgentApplication.query.filter(
+                AgentApplication.id.in_(application_ids)
+            ).update({
+                AgentApplication.phone: "",
+                AgentApplication.whatsapp_phone: None,
+                AgentApplication.whatsapp_contact_consent_at: None,
+                AgentApplication.location: "",
+                AgentApplication.admin_note: None,
+                AgentApplication.fee_waiver_note: None,
+            }, synchronize_session=False)
+
+        # Remove API credentials, authentication links, and private user content.
+        api_key_ids = [key_id for (key_id,) in db.session.query(APIKey.id).filter_by(user_id=user_id).all()]
+        if api_key_ids:
+            Referral.query.filter(Referral.referral_code_id.in_(api_key_ids)).update(
+                {Referral.referral_code_id: None}, synchronize_session=False
+            )
+        EmailVerification.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+        ActiveSession.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+        UserRole.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+        AdminMFA.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+        OAuthIdentity.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+        APIKey.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+        AnalysisHistory.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+
+        # Drop this account's identity from staff/reviewer attribution columns.
+        WithdrawalRequest.query.filter_by(reviewed_by=user_id).update(
+            {WithdrawalRequest.reviewed_by: None}, synchronize_session=False
+        )
+        LoanRequest.query.filter_by(reviewed_by=user_id).update(
+            {LoanRequest.reviewed_by: None}, synchronize_session=False
+        )
+        AgentApplication.query.filter(
+            db.or_(AgentApplication.reviewed_by == user_id, AgentApplication.fee_waived_by == user_id)
+        ).update({
+            AgentApplication.reviewed_by: None,
+            AgentApplication.fee_waived_by: None,
+        }, synchronize_session=False)
+        AgentAppeal.query.filter_by(reviewed_by=user_id).update(
+            {AgentAppeal.reviewed_by: None}, synchronize_session=False
+        )
+        TaskSubmission.query.filter_by(reviewed_by=user_id).update(
+            {TaskSubmission.reviewed_by: None}, synchronize_session=False
+        )
+        TaskOffer.query.filter_by(created_by=user_id).update(
+            {TaskOffer.created_by: None}, synchronize_session=False
+        )
+
+        locked_user.full_name = f"Closed member {user_id}"
+        locked_user.email = f"closed-{user_id}@deleted.invalid"
+        locked_user.password_hash = social_password_hash()
+        locked_user.country_code = None
+        locked_user.reset_token = None
+        locked_user.deleted_at = closed_at
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("account_closure_failed user_id=%s", user_id)
+        flash("We could not close your account right now. Please try again or contact support.", "danger")
+        return redirect(url_for("account_settings"))
+
+    logout_user()
+    session.clear()
+    session["_remember"] = "clear"
+    app.logger.info("account_closed user_id=%s", user_id)
+    flash(
+        "Your account has been closed. Financial and transaction records may be retained in de-identified form where needed for accounting, disputes, outstanding obligations, or legal requirements.",
+        "success",
+    )
+    return redirect(url_for("form2", next="login"))
+
+
 @app.route("/account-settings", methods=["GET", "POST"])
 @login_required
 @limiter.limit("5 per hour", key_func=account_password_change_rate_key, methods=["POST"])
@@ -6765,6 +7178,40 @@ def logout():
     session.pop("_flashes", None)
     return redirect(url_for("form2"))
 
+# ----------------- EMAIL CONFIRMATION -----------------
+@app.route("/confirm-email/<token>", methods=["GET", "POST"])
+@limiter.limit("5 per hour", key_func=email_verification_rate_key, methods=["POST"])
+@limiter.limit("20 per hour", key_func=get_client_ip, methods=["POST"])
+def confirm_email(token):
+    if request.method == "POST":
+        if not valid_csrf_request():
+            abort(400)
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        verification = EmailVerification.query.filter_by(token_hash=token_hash).first()
+        now = utc_now_naive()
+        if (
+            not verification
+            or verification.verified_at is not None
+            or verification.expires_at <= now
+        ):
+            flash(
+                "That confirmation link is invalid or expired. Sign in and request a fresh email confirmation link.",
+                "warning",
+            )
+            return redirect(url_for("form2", next="login"))
+
+        verification.verified_at = now
+        verification.token_hash = None
+        db.session.commit()
+        flash("Email confirmed. You can now sign in.", "success")
+        return redirect(url_for("form2", next="login"))
+
+    response = make_response(render_template("email_confirmation.html"))
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
 # ----------------- RESET PASSWORD -----------------
 @app.route("/reset/<token>", methods=["GET", "POST"])
 @limiter.limit("5 per hour", key_func=password_reset_rate_key, methods=["POST"])
@@ -6805,6 +7252,7 @@ def reset(token):
 
         user.password_hash = hashed
         user.reset_token = None
+        mark_email_verified(user)
         db.session.commit()
 
         flash("Password updated successfully!", "success")

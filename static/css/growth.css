@@ -1556,6 +1556,51 @@
     line-height: 1.5;
 }
 
+.account-closure-card {
+    grid-column: 1 / -1;
+    border-color: color-mix(in srgb, var(--red) 34%, var(--line));
+}
+
+.account-closure-card .eyebrow {
+    margin: 0 0 7px;
+    color: var(--red);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.account-closure-card > p:not(.eyebrow) {
+    max-width: 850px;
+}
+
+.account-closure-form {
+    max-width: 520px;
+    margin-top: 18px;
+}
+
+.account-closure-form input {
+    color: var(--ink);
+}
+
+.account-closure-button {
+    min-height: 42px;
+    margin-top: 5px;
+    padding: 0 15px;
+    border: 1px solid var(--red);
+    border-radius: 9px;
+    background: var(--red-soft);
+    color: var(--red);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+}
+
+.account-closure-button:hover {
+    filter: brightness(.96);
+}
+
 .password-change-form button {
     width: 100%;
 }

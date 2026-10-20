@@ -108,6 +108,23 @@ function showMobileHome() {
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function resendEmailVerification() {
+    const emailInput = document.querySelector("#loginSection input[name='email']");
+    const passwordField = document.querySelector("#loginSection input[name='password']");
+    const actionField = document.getElementById("formAction");
+    passwordField.required = false;
+    passwordField.disabled = true;
+    actionField.value = "resend_verification";
+    if (!authForm.reportValidity()) {
+        passwordField.disabled = false;
+        passwordField.required = true;
+        actionField.value = "login";
+        emailInput.focus();
+        return;
+    }
+    authForm.requestSubmit();
+}
+
 function setReferralMessage(message, type) {
     if (!referralMessage) return;
     referralMessage.textContent = message;

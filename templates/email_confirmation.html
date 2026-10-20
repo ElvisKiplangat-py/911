@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Confirm your email | Sky View Agency</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/public.css', v='20261021-email-confirmation') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
+</head>
+<body>
+    <main class="public-shell">
+        <nav class="public-nav" aria-label="Sky View Agency navigation">
+            <a class="brand-mark" href="{{ url_for('form2') }}" aria-label="Sky View Agency home">
+                <span class="brand-emblem-window brand-emblem-window--nav" aria-hidden="true"><img src="{{ url_for('static', filename='logo.jpeg', v='20261021') }}" alt=""></span>
+                <strong>Sky View Agency</strong>
+            </a>
+        </nav>
+        <section class="public-hero">
+            <p class="eyebrow">Account security</p>
+            <h1>Confirm your email address</h1>
+            <p>Confirming your email helps protect your account and makes sure we can reach you about account access.</p>
+        </section>
+        <section class="public-panel" style="max-width:620px;margin:16px auto 0;width:100%">
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" style="padding:12px 20px;border:0;border-radius:8px;background:#6965e8;color:white;font-weight:700;cursor:pointer">Confirm email</button>
+            </form>
+            <p style="margin:14px 0 0;color:#828398;font-size:12px;line-height:1.6">This link expires in 24 hours. If you did not create this account, ignore this message.</p>
+            <p style="margin:14px 0 0;font-size:12px"><a href="{{ url_for('form2', next='login') }}" style="color:#6965e8;font-weight:700">Return to login</a></p>
+        </section>
+        {% include 'site_footer.html' %}
+    </main>
+</body>
+</html>

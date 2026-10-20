@@ -3,7 +3,7 @@
 {% block title %}Account Settings{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261021-account-closure') }}">
 {% endblock %}
 
 {% block page_title %}Account Settings{% endblock %}
@@ -97,6 +97,22 @@
                 </div>
                 <span>{{ 'On' if has_agent_role else 'Off' }}</span>
             </div>
+        </article>
+
+        <article class="settings-card account-closure-card">
+            <p class="eyebrow">Permanent action</p>
+            <h3>Delete your account</h3>
+            <p>Closing your account removes your sign-in access and profile identifiers. To protect your balance and unresolved requests, you must first withdraw available funds and resolve pending payments, withdrawals, loans, agent applications, and task reviews. Contact support if the listed withdrawal packages leave a balance you cannot withdraw.</p>
+            <p>Payment and wallet records may be kept in de-identified form where needed for accounting, disputes, outstanding obligations, or legal requirements. This action cannot be undone.</p>
+            <form class="password-change-form account-closure-form" method="post" action="{{ url_for('close_account') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="closure-current-password">Current Password</label>
+                <input id="closure-current-password" type="password" name="current_password" autocomplete="current-password" required>
+                <p class="password-change-hint">Google sign-in users who have not set a password can <a href="{{ url_for('form2', next='forgot') }}">request a password reset</a> first.</p>
+                <label for="closure-confirmation">Type DELETE to confirm</label>
+                <input id="closure-confirmation" type="text" name="confirmation" autocomplete="off" required>
+                <button class="account-closure-button" type="submit">Close and delete account</button>
+            </form>
         </article>
     </div>
 </section>
