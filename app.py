@@ -1288,6 +1288,23 @@ def paypal_amount_for_kes(amount, rate=None):
     return (Decimal(amount) / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+def paypal_order_age(order, payment):
+    created_at = order.get("create_time") if isinstance(order, dict) else None
+    parsed_created_at = None
+    if isinstance(created_at, str):
+        try:
+            parsed_created_at = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+        except ValueError:
+            parsed_created_at = None
+    if parsed_created_at is None:
+        parsed_created_at = payment.created_at
+    if parsed_created_at is None:
+        return None
+    if parsed_created_at.tzinfo is None:
+        parsed_created_at = parsed_created_at.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) - parsed_created_at.astimezone(timezone.utc)
+
+
 def get_paypal_access_token():
     client_id = app.config.get("PAYPAL_CLIENT_ID")
     client_secret = app.config.get("PAYPAL_CLIENT_SECRET")
@@ -3210,29 +3227,162 @@ def create_paypal_order():
         status="pending",
     ).order_by(Payment.created_at.desc()).first()
     if existing_payment:
-        stored_links = (existing_payment.raw_request or {}).get("links", [])
-        existing_approval_url = next((
+        stored_response = existing_payment.raw_request if isinstance(existing_payment.raw_request, dict) else {}
+        stored_links = stored_response.get("links") or []
+        stored_approval_url = next((
             link.get("href") for link in stored_links
             if isinstance(link, dict)
             and link.get("rel") in {"approve", "payer-action"}
             and isinstance(link.get("href"), str)
             and link["href"].startswith("https://")
         ), None)
-        if existing_approval_url:
-            if form_submission:
-                return redirect(existing_approval_url, code=303)
+        existing_order = None
+        order_not_found = False
+        if existing_payment.checkout_request_id:
+            try:
+                existing_order = paypal_json_request(
+                    "GET",
+                    f"/v2/checkout/orders/{existing_payment.checkout_request_id}",
+                )
+            except RuntimeError as exc:
+                provider_error = exc.__cause__
+                if isinstance(provider_error, urllib_error.HTTPError) and provider_error.code == 404:
+                    order_not_found = True
+                else:
+                    return jsonify({
+                        "error": "We could not confirm the status of your existing PayPal checkout. Please wait and try again, or contact support before starting another payment.",
+                        "pending": True,
+                    }), 502
+
+        if order_not_found:
+            existing_payment.status = "failed"
+            existing_payment.response_description = "PayPal could not find the old checkout order. No wallet credit was applied."
+            db.session.commit()
+        elif existing_order:
+            if existing_order.get("id") != existing_payment.checkout_request_id:
+                app.logger.error("PayPal existing order id mismatch payment_id=%s", existing_payment.id)
+                return jsonify({
+                    "error": "PayPal returned a different order than the one saved for this deposit. Contact support before paying again.",
+                    "pending": True,
+                }), 409
+            order_status = existing_order.get("status")
+            if order_status == "COMPLETED":
+                capture_id, _ = finalize_paypal_capture(existing_payment, existing_order)
+                if not capture_id:
+                    app.logger.error("PayPal existing order validation failed payment_id=%s", existing_payment.id)
+                    return jsonify({
+                        "error": "PayPal reports this order as completed, but its details do not match the deposit. Contact support before paying again.",
+                        "pending": True,
+                    }), 409
+                if form_submission:
+                    return redirect(url_for("payment_success", payment_id=existing_payment.id), code=303)
+                return jsonify({
+                    "success": True,
+                    "payment_id": existing_payment.id,
+                    "redirect_url": url_for("payment_success", payment_id=existing_payment.id),
+                    "message": "Your existing PayPal payment has been confirmed.",
+                })
+
+            if order_status == "APPROVED":
+                try:
+                    capture_result = paypal_json_request(
+                        "POST",
+                        f"/v2/checkout/orders/{existing_payment.checkout_request_id}/capture",
+                        {},
+                        request_id=f"sva-paypal-capture-{existing_payment.id}",
+                    )
+                except RuntimeError:
+                    return jsonify({
+                        "error": "PayPal has approved the existing payment and is still processing it. Do not pay again; check again shortly or contact support.",
+                        "pending": True,
+                    }), 502
+                capture_id, _ = finalize_paypal_capture(existing_payment, capture_result)
+                if capture_id:
+                    if form_submission:
+                        return redirect(url_for("payment_success", payment_id=existing_payment.id), code=303)
+                    return jsonify({
+                        "success": True,
+                        "payment_id": existing_payment.id,
+                        "redirect_url": url_for("payment_success", payment_id=existing_payment.id),
+                        "message": "Your existing PayPal payment has been confirmed.",
+                    })
+                if capture_result.get("status") in {"PENDING", "APPROVED", "CREATED"}:
+                    return jsonify({
+                        "error": "PayPal is still processing the approved payment. Do not pay again; check again shortly.",
+                        "pending": True,
+                    }), 202
+                if capture_result.get("status") in {"DECLINED", "VOIDED"}:
+                    existing_payment.status = "failed"
+                    existing_payment.response_description = "PayPal did not capture the approved order. No wallet credit was applied."
+                    db.session.commit()
+                    order_status = "VOIDED"
+                else:
+                    return jsonify({
+                        "error": "PayPal has not confirmed the approved payment. Contact support before starting another payment.",
+                        "pending": True,
+                    }), 409
+
+            # PayPal's standard order window is three hours. Reuse an approval
+            # link only after checking the provider's current order status.
+            order_age = paypal_order_age(existing_order, existing_payment)
+            if order_status == "VOIDED" or (
+                order_status in {"CREATED", "PAYER_ACTION_REQUIRED"}
+                and order_age is not None
+                and order_age >= timedelta(hours=3)
+            ):
+                existing_payment.status = "failed"
+                existing_payment.response_description = "PayPal checkout expired before payment completed. No wallet credit was applied."
+                db.session.commit()
+                app.logger.info(
+                    "PayPal stale checkout closed payment_id=%s status=%s age_seconds=%s",
+                    existing_payment.id,
+                    order_status,
+                    int(order_age.total_seconds()) if order_age is not None else "unknown",
+                )
+            elif order_status in {"CREATED", "PAYER_ACTION_REQUIRED"}:
+                existing_approval_url = next((
+                    link.get("href") for link in (existing_order.get("links") or [])
+                    if isinstance(link, dict)
+                    and link.get("rel") in {"approve", "payer-action"}
+                    and isinstance(link.get("href"), str)
+                    and link["href"].startswith("https://")
+                ), None) or stored_approval_url
+                if existing_approval_url:
+                    if form_submission:
+                        return redirect(existing_approval_url, code=303)
+                    return jsonify({
+                        "payment_id": existing_payment.id,
+                        "approval_url": existing_approval_url,
+                        "amount_kes": existing_payment.amount,
+                        "amount_usd": f"{Decimal(existing_payment.provider_amount):.2f}",
+                        "currency": existing_payment.provider_currency,
+                        "message": "Resuming your active PayPal checkout.",
+                    })
+                return jsonify({
+                    "error": "Your PayPal order is still active but has no checkout link. Contact support before paying again.",
+                    "pending": True,
+                }), 409
+            else:
+                return jsonify({
+                    "error": "PayPal returned an unexpected status for your existing checkout. Contact support before paying again.",
+                    "pending": True,
+                }), 409
+        elif existing_payment.checkout_request_id:
             return jsonify({
-                "payment_id": existing_payment.id,
-                "approval_url": existing_approval_url,
-                "amount_kes": existing_payment.amount,
-                "amount_usd": f"{Decimal(existing_payment.provider_amount):.2f}",
-                "currency": existing_payment.provider_currency,
-                "message": "Resuming your existing PayPal checkout.",
-            })
-        return jsonify({
-            "error": "A PayPal checkout is already being prepared for your account. Wait a moment, then try again.",
-            "pending": True,
-        }), 409
+                "error": "We could not read the status of your existing PayPal order. Please contact support before starting another payment.",
+                "pending": True,
+            }), 502
+        else:
+            preparation_age = paypal_order_age({}, existing_payment)
+            if preparation_age is not None and preparation_age >= timedelta(hours=3):
+                existing_payment.status = "failed"
+                existing_payment.response_description = "PayPal checkout preparation expired before an order was saved. No wallet credit was applied."
+                db.session.commit()
+            else:
+                return jsonify({
+                    "error": "A PayPal checkout is still being prepared for your account. Wait a moment, then try again.",
+                    "pending": True,
+                }), 409
 
     payment = Payment(
         user_id=current_user.id,
