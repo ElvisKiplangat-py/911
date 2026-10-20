@@ -15,11 +15,11 @@ const referralOAuthLinks = document.querySelectorAll('a.google-signin[href*="sec
 const visualMessages = {
     register: {
         title: "Create your Sky View Agency wallet.",
-        text: "Register to monitor deposits, cashback eligibility, and account activity from one clean dashboard."
+        text: ""
     },
     login: {
         title: "Welcome back to your wallet.",
-        text: "Login to review claimable cashback, deposit progress, and recent account activity."
+        text: ""
     },
     forgot: {
         title: "Recover access securely.",
@@ -97,6 +97,7 @@ if (turnstileEnabled) {
     const message = visualMessages[section] || visualMessages.register;
     visualTitle.textContent = message.title;
     visualText.textContent = message.text;
+    visualText.hidden = !message.text;
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -105,6 +106,7 @@ function showMobileHome() {
     authShell.classList.add("auth-shell--mobile-home");
     visualTitle.textContent = "Claim cashback with a clear deposit wallet.";
     visualText.textContent = "Track claimable cashback, required deposits, and wallet balance from one simple account.";
+    visualText.hidden = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
