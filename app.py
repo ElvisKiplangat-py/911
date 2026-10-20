@@ -290,6 +290,7 @@ app.config["SUPPORT_HOURS"] = env_first("SUPPORT_HOURS", default="Monday to Frid
 app.config["POLICY_LAST_UPDATED"] = env_first("POLICY_LAST_UPDATED", default="July 8, 2026")
 app.config["ADMIN_EMAILS"] = env_first("ADMIN_EMAILS", default="")
 app.config["TRUST_CLOUDFLARE_IP_HEADER"] = env_bool("TRUST_CLOUDFLARE_IP_HEADER", default=False)
+app.config["CLOUDFLARE_ORIGIN_TOKEN"] = env_first("CLOUDFLARE_ORIGIN_TOKEN", default="")
 app.config["COUNTRY_LOCATION_ENFORCEMENT"] = env_bool(
     "COUNTRY_LOCATION_ENFORCEMENT",
     default=is_production,
@@ -303,7 +304,7 @@ app.config["ADMIN_SESSION_MAX_AGE"] = 30 * 60
 
 
 def get_client_ip():
-    if app.config["TRUST_CLOUDFLARE_IP_HEADER"]:
+    if app.config["TRUST_CLOUDFLARE_IP_HEADER"] and trusted_cloudflare_request():
         cloudflare_ip = request.headers.get("CF-Connecting-IP", "").strip()
         if cloudflare_ip:
             try:
@@ -313,9 +314,18 @@ def get_client_ip():
     return get_remote_address()
 
 
+def trusted_cloudflare_request():
+    expected = app.config.get("CLOUDFLARE_ORIGIN_TOKEN", "")
+    supplied = request.headers.get("X-SVA-Origin-Token", "")
+    return bool(expected and supplied and secrets.compare_digest(expected, supplied))
+
+
 def detected_country_code():
     """Return Cloudflare's country only when its proxy headers are configured as trusted."""
-    if not app.config.get("TRUST_CLOUDFLARE_IP_HEADER"):
+    if (
+        not app.config.get("TRUST_CLOUDFLARE_IP_HEADER")
+        or not trusted_cloudflare_request()
+    ):
         return None
     country_code = request.headers.get("CF-IPCountry", "").strip().upper()
     return country_code if country_code in COUNTRY_NAME_BY_CODE else None
@@ -414,8 +424,17 @@ if (
 ):
     raise RuntimeError(
         "Production country verification requires Cloudflare proxy headers. "
-        "Enable Cloudflare IP Geolocation, restrict the origin to Cloudflare IPs, "
+        "Enable Cloudflare IP Geolocation, configure the origin-token transform rule, "
         "then set TRUST_CLOUDFLARE_IP_HEADER=true."
+    )
+if (
+    is_production
+    and app.config["COUNTRY_LOCATION_ENFORCEMENT"]
+    and len(app.config["CLOUDFLARE_ORIGIN_TOKEN"]) < 32
+):
+    raise RuntimeError(
+        "Production country verification requires CLOUDFLARE_ORIGIN_TOKEN with at least 32 characters. "
+        "Set the same value in Railway and a Cloudflare request-header transform rule."
     )
 if (
     app.config["MPESA_ENABLED"]
@@ -571,7 +590,13 @@ login_manager.login_view = "form2"
 
 
 @app.before_request
-def require_member_country():
+def require_cloudflare_origin_and_member_country():
+    if (
+        is_production
+        and app.config["COUNTRY_LOCATION_ENFORCEMENT"]
+        and not trusted_cloudflare_request()
+    ):
+        abort(403)
     if (
         current_user.is_authenticated
         and not current_user.country_code
