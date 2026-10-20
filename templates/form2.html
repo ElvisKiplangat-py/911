@@ -181,7 +181,7 @@
                 </div>
 
                 <div class="auth-legal">
-                    <p>Task rewards follow the listed requirements. Loan applications require successful deposits of at least {{ 'KES 7,000' if visitor_country_code == 'KE' else ('USD ' ~ ('%.2f'|format(7000 / (kes_per_usd_display|float))) if usd_display_ready else 'the displayed deposit threshold') }}.</p>
+                    <p>Task rewards follow the listed requirements. Loan request limits depend on your successful deposit band and are shown in your account currency on the Loans page.</p>
                     <nav aria-label="Legal links">
                         <a href="{{ url_for('terms') }}">Terms</a>
                         <a href="{{ url_for('privacy') }}">Privacy</a>

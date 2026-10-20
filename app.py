@@ -8,7 +8,7 @@ import struct
 import re
 import ipaddress
 import html
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_HALF_UP, ROUND_UP
 from collections import defaultdict
 from threading import Lock
 from functools import wraps
@@ -503,7 +503,7 @@ def currency_kes_per_usd():
     return rate if rate.is_finite() and rate > 0 else None
 
 
-def user_currency_amount(value, user=None):
+def user_currency_amount(value, user=None, rounding=ROUND_HALF_UP):
     """Convert a KES ledger amount into the signed-in member's display currency."""
     try:
         amount = Decimal(str(value or 0))
@@ -514,7 +514,7 @@ def user_currency_amount(value, user=None):
     rate = currency_kes_per_usd()
     if rate is None:
         return None
-    return (amount / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return (amount / rate).quantize(Decimal("0.01"), rounding=rounding)
 
 
 @app.template_filter("money")
@@ -526,6 +526,32 @@ def format_user_money(value):
     if currency == "KES":
         return f"KES {converted:,.0f}"
     return f"USD {converted:,.2f}"
+
+
+def format_loan_limit(value):
+    """Display a loan cap without rounding its USD input ceiling above the cap."""
+    currency = current_currency_code()
+    converted = user_currency_amount(value, rounding=ROUND_DOWN)
+    if converted is None:
+        return "USD —"
+    if currency == "KES":
+        return f"KES {converted:,.0f}"
+    return f"USD {converted:,.2f}"
+
+
+def format_loan_deposit_threshold(value):
+    """Round USD deposit thresholds and funding gaps up to a cent."""
+    currency = current_currency_code()
+    converted = user_currency_amount(value, rounding=ROUND_UP)
+    if converted is None:
+        return "USD —"
+    if currency == "KES":
+        return f"KES {converted:,.0f}"
+    return f"USD {converted:,.2f}"
+
+
+app.add_template_filter(format_loan_limit, "loan_limit")
+app.add_template_filter(format_loan_deposit_threshold, "loan_deposit_threshold")
 
 
 def parse_user_amount_to_kes(raw_value, *, allow_decimals=False):
@@ -1512,6 +1538,19 @@ def normalize_mpesa_phone(phone):
     if digits.startswith("7") and len(digits) == 9:
         return f"254{digits}"
     raise ValueError("Enter a Valid phone number like 07XXXXXXXX or 2547XXXXXXXX.")
+
+
+def normalize_loan_contact_phone(phone, country_code):
+    if country_code == "KE":
+        return normalize_mpesa_phone(phone)
+
+    raw_phone = (phone or "").strip()
+    if not re.fullmatch(r"\+[0-9().\s-]+", raw_phone):
+        raise ValueError("Enter a valid phone number with + and your country calling code.")
+    digits = re.sub(r"[^0-9]", "", raw_phone)
+    if not 8 <= len(digits) <= 15:
+        raise ValueError("Enter a valid phone number with + and your country calling code.")
+    return digits
 
 
 def normalize_kenyan_whatsapp_phone(phone):
@@ -2719,10 +2758,28 @@ def validate_referral_code():
 CLAIMABLE_CASHBACK = 5500
 DEPOSIT_REQUIREMENT_RATE = 0.40
 MINIMUM_WALLET_DEPOSIT = 500
-MINIMUM_LOAN_DEPOSIT = 7000
+LOAN_DEPOSIT_BANDS = (
+    {"deposit_minimum": 7000, "maximum_loan": 15500},
+    {"deposit_minimum": 10000, "maximum_loan": 20000},
+    {"deposit_minimum": 15000, "maximum_loan": 30000},
+)
+MINIMUM_LOAN_DEPOSIT = LOAN_DEPOSIT_BANDS[0]["deposit_minimum"]
 AGENT_PROGRAM_FEE = 5000
 WITHDRAWAL_PACKAGES = (5500, 7500, 10000, 15000, 20000, 25000, 30000, 35000)
 WITHDRAWAL_REVIEW_HOURS = 12
+
+
+def qualifying_loan_balance_for_wallet(wallet):
+    """Count only successful deposits still covered by available wallet funds."""
+    return min(int(wallet["deposit_balance"]), int(wallet["available_balance"]))
+
+
+def maximum_loan_for_deposit_balance(deposit_balance):
+    """Return the highest loan cap unlocked by the member's qualifying deposits."""
+    for band in reversed(LOAN_DEPOSIT_BANDS):
+        if deposit_balance >= band["deposit_minimum"]:
+            return band["maximum_loan"]
+    return 0
 
 
 def wallet_summary_for_user(user_id):
@@ -4165,8 +4222,8 @@ SUPPORT_GUIDED_RESPONSES = {
         "Open Agent Program to check your application, and Referral Code if you already have agent access."
     ),
     "loans": (
-        "Open Loans to apply. Eligibility requires at least KES 7,000 in successful wallet deposits; the USD display uses the configured exchange rate. Other wallet credits do not count toward this deposit requirement.\n"
-        "Your application status and any review note appear on the Loans page."
+        "Open Loans to see your current request cap. The KES deposit bands are: KES 7,000 supports requests up to KES 15,500; KES 10,000 supports up to KES 20,000; and KES 15,000 or more supports up to KES 30,000. USD accounts see converted amounts using the configured exchange rate.\n"
+        "Only successful deposits, limited by your available wallet balance, count toward a band. Other wallet credits do not count. Your application status and any review note appear on the Loans page."
     ),
     "account": (
         "Use the login page’s Forgot password link to request a reset email. Check your inbox and spam folder. Use Account Settings to manage the profile options available to you.\n"
@@ -4218,6 +4275,23 @@ def support_follow_up_replies(topic):
 
 def support_guided_responses_for_country(country_code):
     responses = dict(SUPPORT_GUIDED_RESPONSES)
+    if country_code != "KE" and currency_kes_per_usd() is None:
+        responses["loans"] = (
+            "Open Loans to see your deposit band and maximum request in USD. The USD conversion is "
+            "currently unavailable, so loan amounts cannot be displayed until the exchange rate is restored. "
+            "Only successful deposits, limited by your available wallet balance, count toward a band."
+        )
+    else:
+        responses["loans"] = (
+            "Open Loans to see your current request cap. Deposit balances of "
+            f"{format_loan_deposit_threshold(7000)} to below {format_loan_deposit_threshold(10000)} "
+            f"support requests up to {format_loan_limit(15500)}; from "
+            f"{format_loan_deposit_threshold(10000)} to below {format_loan_deposit_threshold(15000)} "
+            f"supports up to {format_loan_limit(20000)}; and from "
+            f"{format_loan_deposit_threshold(15000)} or more supports up to {format_loan_limit(30000)}. "
+            "Only successful deposits, limited by your available wallet balance, count toward a band. "
+            "Other wallet credits do not count. Your status and review note appear on the Loans page."
+        )
     if country_code != "KE":
         responses["withdrawals"] = (
             "Open Withdrawals and choose one of the listed amounts. Enter the email linked to your PayPal account. "
@@ -4230,7 +4304,7 @@ def support_guided_responses_for_country(country_code):
 SUPPORT_GEMINI_SYSTEM_INSTRUCTION = """
 You are the Sky View Agency website support assistant. Answer only questions about using this website and its services. You cannot access a member’s account, transactions, application status, or payment provider records. Never claim that you checked a user’s account or a specific payment, loan, task, referral, or withdrawal status.
 
-Website facts: deposits are made from Deposit using a payment method shown for the member’s country and wallets are credited after provider confirmation. Loan eligibility requires at least KES 7,000 in successful wallet deposits; the USD display uses the configured exchange rate. Other wallet credits do not count toward that deposit requirement. Loan requests are reviewed in the Control Center and their status appears on the Loans page. Withdrawal instructions depend on the member’s country and the options shown on the Withdrawals page; an administrator reviews requests, pending funds are reserved, and the site aims to process within 12 hours. Task rewards are credited after submitted work is verified against the listed requirements. Only approved agents can share referral codes; referral rewards require the invited member’s first successful deposit. Password reset starts from the login page; profile options are in Account Settings.
+Website facts: deposits are made from Deposit using a payment method shown for the member’s country and wallets are credited after provider confirmation. Loan request limits use successful deposits, capped by the available wallet balance: KES 7,000 supports up to KES 15,500; KES 10,000 supports up to KES 20,000; and KES 15,000 or more supports up to KES 30,000. Other wallet credits do not count toward the qualifying deposit balance. When answering loan questions, direct members to the Loans page for the maximum displayed in their account currency; do not invent or calculate a USD equivalent. Loan requests are reviewed in the Control Center and their status appears on the Loans page. Withdrawal instructions depend on the member’s country and the options shown on the Withdrawals page; an administrator reviews requests, pending funds are reserved, and the site aims to process within 12 hours. Task rewards are credited after submitted work is verified against the listed requirements. Only approved agents can share referral codes; referral rewards require the invited member’s first successful deposit. Password reset starts from the login page; profile options are in Account Settings.
 
 Keep answers brief and practical, with numbered steps when useful. If the question is unrelated or asks for private account/payment status, explain the limitation and direct the user to the menu or Contact details. Never request or repeat passwords, reset links, authenticator codes, one-time codes, M-PESA PINs, card numbers, or CVVs. Do not claim to have verified an application or promise a specific processing time.
 """.strip()
@@ -4811,18 +4885,28 @@ def submit_agent_appeal():
 @login_required
 def loans():
     wallet = wallet_summary_for_user(current_user.id)
-    qualifying_loan_deposit_balance = min(
-        wallet["deposit_balance"],
-        wallet["available_balance"],
+    qualifying_loan_deposit_balance = qualifying_loan_balance_for_wallet(wallet)
+    current_loan_limit = maximum_loan_for_deposit_balance(qualifying_loan_deposit_balance)
+    next_loan_band = next(
+        (
+            band for band in LOAN_DEPOSIT_BANDS
+            if qualifying_loan_deposit_balance < band["deposit_minimum"]
+        ),
+        None,
     )
-    loan_deposit_eligible = qualifying_loan_deposit_balance >= MINIMUM_LOAN_DEPOSIT
+    next_loan_band_gap = (
+        next_loan_band["deposit_minimum"] - qualifying_loan_deposit_balance
+        if next_loan_band
+        else 0
+    )
+    loan_deposit_eligible = current_loan_limit > 0
     loan_funding_gap = max(
         MINIMUM_LOAN_DEPOSIT - qualifying_loan_deposit_balance,
         0,
     )
     purposes = {
         "business": "Business stock",
-        "float": "M-PESA float",
+        "float": "M-PESA float" if current_user.country_code == "KE" else "Business float",
         "emergency": "Emergency expense",
         "other": "Other",
     }
@@ -4836,12 +4920,44 @@ def loans():
         if not valid_csrf_request():
             abort(400)
 
+        # Serialize loan submissions with other wallet actions so concurrent
+        # requests cannot use a stale balance or create duplicate pending loans.
+        locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
+        if locked_user is None:
+            abort(404)
+        wallet = wallet_summary_for_user(locked_user.id)
+        qualifying_loan_deposit_balance = qualifying_loan_balance_for_wallet(wallet)
+        current_loan_limit = maximum_loan_for_deposit_balance(qualifying_loan_deposit_balance)
+        next_loan_band = next(
+            (
+                band for band in LOAN_DEPOSIT_BANDS
+                if qualifying_loan_deposit_balance < band["deposit_minimum"]
+            ),
+            None,
+        )
+        next_loan_band_gap = (
+            next_loan_band["deposit_minimum"] - qualifying_loan_deposit_balance
+            if next_loan_band
+            else 0
+        )
+        loan_deposit_eligible = current_loan_limit > 0
+        loan_funding_gap = max(
+            MINIMUM_LOAN_DEPOSIT - qualifying_loan_deposit_balance,
+            0,
+        )
+        active_request = (
+            LoanRequest.query.filter_by(user_id=locked_user.id, status="pending")
+            .order_by(LoanRequest.created_at.desc())
+            .with_for_update()
+            .first()
+        )
+
         raw_amount = request.form.get("amount", "").strip()
         purpose = request.form.get("purpose", "").strip()
         phone = request.form.get("phone", "").strip()
         try:
             amount = parse_user_amount_to_kes(raw_amount, allow_decimals=True)
-            normalized_phone = normalize_mpesa_phone(phone)
+            normalized_phone = normalize_loan_contact_phone(phone, current_user.country_code)
         except (TypeError, ValueError) as exc:
             amount = 0
             normalized_phone = ""
@@ -4856,12 +4972,19 @@ def loans():
                 f"Make successful wallet deposits totaling at least {format_user_money(MINIMUM_LOAN_DEPOSIT)}. "
                 f"Your qualifying amount is {format_user_money(qualifying_loan_deposit_balance)} "
                 f"(confirmed deposits {format_user_money(wallet['deposit_balance'])}, available balance {format_user_money(wallet['available_balance'])}); "
-                f"you need {format_user_money(loan_funding_gap)} more to apply.",
+                f"you need {format_loan_deposit_threshold(loan_funding_gap)} more to apply.",
                 "warning",
             )
         elif amount < 1000 or (current_user.country_code == "KE" and amount % 500 != 0) or purpose not in purposes:
             increment_note = " in KES 500 increments" if current_user.country_code == "KE" else ""
             flash(f"Enter a request of at least {format_user_money(1000)}{increment_note} and choose a valid purpose.", "danger")
+        elif amount > current_loan_limit:
+            flash(
+                f"Your current qualifying successful-deposit balance supports a maximum request of "
+                f"{format_loan_limit(current_loan_limit)}. Add and retain enough successful deposits "
+                "to qualify for the next deposit band before requesting more.",
+                "warning",
+            )
         elif phone_error:
             flash(phone_error, "danger")
         else:
@@ -4888,11 +5011,16 @@ def loans():
         active_request=active_request,
         purposes=purposes,
         minimum_loan_deposit=MINIMUM_LOAN_DEPOSIT,
+        loan_deposit_bands=LOAN_DEPOSIT_BANDS,
         loan_deposit_eligible=loan_deposit_eligible,
         qualifying_loan_deposit_balance=qualifying_loan_deposit_balance,
+        current_loan_limit=current_loan_limit,
+        current_loan_limit_display=user_currency_amount(current_loan_limit, rounding=ROUND_DOWN),
+        next_loan_band=next_loan_band,
+        next_loan_band_gap=next_loan_band_gap,
         loan_funding_gap=loan_funding_gap,
-        loan_amount_default_display=user_currency_amount(1000),
-        loan_minimum_display=user_currency_amount(1000),
+        loan_amount_default_display=user_currency_amount(1000, rounding=ROUND_UP),
+        loan_minimum_display=user_currency_amount(1000, rounding=ROUND_UP),
     )
 
 
@@ -5998,8 +6126,18 @@ def review_loan_request(loan_id):
         abort(400)
 
     loan_request = LoanRequest.query.get_or_404(loan_id)
+    # Lock the member before the request, matching the lock order used when
+    # members submit loan requests and preventing approval against stale funds.
+    loan_user = User.query.filter_by(id=loan_request.user_id).with_for_update().first()
+    loan_request = LoanRequest.query.filter_by(id=loan_id).with_for_update().first_or_404()
     decision = request.form.get("decision", "").strip().lower()
     admin_note = request.form.get("admin_note", "").strip()
+    current_loan_limit = 0
+    current_qualifying_deposits = 0
+    if decision in {"approved", "credit"} and loan_user is not None:
+        current_wallet = wallet_summary_for_user(loan_user.id)
+        current_qualifying_deposits = qualifying_loan_balance_for_wallet(current_wallet)
+        current_loan_limit = maximum_loan_for_deposit_balance(current_qualifying_deposits)
 
     if decision not in {"approved", "declined", "revoked", "credit"}:
         flash("Choose approve, decline, revoke, or issue a credit to record a decision.", "danger")
@@ -6011,6 +6149,17 @@ def review_loan_request(loan_id):
         flash("Enter a reason before revoking this loan request.", "danger")
     elif decision == "credit" and (loan_request.status != "approved" or loan_request.credit_awarded_at is not None):
         flash("Only approved loan requests without an account credit can be credited.", "warning")
+    elif decision in {"approved", "credit"} and loan_user is None:
+        flash("The member account for this loan request is unavailable.", "warning")
+    elif decision in {"approved", "credit"} and loan_request.amount > current_loan_limit:
+        db.session.rollback()
+        flash(
+                f"This request exceeds the member's current deposit band. Their qualifying "
+            f"deposit balance is {format_user_money(current_qualifying_deposits)}, which supports "
+            f"a maximum loan request of {format_loan_limit(current_loan_limit)}. "
+            "The member must qualify for a higher band before this request can be approved or credited.",
+            "warning",
+        )
     elif len(admin_note) > 500:
         flash("The review note must be 500 characters or fewer.", "danger")
     else:

@@ -82,7 +82,7 @@
                 <div class="admin-loan-details">
                     <div><span>Requested</span><strong>KES {{ "{:,}".format(loan.amount) }}</strong></div>
                     <div><span>Purpose</span><strong>{{ loan.purpose|replace('-', ' ')|title }}</strong></div>
-                    <div><span>Contact</span><a href="tel:+{{ loan.phone }}">+{{ loan.phone }}</a></div>
+                    <div><span>Contact</span><a href="tel:{{ loan.phone if loan.phone.startswith('+') else '+' ~ loan.phone }}">{{ loan.phone if loan.phone.startswith('+') else '+' ~ loan.phone }}</a></div>
                     <div><span>Submitted (EAT)</span><strong>{{ loan.created_at|strftime('%d %b %Y, %H:%M') }}</strong></div>
                 </div>
 
