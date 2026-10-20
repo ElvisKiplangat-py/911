@@ -6,7 +6,7 @@
     <title>{% block title %}Sky View Agency{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Manage your Sky View Agency wallet, deposits, rewards, applications, and account settings.{% endblock %}">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261020-page-art') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261021-compact-art') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">
     {% block head_extra %}{% endblock %}
@@ -193,8 +193,8 @@
                 'passport_share': 'img/pages/growth.jpg',
                 'referral_code': 'img/pages/growth.jpg',
                 'packages': 'img/dashboard/dashboards-3.jpg',
-                'agent_program': 'img/dashboard/dashboard-1.jpg',
-                'loans': 'img/pages/loans.jpg',
+                'agent_program': 'img/pages/loans.jpg',
+                'loans': 'img/pages/growth.jpg',
                 'support': 'img/dashboard/dashboard-1.jpg',
                 'account_settings': 'img/dashboard/dashboards-3.jpg',
                 'api_keys': 'img/dashboard/dashboards-3.jpg',
@@ -205,7 +205,7 @@
             {% if request.endpoint == 'dashboard' and dashboard_art is defined %}
             {% set page_art_url = url_for('static', filename=dashboard_art, v='20261020-daily-art') %}
             {% else %}
-            {% set page_art_url = url_for('static', filename=page_art_files.get(request.endpoint), v='20261020-page-art') %}
+            {% set page_art_url = url_for('static', filename=page_art_files.get(request.endpoint), v='20261021-compact-art') %}
             {% endif %}
             <div class="page-art-strip" aria-hidden="true">
                 <img src="{{ page_art_url }}" alt="" loading="lazy" decoding="async">
