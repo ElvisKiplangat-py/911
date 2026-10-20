@@ -11,7 +11,7 @@
 <body class="payment-success-body">
     <main class="success-shell">
         <a class="success-brand" href="{{ url_for('dashboard') }}" aria-label="Sky View Agency home">
-            <img class="success-brand-image" src="{{ url_for('static', filename='logo.jpeg') }}" alt="Sky View Agency">
+            <img class="success-brand-image" src="{{ url_for('static', filename='logo.jpeg', v='20261020') }}" alt="Sky View Agency">
         </a>
         <section class="success-card" id="paystack-confirmation" aria-labelledby="paystack-confirm-title"
             data-payment-id="{{ payment.id }}"

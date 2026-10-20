@@ -533,9 +533,20 @@ def parse_user_amount_to_kes(raw_value, *, allow_decimals=False):
 # Add security headers to prevent caching
 @app.after_request
 def add_security_headers(response):
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    response.headers["Pragma"] = "no-cache"
-    response.headers["Expires"] = "0"
+    is_shared_logo = (
+        request.endpoint == "static"
+        and (request.view_args or {}).get("filename") == "logo.jpeg"
+    )
+    if is_shared_logo:
+        # The logo URL is versioned in templates. Let browsers reuse this image
+        # across full-page navigation instead of revalidating it on every page.
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        response.headers.pop("Pragma", None)
+        response.headers.pop("Expires", None)
+    else:
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
