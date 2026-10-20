@@ -962,6 +962,8 @@ def send_email_via_resend(recipient_email, subject, text_body, html_body):
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "SkyViewAgency/1.0 (transactional email)",
         },
     )
 
@@ -972,7 +974,13 @@ def send_email_via_resend(recipient_email, subject, text_body, html_body):
                 raise RuntimeError(f"Resend API failed with status {status}")
     except urllib_error.HTTPError as exc:
         error_body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Resend API HTTP {exc.code}: {error_body[:240]}") from exc
+        ray_id = exc.headers.get("CF-Ray") if exc.headers else None
+        diagnostic = f"Resend API HTTP {exc.code}"
+        if ray_id:
+            diagnostic += f" (Cloudflare Ray ID {ray_id})"
+        if error_body:
+            diagnostic += f": {error_body[:240]}"
+        raise RuntimeError(diagnostic) from exc
     except urllib_error.URLError as exc:
         raise RuntimeError(f"Resend API network error: {exc.reason}") from exc
 
