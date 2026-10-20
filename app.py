@@ -1828,6 +1828,9 @@ class AgentApplication(db.Model):
     status = db.Column(db.String(24), nullable=False, default="pending", index=True)
     fee_payment_id = db.Column(db.Integer, db.ForeignKey("payments.id", ondelete="SET NULL"), nullable=True)
     fee_paid_at = db.Column(db.DateTime, nullable=True)
+    fee_waived_at = db.Column(db.DateTime, nullable=True)
+    fee_waived_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    fee_waiver_note = db.Column(db.String(500), nullable=True)
     admin_note = db.Column(db.String(500), nullable=True)
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
@@ -1836,6 +1839,7 @@ class AgentApplication(db.Model):
 
     user = db.relationship("User", foreign_keys=[user_id], backref=db.backref("agent_application", uselist=False))
     reviewer = db.relationship("User", foreign_keys=[reviewed_by])
+    fee_waiver_admin = db.relationship("User", foreign_keys=[fee_waived_by])
     fee_payment = db.relationship("Payment", foreign_keys=[fee_payment_id])
     __table_args__ = (
         db.Index("idx_agent_applications_status_created_at", "status", "created_at"),
@@ -3738,7 +3742,12 @@ def start_stk_payment(payment_type="wallet_deposit", fixed_amount=None):
 
     if payment_type == "agent_program_fee":
         application = AgentApplication.query.filter_by(user_id=current_user.id).with_for_update().first()
-        if not application or application.status != "awaiting_payment" or application.fee_paid_at:
+        if (
+            not application
+            or application.status != "awaiting_payment"
+            or application.fee_paid_at
+            or application.fee_waived_at
+        ):
             return jsonify({"error": "Submit your agent application details before paying the program fee."}), 400
 
         existing_payment = Payment.query.filter_by(
@@ -3849,9 +3858,20 @@ def mpesa_callback():
         return jsonify({"ResultCode": 1, "ResultDesc": "Invalid transaction fields"}), 400
 
     try:
-        payment = Payment.query.filter_by(checkout_request_id=checkout_request_id).with_for_update().first()
-        if not payment:
+        payment_lookup = Payment.query.filter_by(checkout_request_id=checkout_request_id).first()
+        if not payment_lookup:
             app.logger.warning("M-PESA callback received for an unknown checkout request")
+            return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
+        fee_application = None
+        if payment_lookup.payment_type == "agent_program_fee":
+            fee_application = AgentApplication.query.filter_by(
+                user_id=payment_lookup.user_id
+            ).with_for_update().first()
+        payment = Payment.query.filter_by(
+            checkout_request_id=checkout_request_id
+        ).with_for_update().first()
+        if not payment:
+            app.logger.warning("M-PESA callback payment disappeared while being processed")
             return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
         if payment.payment_method != "mpesa":
             app.logger.warning("M-PESA callback ignored for non-M-PESA payment id=%s", payment.id)
@@ -3911,8 +3931,14 @@ def mpesa_callback():
             award_first_deposit_referral_rewards(payment)
             award_agent_deposit_commission(payment)
         elif payment.status == "paid" and payment.payment_type == "agent_program_fee":
-            application = AgentApplication.query.filter_by(user_id=payment.user_id).first()
-            if application and not application.fee_paid_at:
+            application = fee_application
+            if application and application.fee_waived_at:
+                app.logger.warning(
+                    "agent_fee_payment_completed_after_waiver payment_id=%s application_id=%s",
+                    payment.id,
+                    application.id,
+                )
+            elif application and not application.fee_paid_at:
                 application.fee_payment_id = payment.id
                 application.fee_paid_at = utc_now_naive()
                 if application.status == "awaiting_payment":
@@ -4659,7 +4685,11 @@ def agent_program():
                 agent_application.whatsapp_contact_consent_at = utc_now_naive()
                 agent_application.location = location
                 agent_application.network = network
-                agent_application.status = "pending" if agent_application.fee_paid_at else "awaiting_payment"
+                agent_application.status = (
+                    "pending"
+                    if agent_application.fee_paid_at or agent_application.fee_waived_at
+                    else "awaiting_payment"
+                )
                 agent_application.admin_note = None
                 agent_application.reviewed_by = None
                 agent_application.reviewed_at = None
@@ -4670,7 +4700,14 @@ def agent_program():
                     agent_application.id,
                     was_update,
                 )
-                if agent_application.fee_paid_at:
+                if agent_application.fee_waived_at:
+                    flash(
+                        "Your updated application has been sent for review within 24 hours."
+                        if was_update
+                        else "Your agent application has been submitted for review.",
+                        "success",
+                    )
+                elif agent_application.fee_paid_at:
                     flash(
                         "Your updated application has been sent for review within 24 hours." if was_update
                         else "Your agent application has been submitted. We aim to review it within 24 hours.",
@@ -5827,8 +5864,8 @@ def review_agent_application(application_id):
 
     if decision not in {"approved", "declined", "revoked"}:
         flash("Choose approve, decline, or revoke to record a decision.", "danger")
-    elif decision == "approved" and not application.fee_paid_at:
-        flash(f"The {format_user_money(AGENT_PROGRAM_FEE)} agent program fee must be confirmed before approval.", "danger")
+    elif decision == "approved" and not (application.fee_paid_at or application.fee_waived_at):
+        flash(f"The {format_user_money(AGENT_PROGRAM_FEE)} agent program fee must be paid or explicitly waived before approval.", "danger")
     elif decision in {"approved", "declined"} and application.status != "pending":
         flash("Only pending agent applications can be approved or declined.", "warning")
     elif decision == "revoked" and application.status not in {"pending", "approved"}:
@@ -5858,6 +5895,48 @@ def review_agent_application(application_id):
             flash("Agent application revoked.", "success")
         else:
             flash(f"Agent application {decision}.", "success")
+
+    return redirect(url_for("admin_agent_applications", status=selected_status))
+
+
+@app.route("/control-center/agents/<int:application_id>/waive-fee", methods=["POST"])
+@limiter.limit("20 per hour", key_func=get_client_ip)
+@admin_required
+def waive_agent_application_fee(application_id):
+    if not valid_csrf_request():
+        abort(400)
+
+    application = AgentApplication.query.filter_by(id=application_id).with_for_update().first_or_404()
+    waiver_note = request.form.get("fee_waiver_note", "").strip()
+    selected_status = request.args.get("status", "all")
+    if selected_status not in {"all", "awaiting_payment", "pending", "approved", "declined", "revoked", "appeals"}:
+        selected_status = "all"
+
+    if application.status != "awaiting_payment":
+        flash("Only applications awaiting payment can receive a fee waiver.", "warning")
+    elif application.fee_paid_at or application.fee_waived_at:
+        flash("This application already has a paid or waived program fee.", "warning")
+    elif len(waiver_note) < 3 or len(waiver_note) > 500:
+        flash("Add a fee-waiver reason between 3 and 500 characters.", "danger")
+    elif Payment.query.filter_by(
+        user_id=application.user_id,
+        payment_type="agent_program_fee",
+        status="pending",
+    ).first():
+        flash("This applicant has an M-PESA fee payment awaiting confirmation. Resolve it before waiving the fee.", "warning")
+    else:
+        application.fee_waived_at = utc_now_naive()
+        application.fee_waived_by = current_user.id
+        application.fee_waiver_note = waiver_note
+        application.status = "pending"
+        application.admin_note = None
+        db.session.commit()
+        app.logger.info(
+            "agent_application_fee_waived application_id=%s admin_id=%s",
+            application.id,
+            current_user.id,
+        )
+        flash("Agent program fee waived. Review the application and approve it to grant Agent access.", "success")
 
     return redirect(url_for("admin_agent_applications", status=selected_status))
 
@@ -6231,6 +6310,31 @@ def upgrade_local_sqlite_agent_program_fee_columns():
     app.logger.info("Applied local SQLite agent-program fee schema update")
 
 
+def upgrade_local_sqlite_agent_fee_waiver_columns():
+    if is_production or db.engine.dialect.name != "sqlite":
+        return
+
+    inspector = sqlalchemy_inspect(db.engine)
+    if not inspector.has_table("agent_applications"):
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("agent_applications")}
+    with db.engine.begin() as connection:
+        if "fee_waived_at" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE agent_applications ADD COLUMN fee_waived_at DATETIME"
+            ))
+        if "fee_waived_by" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE agent_applications ADD COLUMN fee_waived_by INTEGER"
+            ))
+        if "fee_waiver_note" not in columns:
+            connection.execute(sqlalchemy_text(
+                "ALTER TABLE agent_applications ADD COLUMN fee_waiver_note VARCHAR(500)"
+            ))
+    app.logger.info("Applied local SQLite agent fee-waiver schema update")
+
+
 def upgrade_local_sqlite_agent_whatsapp_columns():
     if is_production or db.engine.dialect.name != "sqlite":
         return
@@ -6456,6 +6560,7 @@ def initialize_database():
                 db.create_all()
                 upgrade_local_sqlite_loan_credit_column()
                 upgrade_local_sqlite_agent_program_fee_columns()
+                upgrade_local_sqlite_agent_fee_waiver_columns()
                 upgrade_local_sqlite_agent_whatsapp_columns()
                 upgrade_local_sqlite_package_task_rewards()
                 upgrade_local_sqlite_agent_earnings_index()

@@ -153,6 +153,9 @@ CREATE TABLE IF NOT EXISTS agent_applications (
     status VARCHAR(24) NOT NULL DEFAULT 'pending',
     fee_payment_id INT,
     fee_paid_at DATETIME,
+    fee_waived_at DATETIME,
+    fee_waived_by INT,
+    fee_waiver_note VARCHAR(500),
     admin_note VARCHAR(500),
     reviewed_by INT,
     reviewed_at DATETIME,
@@ -161,6 +164,7 @@ CREATE TABLE IF NOT EXISTS agent_applications (
     INDEX idx_agent_applications_status_created_at (status, created_at),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (fee_payment_id) REFERENCES payments(id) ON DELETE SET NULL,
+    FOREIGN KEY (fee_waived_by) REFERENCES users(id) ON DELETE SET NULL,
     FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
 );
 

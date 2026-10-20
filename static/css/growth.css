@@ -1198,6 +1198,22 @@
     filter: brightness(.94);
 }
 
+.loan-review-actions .agent-fee-waiver-button {
+    min-height: 38px;
+    padding: 0 14px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.loan-review-actions .agent-fee-waiver-button:hover {
+    filter: brightness(.94);
+}
+
 .loan-decline-button {
     border-color: var(--line-strong) !important;
     background: var(--panel);

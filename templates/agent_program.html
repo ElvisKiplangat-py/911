@@ -69,7 +69,11 @@
                 {% elif agent_application.status == 'awaiting_payment' %}
                     {% if mpesa_configured %}<p>Your details are saved. Complete the {{ agent_program_fee|money }} payment below to submit your application for review.</p>{% else %}<p>Your details are saved. M-PESA payment is temporarily unavailable, so your application will remain awaiting payment until setup is complete.</p>{% endif %}
                 {% elif agent_application.status == 'pending' %}
+                    {% if agent_application.fee_waived_at %}
+                    <p>Your program fee has been waived. Your application is awaiting review; we aim to respond within 24 hours.</p>
+                    {% else %}
                     <p>Your program fee is confirmed. Your application is awaiting review; we aim to respond within 24 hours.</p>
+                    {% endif %}
                 {% elif agent_application.status == 'declined' %}
                     <p>Your application was declined. You can update your details and submit it again.</p>
                 {% else %}
