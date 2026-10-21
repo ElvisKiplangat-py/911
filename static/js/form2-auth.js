@@ -104,7 +104,7 @@ if (turnstileEnabled) {
 function showMobileHome() {
     authShell.classList.remove("auth-shell--mobile-form");
     authShell.classList.add("auth-shell--mobile-home");
-    visualTitle.textContent = "Claim cashback with a clear deposit wallet.";
+    visualTitle.textContent = "Claim cashback with Sky View Agency.";
     visualText.textContent = "";
     visualText.hidden = true;
     window.scrollTo({ top: 0, behavior: "smooth" });
