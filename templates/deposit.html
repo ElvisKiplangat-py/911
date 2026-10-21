@@ -3,7 +3,7 @@
 {% block title %}Deposit{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261015-payment-choice-required') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261021-remove-mpesa-logo') }}">
 {% endblock %}
 
 {% block page_title %}Deposit{% endblock %}
@@ -20,12 +20,11 @@
         <div>
             <p class="eyebrow">Wallet funding</p>
             <h2>Add funds to your wallet</h2>
-            <p>{% if current_country_code == 'KE' %}{% if mpesa_configured %}Choose card or M-PESA to add funds. Wallet records are stored in KES.{% else %}Choose card to add funds in KES. M-PESA is temporarily unavailable. Wallet records are stored in KES.{% endif %}{% else %}Choose card or PayPal to add funds in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>
+            {% if current_country_code != 'KE' or mpesa_configured %}<p>{% if current_country_code == 'KE' %}Choose card or M-PESA to add funds. Wallet records are stored in KES.{% else %}Choose card or PayPal to add funds in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>{% endif %}
         </div>
         <div class="payment-method-badge" data-payment-method="">
             <span id="selected-payment-method-symbol" class="payment-method-badge-icon" aria-hidden="true">
                 <svg class="payment-default-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></svg>
-                <img class="payment-brand-svg brand-mpesa" src="{{ url_for('static', filename='img/payments/mpesa-logo.svg') }}" alt="">
                 <img class="payment-brand-svg brand-card" src="{{ url_for('static', filename='img/payments/visa-current.png') }}" alt="">
                 <img class="payment-brand-svg brand-paypal" src="{{ url_for('static', filename='img/payments/paypal-logo.jpeg') }}" alt="">
             </span>
@@ -147,10 +146,9 @@
 
             <div class="payment-method-picker" role="group" aria-label="Choose a deposit payment method">
                 {% if current_country_code == 'KE' and mpesa_configured %}<button class="payment-method-option mpesa-method-option" type="button" data-payment-method="mpesa" aria-label="M-PESA" aria-pressed="false" {% if pending_payment %}disabled{% endif %}>
-                    <span class="payment-option-icon mpesa-option-icon" aria-hidden="true"><img src="{{ url_for('static', filename='img/payments/mpesa-logo.svg') }}" alt=""></span>
+                    <span class="payment-option-copy"><strong>M-PESA</strong></span>
                     <span class="payment-option-status available">Available</span>
                 </button>{% elif current_country_code == 'KE' %}<button class="payment-method-option mpesa-method-option" type="button" aria-label="M-PESA temporarily unavailable" disabled aria-disabled="true">
-                    <span class="payment-option-icon mpesa-option-icon" aria-hidden="true"><img src="{{ url_for('static', filename='img/payments/mpesa-logo.svg') }}" alt=""></span>
                     <span class="payment-option-copy"><strong>M-PESA</strong><small>Temporarily unavailable</small></span>
                     <span class="payment-option-status coming-soon">Setup in progress</span>
                 </button>{% endif %}

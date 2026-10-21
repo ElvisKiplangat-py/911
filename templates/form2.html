@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sky View Agency | Wallet, Cashback and Member Services</title>
-    <meta name="description" content="Sky View Agency offers a member portal for wallet activity, deposits, cashback, tasks, referrals, and account support.">
+    <meta name="description" content="Sky View Agency offers a member portal for cashback, tasks, referrals, and account support.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ canonical_base_url }}/">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261020-turnstile') }}">
@@ -41,11 +41,6 @@
 
             <div class="trust-strip" aria-label="Service disclosures">
                 <span>Manual review for claims and loans</span>
-                {% if visitor_country_code == 'KE' %}
-                <span>M-PESA deposit tracking</span>
-                {% else %}
-                <span>Secure deposit tracking</span>
-                {% endif %}
                 <span>Support: {{ company_profile.support_email }}</span>
             </div>
 
@@ -194,7 +189,7 @@
                 {% endif %}
 
                 <div class="auth-legal">
-                    <p>Task rewards follow the listed requirements. Loan request limits depend on your successful deposit band and are shown in your account currency on the Loans page.</p>
+                    <p>Task rewards follow the listed requirements. Loan request limits are shown in your account currency on the Loans page.</p>
                     <nav aria-label="Legal links">
                         <a href="{{ url_for('terms') }}">Terms</a>
                         <a href="{{ url_for('privacy') }}">Privacy</a>
