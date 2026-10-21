@@ -49,9 +49,8 @@
                 {% set active_code = keys[0].key[:10].upper() %}
                 <strong class="referral-code-value">{{ active_code }}</strong>
                 <div class="referral-actions">
-                    <button class="copy-btn" type="button" data-copy-value="{{ active_code }}">Copy code</button>
                     {% if invite_link %}
-                    <button class="copy-btn" type="button" data-copy-value="{{ invite_link }}">Copy invite link</button>
+                    <button class="copy-btn" type="button" data-copy-value="{{ invite_link }}">Copy link</button>
                     {% else %}
                     <a class="copy-btn" href="{{ url_for('agent_program') }}">Set WhatsApp support</a>
                     {% endif %}
