@@ -105,8 +105,8 @@ function showMobileHome() {
     authShell.classList.remove("auth-shell--mobile-form");
     authShell.classList.add("auth-shell--mobile-home");
     visualTitle.textContent = "Claim cashback with a clear deposit wallet.";
-    visualText.textContent = "Track claimable cashback, required deposits, and wallet balance from one simple account.";
-    visualText.hidden = false;
+    visualText.textContent = "";
+    visualText.hidden = true;
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
