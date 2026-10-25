@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">How you can earn</p>
             <h2>Clear steps</h2>
-            <p>Signed-in members purchase a task pass before viewing and submitting matching tasks. All-Inclusive unlocks every task package and WhatsApp tier and covers the Agent Program fee. Approved task earnings still require confirmed wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }} after purchase before withdrawal.</p>
+            <p>Signed-in members purchase a task pass before viewing and submitting matching tasks. All-Inclusive unlocks every task package and WhatsApp tier and covers the Agent Program fee.</p>
         </div>
         <a class="primary-link" href="{{ url_for('packages') }}">View task access options</a>
     </div>
@@ -24,13 +24,13 @@
             <span>Task rewards</span>
             <h3>Purchase a task pass</h3>
             <strong>Starter {{ packages['whatsapp-earn'].price|money }} → {{ packages['whatsapp-earn'].reward|money }}/day · Growth {{ packages['authorized-agent'].price|money }} → {{ packages['authorized-agent'].reward|money }}/day · Pro {{ packages['investment-plan'].price|money }} → {{ packages['investment-plan'].reward|money }}/day</strong>
-            <p>Complete and submit one listed regular task, then wait for manual review. At most one regular task reward is credited per member per Nairobi day; this is not an automatic daily credit. Purchase the matching pass or All-Inclusive to unlock tasks. Confirmed wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }} are required after purchase before withdrawal.</p>
+            <p>Complete and submit one listed regular task, then wait for review. At most one regular task reward is credited per member per day; this is an automatic daily credit. Purchase the matching pass or All-Inclusive to unlock tasks.</p>
         </article>
         <article class="reward-card featured">
             <span>WhatsApp status campaigns</span>
             <h3>Earn from verified views</h3>
             <strong>{{ whatsapp_view_reward|money }} per view</strong>
-            <p>Purchase a WhatsApp tier or All-Inclusive to view published campaigns. Post the company profile link and image to your status, then submit the view count with screenshot evidence. An administrator manually verifies views; payouts are {{ whatsapp_view_reward|money }} per view and limited by campaign funding. Agent approval and the wallet recharge requirements apply before withdrawal. <a href="{{ url_for('whatsapp_earn') }}">View WhatsApp tiers</a>.</p>
+            <p>Purchase a WhatsApp tier or All-Inclusive to view published campaigns. Post the company profile link and image to your status, then submit the view count with screenshot evidence. An administrator verifies views; payouts are {{ whatsapp_view_reward|money }} per view and limited by campaign funding.<a href="{{ url_for('whatsapp_earn') }}">View WhatsApp tiers</a>.</p>
         </article>
         <article class="reward-card featured">
             <span>Agent referral reward</span>
@@ -42,7 +42,7 @@
             <span>Package fee</span>
             <h3>All-Inclusive</h3>
             <strong>{{ 20000|money }}</strong>
-            <p>Unlock all regular task packages and WhatsApp tiers, and cover the {{ agent_program_fee|money }} Agent Program fee. Agent approval, loan limits, loan eligibility, and the post-purchase wallet recharge requirement remain in effect. <a href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>.</p>
+            <p>Unlock all regular task packages and WhatsApp tiers, and cover the {{ agent_program_fee|money }} Agent Program fee.<a href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>.</p>
         </article>
     </div>
 
@@ -58,11 +58,7 @@
             </article>
             <article>
                 <strong>Work is reviewed before payment</strong>
-                <p>An administrator reviews submissions against the listed requirements. WhatsApp view claims are manually verified at {{ whatsapp_view_reward|money }} per view and cannot exceed campaign funding. Approved earnings follow the wallet recharge requirements before withdrawal.</p>
-            </article>
-            <article>
-                <strong>Agent access is a separate application</strong>
-                <p>Agent access is required to withdraw approved WhatsApp campaign earnings and to use referral features; other task earnings do not require Agent access. The Agent Program fee is {{ agent_program_fee|money }}, unless covered by All-Inclusive or waived by admin. The fee alone does not grant Agent access; every application still requires approval.</p>
+                <p>An administrator reviews submissions against the listed requirements. WhatsApp view claims are manually verified at {{ whatsapp_view_reward|money }} per view and cannot exceed campaign funding.</p>
             </article>
         </div>
     </section>
