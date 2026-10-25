@@ -25,6 +25,27 @@ Generate `SECRET_KEY` and the Cloudflare origin token with a cryptographically s
 
 For a fresh production database, `AUTO_CREATE_TABLES=true` creates the current SQLAlchemy model schema on the first app boot. Wait for a successful deployment and confirm the database tables were created, then change it to `false` and redeploy. This is a one-time bootstrap for an empty database; `create_all()` does not migrate columns in an existing schema.
 
+### How to use variables from the old deployment
+
+The variable-name list is an inventory, not a backup: it does not contain any of the old values. Do not paste old database, Redis, or secret values into the new project.
+
+| Variable group | What to do in the new project |
+| --- | --- |
+| `APP_ENV`, `BASE_URL`, `ADMIN_EMAILS`, `AUTO_CREATE_TABLES` | Set as shown above. Turn `AUTO_CREATE_TABLES` off after the first successful empty-database bootstrap. |
+| `SUPPORT_EMAIL` | Add the monitored public support mailbox. It is required by this version and was not in the old list. |
+| `DATABASE_URL`, `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` | Let the new Railway PostgreSQL service generate these. In the web service, reference its `DATABASE_URL`; do not paste the old connection string. Railway documents these PostgreSQL connection variables and service references in its [PostgreSQL guide](https://docs.railway.com/databases/postgresql). |
+| `RATELIMIT_STORAGE_URI`, `REDIS_URL`, `REDIS_PASSWORD`, `REDISHOST`, `REDISPORT`, `REDISUSER`, `REDISPASSWORD` | Let the new Redis service generate its connection details. Point the web service's `RATELIMIT_STORAGE_URI` at the new Redis service's `REDIS_URL` using a Railway reference variable, such as `${{Redis.REDIS_URL}}`. Railway reference variables track the referenced service value; see [Railway's variables guide](https://docs.railway.com/variables). |
+| `SECRET_KEY`, `CLOUDFLARE_ORIGIN_TOKEN`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, payment-provider secrets | Generate or rotate these for the new setup; do not restore old secrets, especially after the security notice. Keep the new `SECRET_KEY` stable after deployment. |
+| `GOOGLE_CLIENT_ID` | It is an identifier rather than a secret. It can remain if you keep the same Google OAuth client, but confirm the production callback URL is authorized and replace the client secret. |
+| `GEMINI_MODEL` | Optional model selection, not an API credential. The old list did not include `GEMINI_API_KEY`; without that key, support uses guided answers instead of Gemini. |
+| `MPESA_ENABLED` | Leave `false` for the initial launch. The old list omits the Daraja credentials and callback token needed to enable it safely. |
+| `PAYPAL_ENV`, `PAYSTACK_ENV` | Start with `sandbox` and `test`. Use newly issued credentials, then switch to live only after provider approval and callback setup. Leave `PAYSTACK_USD_ENABLED=false` until USD acceptance is confirmed for the account. |
+| `DISPLAY_KES_PER_USD`, `PAYPAL_KES_PER_USD` | Recheck the current conversion setting before launch and keep the two rates aligned; do not assume an old quote is still current. |
+| `WEB_CONCURRENCY`, provider timeouts and base URLs | These are ordinary settings. Reuse only after checking they still suit the new services. `RESEND_API_BASE` and its timeout can use the defaults in the guide. |
+| `PGDATA`, `POSTGRES_*`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, `SSL_CERT_DAYS` | These are not application settings this Flask service needs. Leave Railway/service-managed values to the relevant Railway service rather than adding them to the web service. |
+
+The old variable list is also missing optional `PAYPAL_WEBHOOK_ID`, `GEMINI_API_KEY`, Turnstile keys, and M-PESA credentials. Add an integration's credentials only when you are configuring and testing that integration.
+
 ## 3. Configure Cloudflare before opening registration
 
 The app enforces country verification by default in production. Before public use, proxy the site through Cloudflare and set:
