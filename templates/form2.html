@@ -3,39 +3,43 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sky View Agency | Wallet, Cashback and Member Services</title>
-    <meta name="description" content="Sky View Agency offers a member portal for cashback, tasks, referrals, and account support.">
+    <title>Sky View Agency | Welcome</title>
+    <meta name="description" content="Access your Sky View Agency wallet, rewards and account services through one convenient platform.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ canonical_base_url }}/">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261025-simple-auth-layout') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261025-dashboard-home') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css', v='20261018-dropdown-search') }}">
     {% if referral_support_whatsapp_url %}<link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">{% endif %}
     <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
-<body>
+<body class="auth-page">
     <main class="auth-shell auth-shell--mobile-home">
-        <section class="brand-panel">
-            <nav class="topbar" aria-label="Sky View Agency navigation">
-                <a class="brand-mark" href="{{ url_for('form2') }}" aria-label="Sky View Agency home">
-                    <span class="brand-emblem-window brand-emblem-window--nav" aria-hidden="true"><img src="{{ url_for('static', filename='logo.jpeg', v='20261020') }}" alt=""></span>
+        <header class="welcome-header">
+            <a class="brand-mark" href="{{ url_for('form2') }}" aria-label="Sky View Agency home">
+                <span class="brand-emblem-window brand-emblem-window--nav" aria-hidden="true"><img src="{{ url_for('static', filename='logo.jpeg', v='20261020') }}" alt=""></span>
+                <span class="welcome-brand-copy">
                     <strong>Sky View Agency</strong>
-                </a>
-                <div class="top-actions">
-                    <a class="ghost-link" href="{{ url_for('trust_center') }}">Trust</a>
-                    <button type="button" class="ghost-link" onclick="showSection('login')">Login</button>
-                    <button type="button" class="ghost-link" onclick="showSection('register')">Register</button>
-                </div>
+                    <span class="brand-tagline">Your goals. Your next step.</span>
+                </span>
+            </a>
+            <nav class="top-actions" aria-label="Sky View Agency navigation">
+                <a class="ghost-link" href="{{ url_for('trust_center') }}">Trust</a>
+                <a class="ghost-link" href="{{ url_for('form2', next='login') }}" onclick="showSection('login'); return false;">Login</a>
+                <a class="ghost-link" href="{{ url_for('form2', next='register') }}" onclick="showSection('register'); return false;">Register</a>
             </nav>
-
+        </header>
+        <section class="brand-panel">
             <div class="hero-copy">
-                <h1 id="visualTitle">Create your Sky View Agency wallet.</h1>
-                <p id="visualText" hidden></p>
+                <p class="welcome-eyebrow"><span class="welcome-eyebrow-dot" aria-hidden="true"></span>Welcome to Sky View Agency</p>
+                <h1 id="visualTitle">Your next step starts with <span>Sky View.</span></h1>
+                <p class="hero-description" id="visualText">Access your wallet, rewards and account services through one convenient platform.</p>
             </div>
 
             <nav class="mobile-auth-actions" aria-label="Account access">
-                <a class="mobile-auth-link mobile-auth-link--secondary" href="{{ url_for('form2', next='login') }}" onclick="showSection('login'); return false;">Login</a>
-                <a class="mobile-auth-link mobile-auth-link--primary" href="{{ url_for('form2', next='register') }}" onclick="showSection('register'); return false;">Register</a>
+                <a class="mobile-auth-link mobile-auth-link--primary" href="{{ url_for('form2', next='register') }}" onclick="showSection('register'); return false;">Create your account <span aria-hidden="true">→</span></a>
+                <a class="mobile-auth-link mobile-auth-link--secondary" href="{{ url_for('form2', next='login') }}" onclick="showSection('login'); return false;">Log in to your account</a>
+                <p class="welcome-trust-note">Already have an account? You can log in above.</p>
             </nav>
 
         </section>
@@ -199,11 +203,28 @@
             </form>
         </section>
     </main>
-    {% include 'site_footer.html' %}
+    <footer class="site-footer welcome-footer">
+        <div class="welcome-footer-inner">
+            <div class="welcome-footer-brand">
+                <span class="brand-emblem-window brand-emblem-window--footer" aria-hidden="true">
+                    <img src="{{ url_for('static', filename='logo.jpeg', v='20261020') }}" alt="">
+                </span>
+                <strong>{{ company_profile.legal_name }}</strong>
+            </div>
+            <p class="welcome-footer-description">Wallet, rewards and account services with clear information to help you manage your account.</p>
+            <nav class="welcome-footer-links" aria-label="Footer navigation">
+                <a href="{{ url_for('trust_center') }}">About us</a>
+                <a href="{{ url_for('contact') }}">Contact</a>
+                <a href="{{ url_for('privacy') }}">Privacy</a>
+                <a href="{{ url_for('terms') }}">Terms</a>
+            </nav>
+            <div class="welcome-copyright">© {{ current_year }} {{ company_profile.legal_name }}. All rights reserved.</div>
+        </div>
+    </footer>
 
     {% include 'referral_whatsapp_bubble.html' %}
     <script src="{{ url_for('static', filename='js/country-picker.js', v='20261018-dropdown-search') }}"></script>
     {% if turnstile_enabled %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
-    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261025-simple-login-layout') }}"></script>
+    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261025-dashboard-home') }}"></script>
 </body>
 </html>

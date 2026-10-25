@@ -16,8 +16,8 @@ let referralIsValid = false;
 const referralOAuthLinks = document.querySelectorAll('a.google-signin[href*="section=register"]');
 const visualMessages = {
     register: {
-        title: "Create your Sky View Agency wallet.",
-        text: ""
+        title: "Your next step starts with Sky View.",
+        text: "Access your wallet, rewards and account services through one convenient platform."
     },
     login: {
         title: "Welcome back to your wallet.",
@@ -125,9 +125,9 @@ function showMobileHome() {
     authShell.classList.remove("auth-shell--mobile-form");
     authShell.classList.remove("auth-shell--login", "auth-shell--forgot", "auth-shell--register");
     authShell.classList.add("auth-shell--mobile-home");
-    visualTitle.textContent = "Create your Sky View Agency wallet.";
-    visualText.textContent = "";
-    visualText.hidden = true;
+    visualTitle.innerHTML = "Your next step starts with <span>Sky View.</span>";
+    visualText.textContent = "Access your wallet, rewards and account services through one convenient platform.";
+    visualText.hidden = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -296,10 +296,11 @@ async function validateReferralCode() {
 window.addEventListener("load", () => {
     const initialSection = authForm.dataset.initialSection || "register";
     const requestedSection = new URLSearchParams(window.location.search).get("next");
-    const isPhoneLayout = window.matchMedia("(max-width: 560px)").matches;
     const hasFeedback = Boolean(authForm.querySelector(".flash"));
+    const pageParams = new URLSearchParams(window.location.search);
+    const hasInvitation = pageParams.has("referral_code") || pageParams.has("passport_invite");
 
-    if (isPhoneLayout && !hasFeedback && (!requestedSection || requestedSection === "register")) {
+    if (!requestedSection && !hasFeedback && !hasInvitation) {
         showSection("register");
         showMobileHome();
     } else {
