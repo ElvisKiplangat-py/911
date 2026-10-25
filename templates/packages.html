@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">Task access</p>
             <h2>Choose a package to unlock its tasks</h2>
-            <p>Purchase one regular task pass before viewing and submitting matching tasks. All-Inclusive unlocks every regular task package, every WhatsApp tier, and covers the Agent Program fee. Approved task earnings still require confirmed wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }} after purchase before withdrawal; installments are allowed.</p>
+            <p>Purchase one regular task pass before viewing and submitting matching tasks. All-Inclusive unlocks every regular task package, every WhatsApp tier, and covers the Agent Program fee; installments are allowed.</p>
         </div>
         <div class="package-wallet-balance">
             <span>Wallet balance</span>
@@ -41,17 +41,7 @@
     <section class="task-earning-explainer" aria-labelledby="task-earning-title">
         <div>
             <p class="eyebrow">How you earn</p>
-            <h3 id="task-earning-title">Task rewards, made simple</h3>
         </div>
-        <ol>
-            <li>Choose one regular task pass and purchase it, or choose All-Inclusive for access to all task packages and WhatsApp tiers. Each product price is shown before purchase.</li>
-            <li>Only matching tasks unlock after purchase. Complete and submit one regular task each Nairobi day; after manual approval, you receive that pass’s fixed daily reward.</li>
-            <li>Before withdrawing task earnings, make <strong>confirmed wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }}</strong> after your package purchase. You may pay in installments; earlier recharges do not count.</li>
-        </ol>
-        <p class="task-earning-disclosure">A regular task must be completed and approved to earn the pass’s fixed daily reward. The limit is one approved regular task reward per member per Nairobi day; there is no automatic or passive daily credit. WhatsApp view campaigns have separate limits. Tasks have limited spots and stay listed for up to {{ task_offer_available_days }} days. Review the task instructions, reward, pass fee, and withdrawal steps before starting. Pass fees are one-time payments.</p>
-        <div class="referral-earning-note">
-            <strong>All-Inclusive access</strong>
-            <span>All-Inclusive costs KES 20,000 and unlocks every regular task pass and WhatsApp tier while covering the Agent Program fee. Agent access and loans still require their usual application reviews, loan eligibility bands, and limits.</span>
             <a class="task-select-link" href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>
         </div>
     </section>
@@ -63,7 +53,6 @@
             <h3 id="daily-voucher-heading">A little extra for today</h3>
             {% if daily_voucher.ready %}
             <p>Make confirmed wallet recharges totaling {{ daily_voucher.minimum_deposit|money }} today to unlock {{ daily_voucher.discount_percent }}% off one task pass, up to {{ daily_voucher.max_discount|money }}. It expires at midnight EAT.</p>
-            <small>Package discount only. It is not cash, cannot be withdrawn, and does not count toward recharge totals or loan eligibility. One use per member each day.</small>
             {% else %}
             <p>The daily voucher offer is being prepared. It will appear here when it is ready to use.</p>
             {% endif %}
@@ -86,9 +75,8 @@
             <strong>{{ package.price|money }}</strong>
             <p>One-time purchase unlocks this task bracket. Matching tasks remain locked until this pass or All-Inclusive is active. An eligible daily voucher is a separate discount.</p>
             <ul>
-                <li>{{ package.reward|money }} for one approved regular task per Nairobi day</li>
+                <li>{{ package.reward|money }} for one approved regular task per day</li>
                 <li>Access tasks published for this bracket</li>
-                <li>Complete {{ task_withdrawal_wallet_activation_target|money }} in confirmed recharges after purchase before withdrawal</li>
             </ul>
             {% if has_all_inclusive %}
             <button type="button" class="select-package package-owned-button" disabled>Included in All-Inclusive</button>
@@ -293,7 +281,7 @@
             {% if not has_all_inclusive and (not selected_task_package_key or selected_task_package_key not in purchased_package_keys) %}<p>Purchase a regular task pass or All-Inclusive to unlock member tasks{% if selected_task_package_key %}. <a href="#pass-{{ selected_task_package_key }}">Purchase your selected pass</a>{% else %}.{% endif %}</p>{% else %}<p>New tasks will appear here when the team publishes them.</p>{% endif %}
         </div>
         {% endif %}
-        <div class="task-board-note">Task instructions and rewards are published by Sky View Agency. Work is manually reviewed. Your pass must be purchased before submission. Approved earnings are shown in your wallet and become withdrawable after successful wallet recharges total {{ task_withdrawal_wallet_activation_target|money }} after your package purchase. Installments are allowed; earlier recharges do not count.</div>
+        <div class="task-board-note">Task instructions and rewards are published by Sky View Agency. Your pass must be purchased before submission. </div>
     </section>
 </section>
 {% endblock %}
@@ -369,8 +357,8 @@
             const insufficientFunds = walletBalance < price - discount;
             confirmButton.textContent = insufficientFunds ? 'Continue to recharge' : 'Confirm and purchase';
             message.textContent = insufficientFunds
-                ? `You selected the ${packageName} for ${priceLabel}.${voucherNote} Your available wallet funds are short. Continue to recharge; the amount field starts at the full listed pass price of ${basePriceLabel}, and you can edit it before paying. No pass fee is charged until you return and confirm activation. Before withdrawal, confirmed wallet recharges must total ${walletActivationTargetLabel} after pass purchase; installments are allowed.`
-                : `You selected the ${packageName} for ${priceLabel}.${voucherNote} The pass charge will be deducted from available wallet funds. Matching tasks unlock after purchase. Before withdrawal, confirmed wallet recharges must total ${walletActivationTargetLabel}; installments are allowed, and recharges made before purchase do not count. Continue?`;
+                ? `You selected the ${packageName} for ${priceLabel}.${voucherNote} Your available wallet funds are short. Continue to recharge; the amount field starts at the full listed pass price of ${basePriceLabel}, and you can edit it before paying. No pass fee is charged until you return and confirm activation; installments are allowed.`
+                : `You selected the ${packageName} for ${priceLabel}.${voucherNote} The pass charge will be deducted from available wallet funds. Matching tasks unlock after purchase; installments are allowed. Continue?`;
 
             if (typeof dialog.showModal === 'function') {
                 dialog.showModal();
