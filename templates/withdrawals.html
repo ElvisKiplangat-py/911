@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">Wallet services</p>
             <h2>Request a withdrawal</h2>
-            <p>Choose a fixed withdrawal package and the payout destination for your country. We aim to review requests within {{ withdrawal_review_hours }} hours.</p>
+            <p>Choose a fixed withdrawal package and the payout destination for you. We aim to review requests within {{ withdrawal_review_hours }} hours.</p>
         </div>
         <div class="hero-stat">
             <span>{{ 'Wallet balance · withdrawal locked' if withdrawal_gate.required or whatsapp_agent_gate.required else 'Available to withdraw' }}</span>
@@ -112,7 +112,7 @@
             <div class="withdrawal-process-note">
                 <strong>What happens next?</strong>
                 <ol>
-                    <li>Your request appears in your history and the Control Center.</li>
+                    <li>Your request appears in your history</li>
                     <li>An administrator reviews it and sends the payout using the method shown within 12 hours.</li>
                     <li>The payout reference and status appear here once recorded.</li>
                 </ol>
