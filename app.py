@@ -3503,6 +3503,12 @@ def deposit():
         MINIMUM_WALLET_DEPOSIT,
         wallet["amount_needed"] if wallet["amount_needed"] > 0 else MINIMUM_WALLET_DEPOSIT,
     )
+    resume_all_inclusive = bool(session.get("all_inclusive_purchase_resume"))
+    recharge_amount_prefill = (
+        ALL_INCLUSIVE_PACKAGE["price"]
+        if resume_all_inclusive
+        else suggested_deposit_amount
+    )
     return render_template(
         "deposit.html",
         wallet=wallet,
@@ -3516,6 +3522,7 @@ def deposit():
         mpesa_configured=is_mpesa_configured(),
         suggested_deposit_amount=suggested_deposit_amount,
         suggested_deposit_display=user_currency_amount(suggested_deposit_amount),
+        recharge_amount_prefill_display=user_currency_amount(recharge_amount_prefill),
         resume_whatsapp_package=(
             WHATSAPP_EARN_PACKAGES.get(resume_whatsapp_package_key)
             if resume_whatsapp_package_key else None
@@ -3529,7 +3536,7 @@ def deposit():
             )
             if resume_whatsapp_package_key else 0
         ),
-        resume_all_inclusive=bool(session.get("all_inclusive_purchase_resume")),
+        resume_all_inclusive=resume_all_inclusive,
         all_inclusive_funds_needed=max(
             ALL_INCLUSIVE_PACKAGE["price"] - wallet["pass_purchase_balance"],
             0,

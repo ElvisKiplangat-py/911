@@ -3,7 +3,7 @@
 {% block title %}Recharge Wallet{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261023-package-recharge-resume') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261025-inclusive-prefill') }}">
 {% endblock %}
 
 {% block page_title %}Recharge Wallet{% endblock %}
@@ -20,7 +20,7 @@
         <div>
             <p class="eyebrow">Grow your wallet</p>
             <h2>Recharge your wallet</h2>
-            <p>A recharge is a payment you choose to add funds to your wallet. {% if wallet.amount_needed > 0 %}The suggested amount is {{ suggested_deposit_display|money }} toward the current {{ wallet.deposit_required|money }} progress target.{% else %}Your current progress target has been reached; the suggested amount is only a starting amount if you choose to add more funds.{% endif %} Reaching a target does not guarantee a cashback payout; check the current terms with support before paying. A recharge is credited to your wallet after the payment provider confirms it.</p>
+            <p>A recharge is a payment you choose to add funds to your wallet. {% if resume_all_inclusive %}You’re funding an All-Inclusive purchase, so the amount starts at the full package price. You can change it if you already have funds available.{% elif wallet.amount_needed > 0 %}The suggested amount is {{ suggested_deposit_display|money }} toward the current {{ wallet.deposit_required|money }} progress target.{% else %}Your current progress target has been reached; the suggested amount is only a starting amount if you choose to add more funds.{% endif %} {% if not resume_all_inclusive %}Reaching a target does not guarantee a cashback payout; check the current terms with support before paying. {% endif %}A recharge is credited to your wallet after the payment provider confirms it.</p>
             {% if current_country_code != 'KE' or mpesa_configured %}<p>{% if current_country_code == 'KE' %}Choose card or M-PESA. Wallet records are stored in KES.{% else %}Choose card or PayPal to recharge in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>{% endif %}
         </div>
         <div class="payment-method-badge" data-payment-method="">
@@ -40,7 +40,7 @@
     <div class="payment-alert package-recharge-guide" role="status" aria-live="polite">
         <strong>Recharge to buy All-Inclusive</strong>
         {% if all_inclusive_funds_needed > 0 %}
-        <span>You need {{ all_inclusive_funds_needed|money }} more in available wallet funds. After your recharge is confirmed, return here and finish the All-Inclusive purchase.</span>
+        <span>You need {{ all_inclusive_funds_needed|money }} more in available wallet funds. The amount field is prefilled with the full All-Inclusive price; adjust it if you already have funds available. After your recharge is confirmed, return here and finish the purchase.</span>
         {% else %}
         <span>You now have enough available wallet funds. Return to All-Inclusive to confirm the purchase.</span>
         {% endif %}
@@ -224,7 +224,7 @@
                             type="number"
                             min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}"
                             step="1"
-                            value="{{ suggested_deposit_display if suggested_deposit_display is not none else suggested_deposit_amount }}"
+                            value="{{ recharge_amount_prefill_display }}"
                             required
                         >
                     </div>
@@ -265,7 +265,7 @@
                     <label for="paystack-deposit-amount">Amount to recharge</label>
                     <div class="deposit-input">
                         <span>{{ currency_code }}</span>
-                        <input id="paystack-deposit-amount" name="amount" type="number" min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}" step="{{ '0.01' if currency_code == 'USD' else '1' }}" value="{{ suggested_deposit_display if suggested_deposit_display is not none else suggested_deposit_amount }}" required {% if not paystack_configured or pending_payment %}disabled{% endif %}>
+                        <input id="paystack-deposit-amount" name="amount" type="number" min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}" step="{{ '0.01' if currency_code == 'USD' else '1' }}" value="{{ recharge_amount_prefill_display }}" required {% if not paystack_configured or pending_payment %}disabled{% endif %}>
                     </div>
                     <p class="deposit-note">Minimum recharge is {{ minimum_deposit|money }}. Paystack checkout uses {{ currency_code }}; wallet records remain in KES.</p>
                     <p class="deposit-message" id="paystack-deposit-message" role="status" aria-live="polite">{% if not paystack_configured %}Card checkout is temporarily unavailable for this currency. Choose PayPal or contact support.{% elif pending_payment %}Finish or check the pending recharge before starting another payment.{% endif %}</p>
@@ -289,7 +289,7 @@
                     <label for="paypal-deposit-amount">Amount to recharge</label>
                     <div class="deposit-input">
                         <span>{{ currency_code }}</span>
-                        <input id="paypal-deposit-amount" name="amount" type="number" min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}" step="{{ '0.01' if currency_code == 'USD' else '1' }}" value="{{ suggested_deposit_display if suggested_deposit_display is not none else suggested_deposit_amount }}" required {% if not paypal_configured or pending_payment or (currency_code == 'USD' and not usd_display_ready) %}disabled{% endif %}>
+                        <input id="paypal-deposit-amount" name="amount" type="number" min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}" step="{{ '0.01' if currency_code == 'USD' else '1' }}" value="{{ recharge_amount_prefill_display }}" required {% if not paypal_configured or pending_payment or (currency_code == 'USD' and not usd_display_ready) %}disabled{% endif %}>
                     </div>
                     <div class="paypal-quote" aria-live="polite">
                         <span>Approximate PayPal charge</span>

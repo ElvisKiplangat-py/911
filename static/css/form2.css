@@ -619,10 +619,39 @@ input {
     }
 
     .auth-shell--mobile-home .brand-panel {
-        min-height: 100vh;
-        min-height: 100svh;
+        align-self: start;
+        min-height: min(100vh, 620px);
+        min-height: min(100svh, 620px);
         justify-content: space-between;
         padding: max(18px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+        background: transparent;
+    }
+
+    .auth-shell--mobile-home {
+        position: relative;
+        isolation: isolate;
+        background:
+            radial-gradient(ellipse at 3% 100%, rgba(146, 139, 255, .2), transparent 40%),
+            radial-gradient(ellipse at 94% 22%, rgba(196, 193, 255, .48), transparent 40%),
+            #f1f0ff;
+    }
+
+    .auth-shell--mobile-home::after {
+        position: absolute;
+        z-index: 0;
+        right: -110px;
+        bottom: 7%;
+        width: 370px;
+        height: 370px;
+        border: 1px solid rgba(105, 101, 232, .12);
+        border-radius: 50%;
+        box-shadow: 0 0 0 32px rgba(105, 101, 232, .035), 0 0 0 68px rgba(105, 101, 232, .025);
+        content: "";
+        pointer-events: none;
+    }
+
+    .auth-shell--mobile-home .brand-panel::after {
+        display: none;
     }
 
     .hero-copy {
