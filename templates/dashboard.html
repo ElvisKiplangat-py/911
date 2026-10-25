@@ -16,7 +16,7 @@
         <div class="hero-copy">
             <p class="eyebrow">Welcome, {{ current_user.full_name }}</p>
             <h2>Grow your wallet.</h2>
-            <p>See your current wallet target and balance. Recharging adds funds to your wallet; check the current claim terms before making a payment.</p>
+            <p>See your current wallet target and balance. Recharging adds funds to your wallet.</p>
             <div class="hero-chips" aria-label="Wallet features">
                 <span>Secure wallet</span>
                 <span>Instant tracking</span>
@@ -54,7 +54,7 @@
             <span class="metric-icon status" aria-hidden="true">{{ '✓' if wallet.claim_ready else '!' }}</span>
             <span>{{ 'Target Reached' if wallet.claim_ready else 'Amount to Target' }}</span>
             <strong>{{ wallet.amount_needed|money }}</strong>
-            <p>{{ 'The displayed target is reached. Confirm current claim terms with support.' if wallet.claim_ready else 'Recharge this amount to reach the displayed target. Reaching it does not guarantee a payout.' }}</p>
+            <p>{{ 'The displayed target is reached. Confirm current claim terms with support.' if wallet.claim_ready else 'Recharge this amount to reach the displayed target.' }}</p>
         </article>
         {% if wallet.agent_deposit_commission_credits %}
         <article class="wallet-card agent-deposit-share-card">
@@ -70,7 +70,7 @@
         <div class="withdrawal-ticker-heading">
             <div>
                 <p class="eyebrow">Withdrawal activity</p>
-                <span>Masked payout destinations and request status</span>
+                <span>Payout destinations and request status</span>
             </div>
             <button type="button" id="withdrawal-feed-toggle" aria-pressed="false">Pause</button>
         </div>
@@ -187,7 +187,7 @@
                     {% if wallet.claim_ready %}
                         The displayed wallet target is reached. Contact support to confirm whether a claim is available and how it is reviewed.
                     {% else %}
-                        Recharge {{ wallet.amount_needed|money }} to reach the current target. Reaching it does not guarantee a cashback payout; confirm current terms before paying.
+                        Recharge {{ wallet.amount_needed|money }} to reach the current target.
                     {% endif %}
                 </p>
                 {% if wallet.claim_ready %}
