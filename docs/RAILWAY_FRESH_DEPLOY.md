@@ -41,7 +41,7 @@ The variable-name list is an inventory, not a backup: it does not contain any of
 | `MPESA_ENABLED` | Leave `false` for the initial launch. The old list omits the Daraja credentials and callback token needed to enable it safely. |
 | `PAYPAL_ENV`, `PAYSTACK_ENV` | Start with `sandbox` and `test`. Use newly issued credentials, then switch to live only after provider approval and callback setup. Leave `PAYSTACK_USD_ENABLED=false` until USD acceptance is confirmed for the account. |
 | `DISPLAY_KES_PER_USD`, `PAYPAL_KES_PER_USD` | Recheck the current conversion setting before launch and keep the two rates aligned; do not assume an old quote is still current. |
-| `WEB_CONCURRENCY`, provider timeouts and base URLs | These are ordinary settings. Reuse only after checking they still suit the new services. `RESEND_API_BASE` and its timeout can use the defaults in the guide. |
+| `WEB_CONCURRENCY`, provider timeouts and base URLs | These are ordinary settings. Reuse only after checking they still suit the new services. Use `2` for `WEB_CONCURRENCY`, or leave it unset; the Docker startup normalizes an empty value to `2`. `RESEND_API_BASE` and its timeout can use the defaults in the guide. |
 | `PGDATA`, `POSTGRES_*`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, `SSL_CERT_DAYS` | These are not application settings this Flask service needs. Leave Railway/service-managed values to the relevant Railway service rather than adding them to the web service. |
 
 The old variable list is also missing optional `PAYPAL_WEBHOOK_ID`, `GEMINI_API_KEY`, Turnstile keys, and M-PESA credentials. Add an integration's credentials only when you are configuring and testing that integration.

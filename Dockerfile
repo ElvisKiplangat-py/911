@@ -20,4 +20,4 @@ RUN useradd --create-home --shell /usr/sbin/nologin appuser \
 USER appuser
 EXPOSE 8080
 
-CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-8080} --workers ${WEB_CONCURRENCY:-2} --threads ${GUNICORN_THREADS:-4} --worker-class gthread --timeout ${GUNICORN_TIMEOUT:-90} --max-requests 1000 --max-requests-jitter 100 app:app"]
+CMD ["sh", "-c", "export WEB_CONCURRENCY=\"${WEB_CONCURRENCY:-2}\"; exec gunicorn --bind 0.0.0.0:${PORT:-8080} --workers \"$WEB_CONCURRENCY\" --threads ${GUNICORN_THREADS:-4} --worker-class gthread --timeout ${GUNICORN_TIMEOUT:-90} --max-requests 1000 --max-requests-jitter 100 app:app"]
