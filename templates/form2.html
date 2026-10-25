@@ -7,7 +7,7 @@
     <meta name="description" content="Sky View Agency offers a member portal for cashback, tasks, referrals, and account support.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ canonical_base_url }}/">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261025-mobile-home-spacing') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261025-simple-auth-layout') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css', v='20261018-dropdown-search') }}">
     {% if referral_support_whatsapp_url %}<link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">{% endif %}
@@ -62,13 +62,17 @@
                         <h2>Login</h2>
                     </div>
                     <div class="input-box">
-                        <label>Username / Email / Phone</label>
-                        <input type="text" name="email" placeholder="username or email" autocomplete="username" />
+                        <label>Email, username or phone</label>
+                        <input type="text" name="email" placeholder="Enter your email, username or phone" autocomplete="username" />
                     </div>
                     <div class="input-box">
                         <label>Password</label>
                         <input type="password" name="password" placeholder="Enter password" autocomplete="current-password" />
                     </div>
+                    <label class="auth-show-password" for="showLoginPassword">
+                        <input type="checkbox" id="showLoginPassword" data-optional="true">
+                        <span>Show password</span>
+                    </label>
                     <input type="submit" value="Login">
                     <div class="auth-divider"><span>or</span></div>
                     <a class="google-signin" href="{{ url_for('oauth_login', provider='google', section='login') }}">
@@ -200,6 +204,6 @@
     {% include 'referral_whatsapp_bubble.html' %}
     <script src="{{ url_for('static', filename='js/country-picker.js', v='20261018-dropdown-search') }}"></script>
     {% if turnstile_enabled %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
-    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261023-clean-email-notices') }}"></script>
+    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261025-simple-login-layout') }}"></script>
 </body>
 </html>

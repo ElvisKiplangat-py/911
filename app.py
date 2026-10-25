@@ -3475,15 +3475,26 @@ def deposit():
     failure_notice = False
     if request.args.get("resume_all_inclusive") == "1":
         session.pop("whatsapp_purchase_resume_package", None)
+        session.pop("task_purchase_resume_package", None)
         session["all_inclusive_purchase_resume"] = True
     requested_whatsapp_package = request.args.get("resume_whatsapp_package", "").strip()
     if requested_whatsapp_package in WHATSAPP_EARN_PACKAGES:
         session.pop("all_inclusive_purchase_resume", None)
+        session.pop("task_purchase_resume_package", None)
         session["whatsapp_purchase_resume_package"] = requested_whatsapp_package
+    requested_task_package = request.args.get("resume_task_package", "").strip()
+    if requested_task_package in PACKAGE_OPTIONS:
+        session.pop("all_inclusive_purchase_resume", None)
+        session.pop("whatsapp_purchase_resume_package", None)
+        session["task_purchase_resume_package"] = requested_task_package
     resume_whatsapp_package_key = session.get("whatsapp_purchase_resume_package")
     if resume_whatsapp_package_key not in WHATSAPP_EARN_PACKAGES:
         session.pop("whatsapp_purchase_resume_package", None)
         resume_whatsapp_package_key = None
+    resume_task_package_key = session.get("task_purchase_resume_package")
+    if resume_task_package_key not in PACKAGE_OPTIONS:
+        session.pop("task_purchase_resume_package", None)
+        resume_task_package_key = None
     attempt_id = request.args.get("attempt", type=int)
 
     if attempt_id:
@@ -3504,11 +3515,17 @@ def deposit():
         wallet["amount_needed"] if wallet["amount_needed"] > 0 else MINIMUM_WALLET_DEPOSIT,
     )
     resume_all_inclusive = bool(session.get("all_inclusive_purchase_resume"))
-    recharge_amount_prefill = (
-        ALL_INCLUSIVE_PACKAGE["price"]
-        if resume_all_inclusive
-        else suggested_deposit_amount
+    resume_task_package = (
+        PACKAGE_OPTIONS.get(resume_task_package_key)
+        if resume_task_package_key else None
     )
+    recharge_amount_prefill = suggested_deposit_amount
+    if resume_all_inclusive:
+        recharge_amount_prefill = ALL_INCLUSIVE_PACKAGE["price"]
+    elif resume_whatsapp_package_key:
+        recharge_amount_prefill = WHATSAPP_EARN_PACKAGES[resume_whatsapp_package_key]["price"]
+    elif resume_task_package:
+        recharge_amount_prefill = resume_task_package["price"]
     return render_template(
         "deposit.html",
         wallet=wallet,
@@ -3528,6 +3545,8 @@ def deposit():
             if resume_whatsapp_package_key else None
         ),
         resume_whatsapp_package_key=resume_whatsapp_package_key,
+        resume_task_package=resume_task_package,
+        resume_task_package_key=resume_task_package_key,
         whatsapp_package_funds_needed=(
             max(
                 WHATSAPP_EARN_PACKAGES[resume_whatsapp_package_key]["price"]
@@ -3541,6 +3560,13 @@ def deposit():
             ALL_INCLUSIVE_PACKAGE["price"] - wallet["pass_purchase_balance"],
             0,
         ) if session.get("all_inclusive_purchase_resume") else 0,
+        task_package_funds_needed=(
+            max(
+                resume_task_package["price"] - wallet["pass_purchase_balance"],
+                0,
+            )
+            if resume_task_package else 0
+        ),
     )
 
 
@@ -3558,6 +3584,9 @@ def payment_success(payment_id):
     resume_whatsapp_package_key = session.get("whatsapp_purchase_resume_package")
     if resume_whatsapp_package_key not in WHATSAPP_EARN_PACKAGES:
         resume_whatsapp_package_key = None
+    resume_task_package_key = session.get("task_purchase_resume_package")
+    if resume_task_package_key not in PACKAGE_OPTIONS:
+        resume_task_package_key = None
     resume_all_inclusive = bool(session.get("all_inclusive_purchase_resume"))
     return render_template(
         "payment_success.html",
@@ -3568,6 +3597,8 @@ def payment_success(payment_id):
             if resume_whatsapp_package_key else None
         ),
         resume_whatsapp_package_key=resume_whatsapp_package_key,
+        resume_task_package=PACKAGE_OPTIONS.get(resume_task_package_key),
+        resume_task_package_key=resume_task_package_key,
     )
 
 
@@ -5518,6 +5549,7 @@ def package_purchase_failure_message(status, package):
 def all_inclusive():
     if request.args.get("resume_purchase") == "1":
         session.pop("whatsapp_purchase_resume_package", None)
+        session.pop("task_purchase_resume_package", None)
         session["all_inclusive_purchase_resume"] = True
 
     if request.method == "POST":
@@ -5536,15 +5568,20 @@ def all_inclusive():
         )
         if status == "insufficient_balance":
             session.pop("whatsapp_purchase_resume_package", None)
+            session.pop("task_purchase_resume_package", None)
             session["all_inclusive_purchase_resume"] = True
             return redirect(url_for("recharge", resume_all_inclusive="1"))
         if status == "already_owned":
             session.pop("all_inclusive_purchase_resume", None)
+            session.pop("whatsapp_purchase_resume_package", None)
+            session.pop("task_purchase_resume_package", None)
             flash("All-Inclusive is already active on your account.", "info")
         elif status != "purchased":
             flash(package_purchase_failure_message(status, ALL_INCLUSIVE_PACKAGE), "warning")
         else:
             session.pop("all_inclusive_purchase_resume", None)
+            session.pop("whatsapp_purchase_resume_package", None)
+            session.pop("task_purchase_resume_package", None)
             existing_application = AgentApplication.query.filter_by(
                 user_id=locked_user.id
             ).with_for_update().first()
@@ -5615,6 +5652,8 @@ def whatsapp_earn():
             package,
         )
         if status == "insufficient_balance":
+            session.pop("all_inclusive_purchase_resume", None)
+            session.pop("task_purchase_resume_package", None)
             session["whatsapp_purchase_resume_package"] = package_key
             flash(
                 f"Recharge your wallet with at least "
@@ -5625,6 +5664,8 @@ def whatsapp_earn():
             return redirect(url_for("recharge", resume_whatsapp_package=package_key))
         if session.get("whatsapp_purchase_resume_package") == package_key:
             session.pop("whatsapp_purchase_resume_package", None)
+        session.pop("all_inclusive_purchase_resume", None)
+        session.pop("task_purchase_resume_package", None)
         if status == "included":
             flash(package_purchase_failure_message(status, package), "info")
         elif status == "already_owned":
@@ -5762,6 +5803,7 @@ def packages():
                     flash(f"{package['name']} is already your selected task bracket.", "info")
                 else:
                     locked_user.selected_task_package_key = package_key
+                    session.pop("task_purchase_resume_package", None)
                     db.session.commit()
                     app.logger.info(
                         "task_package_selected user_id=%s package=%s",
@@ -5831,14 +5873,18 @@ def packages():
                 return package_purchase_redirect()
             wallet = wallet_summary_for_user(current_user.id)
             if purchase_amount > wallet["pass_purchase_balance"]:
+                session.pop("all_inclusive_purchase_resume", None)
+                session.pop("whatsapp_purchase_resume_package", None)
+                session["task_purchase_resume_package"] = package_key
                 flash(
                     f"You have {format_user_money(wallet['pass_purchase_balance'])} in available wallet funds. "
                     f"{package['name']} requires {format_user_money(purchase_amount)} from available funds"
                     f"{' with today’s voucher discount' if voucher_discount else ''}. Task earnings do not reduce the pass fee. "
-                    "Add funds when you are ready to activate the pass.",
+                    f"Continue to recharge; the amount field starts at the full listed pass price of {format_user_money(package['price'])} and can be edited. "
+                    "After the recharge is confirmed, return here to activate the pass.",
                     "warning",
                 )
-                return package_purchase_redirect()
+                return redirect(url_for("recharge", resume_task_package=package_key))
 
             purchase = PackagePurchase(
                 user_id=current_user.id,
@@ -5857,6 +5903,9 @@ def packages():
                     qualifying_deposit_amount=voucher_state["deposit_total"],
                 ))
             db.session.commit()
+            session.pop("all_inclusive_purchase_resume", None)
+            session.pop("whatsapp_purchase_resume_package", None)
+            session.pop("task_purchase_resume_package", None)
             app.logger.info(
                 "package_purchased purchase_id=%s user_id=%s package=%s amount=%s voucher_discount=%s",
                 purchase.id,
@@ -5880,6 +5929,12 @@ def packages():
                 )
         return redirect(url_for("packages", _anchor="task-center"))
 
+    requested_resume_package = request.args.get("resume_package", "").strip()
+    if requested_resume_package in PACKAGE_OPTIONS:
+        session.pop("all_inclusive_purchase_resume", None)
+        session.pop("whatsapp_purchase_resume_package", None)
+        session["task_purchase_resume_package"] = requested_resume_package
+
     purchases = PackagePurchase.query.filter_by(user_id=current_user.id).order_by(
         PackagePurchase.created_at.desc()
     ).all()
@@ -5896,6 +5951,15 @@ def packages():
         for submission in TaskSubmission.query.filter_by(user_id=current_user.id).all()
     }
     selected_package_key = current_user.selected_task_package_key
+    resume_task_package_key = session.get("task_purchase_resume_package")
+    if (
+        resume_task_package_key not in PACKAGE_OPTIONS
+        or has_all_inclusive
+        or resume_task_package_key in actual_purchase_keys
+        or resume_task_package_key != selected_package_key
+    ):
+        session.pop("task_purchase_resume_package", None)
+        resume_task_package_key = None
     has_agent_role = user_has_role(current_user, "agent")
     task_offer_now = utc_now_naive()
     task_offers = [
@@ -5960,6 +6024,7 @@ def packages():
         all_inclusive_purchase=all_inclusive_purchase,
         has_all_inclusive=has_all_inclusive,
         selected_task_package_key=selected_package_key,
+        resume_task_package_key=resume_task_package_key,
         selectable_task_package_keys=selectable_task_package_keys,
         task_package_selection_locked=task_package_selection_locked,
         agent_program_fee=AGENT_PROGRAM_FEE,

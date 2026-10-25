@@ -3,6 +3,8 @@ const authShell = document.querySelector(".auth-shell");
 const turnstileEnabled = authForm?.dataset.turnstileEnabled === "true";
 const passwordInput = document.getElementById("password");
 const confirmPasswordInput = document.getElementById("confirmPassword");
+const loginPasswordInput = document.querySelector("#loginSection input[name='password']");
+const showLoginPassword = document.getElementById("showLoginPassword");
 const passwordMessage = document.getElementById("password-message");
 const errorElement = document.getElementById("passwordError");
 const visualTitle = document.getElementById("visualTitle");
@@ -78,6 +80,9 @@ document.querySelectorAll("a.google-signin").forEach(link => {
     document.getElementById("formAction").value = section;
     authShell.classList.remove("auth-shell--mobile-home");
     authShell.classList.add("auth-shell--mobile-form");
+    authShell.classList.toggle("auth-shell--login", section === "login");
+    authShell.classList.toggle("auth-shell--forgot", section === "forgot");
+    authShell.classList.toggle("auth-shell--register", section === "register");
     const sections = ["register", "login", "forgot"];
     
     sections.forEach(s => {
@@ -91,7 +96,7 @@ document.querySelectorAll("a.google-signin").forEach(link => {
         inputs.forEach(input => {
             if (isCurrent) {
                 input.removeAttribute("disabled");
-                if (input.dataset.optional !== "true") {
+                if (input.dataset.optional !== "true" && input.type !== "checkbox") {
                     input.setAttribute("required", "required");
                 }
             } else {
@@ -104,6 +109,11 @@ document.querySelectorAll("a.google-signin").forEach(link => {
     // Toggle footer visibility
     document.getElementById("registerFooter").style.display = (section === 'register') ? "block" : "none";
 
+    if (section !== "login" && showLoginPassword && loginPasswordInput) {
+        showLoginPassword.checked = false;
+        loginPasswordInput.type = "password";
+    }
+
     const message = visualMessages[section] || visualMessages.register;
     visualTitle.textContent = message.title;
     visualText.textContent = message.text;
@@ -113,6 +123,7 @@ document.querySelectorAll("a.google-signin").forEach(link => {
 
 function showMobileHome() {
     authShell.classList.remove("auth-shell--mobile-form");
+    authShell.classList.remove("auth-shell--login", "auth-shell--forgot", "auth-shell--register");
     authShell.classList.add("auth-shell--mobile-home");
     visualTitle.textContent = "Create your Sky View Agency wallet.";
     visualText.textContent = "";
@@ -274,6 +285,12 @@ async function validateReferralCode() {
         passwordInput.type = type;
         this.textContent = type === "password" ? "Show" : "Hide";
     });
+
+    if (showLoginPassword && loginPasswordInput) {
+        showLoginPassword.addEventListener("change", () => {
+            loginPasswordInput.type = showLoginPassword.checked ? "text" : "password";
+        });
+    }
 
 // INITIALIZE THE FORM OR THE MOBILE LANDING VIEW
 window.addEventListener("load", () => {

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#ffffff">
     <title>Wallet recharge confirmed · Sky View Agency</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261023-whatsapp-recharge-resume') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261025-all-purchase-resume') }}">
     <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body class="payment-success-body">
@@ -64,6 +64,9 @@
                 {% endif %}
                 {% if resume_whatsapp_package %}
                 <a class="success-primary" href="{{ url_for('whatsapp_earn', resume_package=resume_whatsapp_package_key, _anchor='whatsapp-' ~ resume_whatsapp_package_key) }}">Continue to buy {{ resume_whatsapp_package.name }}</a>
+                {% endif %}
+                {% if resume_task_package %}
+                <a class="success-primary" href="{{ url_for('packages', resume_package=resume_task_package_key, _anchor='pass-' ~ resume_task_package_key) }}">Continue to activate {{ resume_task_package.name }} pass</a>
                 {% endif %}
                 <a class="success-primary" href="{{ url_for('dashboard') }}">Back to wallet</a>
                 <a class="success-secondary" href="{{ url_for('recharge') }}">Recharge wallet again</a>

@@ -116,6 +116,17 @@
             {% if owned %}
             <div class="task-package-status"><strong>Pass active</strong><span>Matching tasks are unlocked. Complete wallet activation with confirmed recharges totaling {{ task_withdrawal_wallet_activation_target|money }} after purchase; installments are allowed before withdrawal.</span></div>
             {% elif selected_task_package_key == package_key %}
+            {% if resume_task_package_key == package_key %}
+            <div class="task-package-status">
+                {% if wallet.pass_purchase_balance >= package.price %}
+                <strong>Finish this purchase</strong>
+                <span>Your recharge is available. Activate this pass below to unlock its matching tasks.</span>
+                {% else %}
+                <strong>Selected pass</strong>
+                <span>Choose Activate pass below to recharge the full listed price. You can edit the amount before paying.</span>
+                {% endif %}
+            </div>
+            {% endif %}
             <form class="package-purchase-form" action="{{ url_for('packages') }}" method="POST"
                   data-package-name="{{ package.name }}" data-package-price="{{ package.price }}" data-package-price-label="{{ package.price|money }}"
                   data-voucher-discount="{{ daily_voucher_discounts[package_key] }}" data-voucher-discount-label="{{ daily_voucher_discounts[package_key]|money }}"
@@ -132,8 +143,8 @@
                 </label>
                 {% endif %}
                 <p class="task-package-activation-note">Purchase this pass to unlock matching tasks. Pay from available wallet funds; any eligible daily voucher applies separately.</p>
-                <button type="submit" class="select-package" {% if wallet.pass_purchase_balance < package.price %}disabled title="Available wallet funds are below the full pass fee"{% elif currency_code == 'USD' and not usd_display_ready %}disabled title="Currency conversion is temporarily unavailable"{% endif %}>
-                    Buy pass · {{ package.price|money }}
+                <button type="submit" class="select-package" {% if currency_code == 'USD' and not usd_display_ready %}disabled title="Currency conversion is temporarily unavailable"{% endif %}>
+                    Activate pass · {{ package.price|money }}
                 </button>
             </form>
             {% endif %}
@@ -323,11 +334,11 @@
                 purchaseButton.textContent = `Activate pass · ${priceLabel}`;
                 const usdUnavailable = form.dataset.currencyCode === 'USD' && form.dataset.usdDisplayReady !== 'true';
                 const affordable = Number(form.dataset.walletBalance || 0) >= price - discount;
-                purchaseButton.disabled = usdUnavailable || !affordable;
+                purchaseButton.disabled = usdUnavailable;
                 if (usdUnavailable) {
                     purchaseButton.title = 'Currency conversion is temporarily unavailable';
                 } else if (!affordable) {
-                    purchaseButton.title = 'Available wallet funds are below the full pass fee';
+                    purchaseButton.title = 'Continue to recharge the selected task pass';
                 } else {
                     purchaseButton.removeAttribute('title');
                 }
@@ -354,7 +365,12 @@
                 : (form.dataset.packagePriceLabel || 'the listed price');
             const voucherNote = usingVoucher ? ` Today's voucher saves ${form.dataset.voucherDiscountLabel || ''}.` : '';
             const walletActivationTargetLabel = form.dataset.walletActivationTargetLabel || 'KES 2,200 in confirmed wallet recharges';
-            message.textContent = `You selected the ${packageName} for ${priceLabel}.${voucherNote} The pass charge will be deducted from available wallet funds. Matching tasks unlock after purchase. Before withdrawal, confirmed wallet recharges must total ${walletActivationTargetLabel}; installments are allowed, and recharges made before purchase do not count. Continue?`;
+            const walletBalance = Number(form.dataset.walletBalance || 0);
+            const insufficientFunds = walletBalance < price - discount;
+            confirmButton.textContent = insufficientFunds ? 'Continue to recharge' : 'Confirm and purchase';
+            message.textContent = insufficientFunds
+                ? `You selected the ${packageName} for ${priceLabel}.${voucherNote} Your available wallet funds are short. Continue to recharge; the amount field starts at the full listed pass price of ${basePriceLabel}, and you can edit it before paying. No pass fee is charged until you return and confirm activation. Before withdrawal, confirmed wallet recharges must total ${walletActivationTargetLabel} after pass purchase; installments are allowed.`
+                : `You selected the ${packageName} for ${priceLabel}.${voucherNote} The pass charge will be deducted from available wallet funds. Matching tasks unlock after purchase. Before withdrawal, confirmed wallet recharges must total ${walletActivationTargetLabel}; installments are allowed, and recharges made before purchase do not count. Continue?`;
 
             if (typeof dialog.showModal === 'function') {
                 dialog.showModal();
