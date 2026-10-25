@@ -31,7 +31,7 @@
             <small>Waiting for review</small>
         </a>
         <a class="loan-admin-metric" href="{{ url_for('admin_deposits', status='pending') }}">
-            <span>Deposits</span><strong>{{ overview_counts.pending_deposits }}</strong>
+            <span>Wallet recharges</span><strong>{{ overview_counts.pending_deposits }}</strong>
             <small>Pending confirmation</small>
         </a>
         <a class="loan-admin-metric" href="{{ url_for('admin_tasks', status='pending') }}">
@@ -53,7 +53,7 @@
             <a href="{{ url_for('admin_active_members') }}"><strong>Active members</strong><span>See who is online now</span></a>
             <a href="{{ url_for('admin_agent_earnings') }}"><strong>Agent earnings</strong><span>View the weekly report</span></a>
             <a href="{{ url_for('admin_tasks') }}"><strong>Task management</strong><span>Publish tasks and review work</span></a>
-            <a href="{{ url_for('admin_deposits') }}"><strong>All deposits</strong><span>Review payment history</span></a>
+            <a href="{{ url_for('admin_deposits') }}"><strong>All wallet recharges</strong><span>Review payment history</span></a>
         </div>
     </section>
 </section>

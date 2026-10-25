@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#ffffff">
     <title>Confirming PayPal payment · Sky View Agency</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261015-business-logo-v2') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261022-wallet-recharge') }}">
     <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body class="payment-success-body">
@@ -21,7 +21,7 @@
                 We are checking the payment directly with PayPal. Your wallet is only credited after confirmation.
             </p>
             <dl class="success-details">
-                <div><dt>Wallet deposit</dt><dd>{{ payment.amount|money }}</dd></div>
+                <div><dt>Wallet recharge</dt><dd>{{ payment.amount|money }}</dd></div>
                 <div><dt>PayPal charge</dt><dd>USD {{ payment.provider_amount }}</dd></div>
                 <div><dt>Payment reference</dt><dd>SVA-{{ payment.id }}</dd></div>
             </dl>

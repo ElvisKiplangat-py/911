@@ -4,7 +4,7 @@
 {% block page_title %}My SkyView Passport{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261020-passport-card-art') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261022-passport-earnings') }}">
 {% endblock %}
 
 {% block content %}
@@ -55,8 +55,14 @@
             </article>
             <article class="passport-stat-card">
                 <span class="passport-stat-icon community" aria-hidden="true">◎</span>
-                <span>Invited friends with a successful first deposit</span>
+                <span>Invited friends with a successful first wallet recharge</span>
                 <strong>{{ passport.qualified_invites }}</strong>
+            </article>
+            <article class="passport-stat-card">
+                <span class="passport-stat-icon earnings" aria-hidden="true">¤</span>
+                <span>Total earnings</span>
+                <strong>{{ total_earnings|money }}</strong>
+                <small class="passport-stat-note">Lifetime task rewards, referral rewards, and agent commissions, including amounts already withdrawn.</small>
             </article>
         </div>
     </section>
@@ -89,7 +95,7 @@
         <article class="passport-panel passport-sharing-panel">
             <p class="eyebrow">SHARE YOUR PASSPORT</p>
             <h3>Let your progress travel.</h3>
-            <p>Your public card shows your first name, verified activity counts, and earned milestone names. It never shows wallet balances, deposit amounts, phone numbers, or email.</p>
+            <p>Your public card shows your first name, verified activity counts, and earned milestone names. It never shows wallet balances, recharge amounts, phone numbers, or email.</p>
             {% if share_url %}
             <div class="passport-share-ready" role="status">
                 <label for="passport-share-link">Your share link</label>

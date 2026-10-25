@@ -1330,8 +1330,39 @@
 }
 
 .package-card form {
-    margin-top: auto;
+    margin-top: 12px;
 }
+
+.task-package-status {
+    display: grid;
+    gap: 5px;
+    margin-top: 12px;
+    padding: 11px 12px;
+    border: 1px solid color-mix(in srgb, var(--green) 30%, var(--line));
+    border-radius: 10px;
+    background: var(--green-soft);
+    color: var(--ink);
+    font-size: 11px;
+}
+
+.task-package-status span { color: var(--muted); font-size: 10px; line-height: 1.45; }
+
+.task-withdrawal-gate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 17px 20px;
+    border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--line));
+    border-radius: var(--radius);
+    background: var(--primary-soft);
+    color: var(--ink);
+}
+
+.task-withdrawal-gate strong { font-size: 13px; }
+.task-withdrawal-gate p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.task-withdrawal-gate a { flex: 0 0 auto; color: var(--primary); font-size: 11px; font-weight: 800; text-decoration: none; }
+.task-withdrawal-gate a:hover { text-decoration: underline; }
 
 .daily-voucher-card {
     display: grid;
@@ -1388,6 +1419,18 @@
     width: 100%;
     min-height: 39px;
 }
+
+.choose-task-first {
+    display: inline-block;
+    margin: 0 0 8px;
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+.choose-task-first:hover { text-decoration: underline; }
+.activation-recharge-link[hidden] { display: none !important; }
 
 .selection-panel {
     display: flex;
@@ -1538,6 +1581,57 @@
     color: var(--ink);
 }
 
+.password-input-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.password-input-wrap input {
+    width: 100%;
+    padding-right: 48px;
+}
+
+.password-visibility-toggle {
+    position: absolute;
+    top: 50%;
+    right: 7px;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    place-items: center;
+    transform: translateY(-50%);
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.password-visibility-toggle:hover {
+    background: var(--panel-soft);
+    color: var(--ink);
+}
+
+.password-visibility-toggle:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    outline-offset: 2px;
+}
+
+.password-eye-icon {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.password-eye-icon[hidden] {
+    display: none;
+}
+
 .password-change-form select {
     width: 100%;
     min-height: 42px;
@@ -1601,8 +1695,78 @@
     filter: brightness(.96);
 }
 
+.account-delete-dialog {
+    max-height: min(90vh, 760px);
+    overflow-y: auto;
+}
+
+.account-delete-dialog .package-confirm-content {
+    max-height: min(90vh, 760px);
+    overflow-y: auto;
+}
+
+.account-delete-dialog .package-confirm-icon {
+    border-color: color-mix(in srgb, var(--red) 30%, var(--line));
+    background: var(--red-soft);
+    color: var(--red);
+}
+
+.account-delete-dialog .package-confirm-content > .eyebrow {
+    color: var(--red);
+}
+
+.account-delete-dialog .package-confirm-content label {
+    margin-top: 3px;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.account-delete-dialog .package-confirm-content input {
+    width: 100%;
+    min-height: 43px;
+    padding: 0 11px;
+    border: 1px solid var(--line-strong);
+    border-radius: 9px;
+    background: var(--panel-soft);
+    color: var(--ink);
+    font: inherit;
+}
+
+.account-delete-dialog .password-change-hint {
+    margin: -5px 0 0;
+}
+
+.account-delete-dialog .account-delete-error {
+    margin: 0;
+    color: var(--red);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.account-closure-confirm {
+    width: auto;
+    border: 1px solid var(--red);
+    background: var(--red);
+    color: #fff;
+}
+
+.account-closure-confirm:hover {
+    filter: brightness(.95);
+}
+
+@media (max-width: 480px) {
+    .account-delete-dialog .package-confirm-actions button {
+        width: 100%;
+    }
+}
+
 .password-change-form button {
     width: 100%;
+}
+
+.password-input-wrap .password-visibility-toggle {
+    width: 34px;
 }
 
 .settings-action {
@@ -1709,6 +1873,8 @@
     .settings-card {
         padding: 17px;
     }
+
+    .task-withdrawal-gate { align-items: flex-start; flex-direction: column; }
 
     .action-panel {
         grid-template-columns: 1fr;
@@ -2423,7 +2589,20 @@ body.dark-mode .package-confirm-continue:hover {
     color: var(--primary); font-family: Manrope, "DM Sans", sans-serif;
     font-size: 23px; letter-spacing: -.04em;
 }
+.package-wallet-balance small { max-width: 260px; color: var(--muted); font-size: 10px; line-height: 1.45; }
 .package-wallet-balance a, .task-destination-link { color: var(--primary); font-size: 12px; font-weight: 700; }
+.package-card.is-selected { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.selected-task-summary, .task-choice-panel { display: grid; gap: 8px; }
+.selected-task-summary { padding: 12px; border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--line)); border-radius: 9px; background: var(--panel-soft); }
+.selected-task-summary strong { color: var(--ink); font-size: 12px; }
+.selected-task-summary span { color: var(--muted); font-size: 11px; line-height: 1.55; }
+.task-selected-label { margin: 0; color: var(--primary); font-size: 12px; font-weight: 700; }
+.task-select-link {
+    display: inline-flex; width: fit-content; align-items: center; justify-content: center;
+    min-height: 38px; padding: 0 13px; border: 1px solid var(--primary); border-radius: 8px;
+    background: var(--primary); color: #fff; font-size: 12px; font-weight: 700; text-decoration: none;
+}
+.task-select-link:hover { filter: brightness(.96); }
 .package-owned-button:disabled { border-color: var(--green); background: var(--green-soft); color: var(--green); opacity: 1; }
 .package-purchase-history { padding: 18px 20px; }
 .task-board { scroll-margin-top: 90px; }
@@ -2439,10 +2618,14 @@ body.dark-mode .package-confirm-continue:hover {
 }
 .task-offer-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 11px; font-weight: 700; }
 .task-offer-meta > strong { color: var(--green); font-size: 14px; }
+.task-listing-deadline { color: var(--muted); font-size: 11px; line-height: 1.45; }
 .task-offer-card h4, .task-admin-offer h4, .task-submission-card h4 {
     margin: 0; color: var(--ink); font-family: Manrope, "DM Sans", sans-serif;
     font-size: 16px; font-weight: 750; letter-spacing: -.02em;
 }
+.task-campaign-image { display: block; width: 100%; max-height: 300px; aspect-ratio: 16 / 9; object-fit: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-soft); }
+.task-submit-views { display: grid; gap: 5px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-soft); color: var(--muted); font-size: 12px; }
+.task-submit-views strong { color: var(--ink); }
 .task-slots-remaining { color: var(--green); font-size: 11px; font-weight: 700; }
 .task-offer-card > p, .task-admin-offer > p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
 .task-offer-instructions, .task-proof-copy { padding: 12px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-soft); }
@@ -2456,7 +2639,7 @@ body.dark-mode .package-confirm-continue:hover {
 .task-submission-form label, .task-review-form label, .task-admin-form label {
     display: grid; gap: 6px; color: var(--ink); font-size: 12px; font-weight: 700;
 }
-.task-submission-form textarea, .task-review-form textarea, .task-admin-form input,
+.task-submission-form textarea, .task-review-form textarea, .task-submission-form input, .task-review-form input, .task-admin-form input,
 .task-admin-form select, .task-admin-form textarea, .task-admin-form output {
     width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--line-strong);
     border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit;
@@ -2546,60 +2729,6 @@ body.dark-mode .task-action-btn.completed {
     .task-admin-form { grid-template-columns: 1fr; }
     .task-admin-wide, .task-admin-submit { grid-column: auto; }
     .task-admin-create, .task-admin-offers, .task-admin-submissions { padding: 16px; }
-}
-
-.package-confirm-dialog {
-    width: min(500px, calc(100% - 28px));
-    max-width: none;
-    padding: 0;
-    border: 0;
-    border-radius: 17px;
-    background: transparent;
-    color: var(--ink);
-    box-shadow: 0 24px 80px rgba(18, 20, 48, .28);
-}
-
-.package-confirm-dialog::backdrop {
-    background: rgba(18, 20, 39, .52);
-    backdrop-filter: blur(3px);
-}
-
-.package-confirm-content {
-    display: grid;
-    justify-items: start;
-    gap: 11px;
-    padding: clamp(22px, 5vw, 32px);
-    border: 1px solid var(--line);
-    border-radius: inherit;
-    background: var(--panel);
-}
-
-.package-confirm-icon {
-    display: grid;
-    width: 38px;
-    height: 38px;
-    place-items: center;
-    border: 1px solid color-mix(in srgb, var(--primary) 25%, var(--line));
-    border-radius: 12px;
-    background: var(--primary-soft);
-    color: var(--primary);
-    font-size: 19px;
-    font-weight: 800;
-}
-
-.package-confirm-content .eyebrow { margin: 4px 0 0; }
-.package-confirm-content h2 { margin: -5px 0 0; color: var(--ink); font-size: 21px; line-height: 1.25; }
-.package-confirm-content > p:not(.eyebrow) { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
-.package-confirm-content .package-confirm-safety { font-size: 12px !important; }
-.package-confirm-actions { display: flex; width: 100%; justify-content: flex-end; gap: 9px; margin-top: 7px; }
-.package-confirm-actions button { min-height: 42px; padding: 0 15px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
-.package-confirm-cancel { border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); }
-.package-confirm-continue { border: 1px solid var(--primary); background: var(--primary); color: #fff; }
-.package-confirm-actions button:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: 2px; }
-
-@media (max-width: 480px) {
-    .package-confirm-actions { display: grid; grid-template-columns: 1fr; }
-    .package-confirm-actions button { width: 100%; }
 }
 
 .active-members-page {

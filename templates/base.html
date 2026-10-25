@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Sky View Agency{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}Manage your Sky View Agency wallet, deposits, rewards, applications, and account settings.{% endblock %}">
+    <meta name="description" content="{% block meta_description %}Manage your Sky View Agency wallet, recharges, rewards, applications, and account settings.{% endblock %}">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261021-compact-art') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261024-page-art-layout') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">
     {% block head_extra %}{% endblock %}
@@ -33,9 +33,9 @@
                             </a>
                         </li>
                         <li>
-                            <a href="{{ url_for('deposit') }}" class="nav-link {{ 'active' if request.endpoint == 'deposit' else '' }}">
+                            <a href="{{ url_for('recharge') }}" class="nav-link {{ 'active' if request.endpoint == 'recharge' else '' }}">
                                 <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></span>
-                                <span>Deposit</span>
+                                <span>Grow Wallet</span>
                             </a>
                         </li>
                         <li>
@@ -72,6 +72,18 @@
                             <a href="{{ url_for('packages') }}" class="nav-link {{ 'active' if request.endpoint in ['packages', 'tasks'] else '' }}">
                                 <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></svg></span>
                                 <span>Packages & Tasks</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('whatsapp_earn') }}" class="nav-link {{ 'active' if request.endpoint == 'whatsapp_earn' else '' }}">
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5Z"/><path d="M9 8.5c.5 2.5 2 4 4.5 4.5l1-1 2 1c-.3 1.2-1 2-2.5 2-3.7-.2-6.5-3-6.7-6.7 0-1.5.8-2.2 2-2.5l1 2-1.3 1.7Z"/></svg></span>
+                                <span>WhatsApp Earn</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('all_inclusive') }}" class="nav-link {{ 'active' if request.endpoint == 'all_inclusive' else '' }}">
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/><path d="m3.5 7.8 8.5 4.4 8.5-4.4M12 12.2V21M8 5l8.5 4.4"/></svg></span>
+                                <span>All-Inclusive</span>
                             </a>
                         </li>
                         <li>
@@ -133,7 +145,7 @@
                         Withdrawals{% if pending_withdrawal_count %}<span class="control-center-notice-count" aria-label="{{ pending_withdrawal_count }} pending withdrawal requests">{{ pending_withdrawal_count }}</span>{% endif %}
                     </a>
                     <a href="{{ url_for('admin_deposits') }}" class="{{ 'active' if request.endpoint == 'admin_deposits' else '' }}">
-                        Deposits{% if pending_deposit_count %}<span class="control-center-notice-count" aria-label="{{ pending_deposit_count }} pending deposits">{{ pending_deposit_count }}</span>{% endif %}
+                        Wallet recharges{% if pending_deposit_count %}<span class="control-center-notice-count" aria-label="{{ pending_deposit_count }} pending wallet recharges">{{ pending_deposit_count }}</span>{% endif %}
                     </a>
                     <a href="{{ url_for('admin_tasks') }}" class="{{ 'active' if request.endpoint == 'admin_tasks' else '' }}">
                         Tasks{% if pending_task_submission_count %}<span class="control-center-notice-count" aria-label="{{ pending_task_submission_count }} pending task submissions">{{ pending_task_submission_count }}</span>{% endif %}
@@ -185,36 +197,36 @@
             </header>
 
             {% set page_art_files = {
-                'deposit': 'img/pages/Deposit.jpeg',
-                'payment_success': 'img/pages/Deposit.jpeg',
-                'withdrawals': 'img/pages/WITHDRAWALS.jpeg',
-                'grok_models': 'img/pages/growth.jpg',
-                'passport': 'img/pages/growth.jpg',
-                'passport_share': 'img/pages/growth.jpg',
-                'referral_code': 'img/pages/RFERRAL_CODE.jpeg',
-                'packages': 'img/dashboard/dashboards-3.jpg',
-                'agent_program': 'img/pages/AGENT.jpg',
-                'loans': 'img/pages/growth.jpg',
-                'support': 'img/dashboard/dashboard-1.jpg',
-                'account_settings': 'img/dashboard/dashboards-3.jpg',
-                'api_keys': 'img/dashboard/dashboards-3.jpg',
-                'api_test_page': 'img/dashboard/dashboards-3.jpg',
-                'country_selection': 'img/pages/growth.jpg'
+                'recharge': 'img/pages/growth.jpg',
+                'payment_success': 'img/pages/wallet-recharge.jpg',
+                'withdrawals': 'img/pages/wallet-cash.jpg',
+                'grok_models': 'img/pages/rewards.jpg',
+                'passport': 'img/pages/passport.webp',
+                'referral_code': 'img/pages/referrals.jpg',
+                'packages': 'img/dashboard/budgeting.jpg',
+                'tasks': 'img/pages/TASKS.jpg',
+                'whatsapp_earn': 'img/pages/whatsapp-earn.jpg',
+                'all_inclusive': 'img/pages/wallet.jpg',
+                'agent_program': 'img/pages/agent-program.jpg',
+                'loans': 'img/pages/loans.jpg',
+                'support': 'img/dashboard/community.jpg',
+                'api_keys': 'img/pages/market-activity.jpg',
+                'country_selection': 'img/pages/passport.webp'
             } %}
             {% if not is_control_center_page and (request.endpoint == 'dashboard' or page_art_files.get(request.endpoint)) %}
             {% if request.endpoint == 'dashboard' and dashboard_art is defined %}
-            {% set page_art_url = url_for('static', filename=dashboard_art, v='20261020-daily-art') %}
+            {% set page_art_url = url_for('static', filename=dashboard_art, v='20261024-wallet-market-art') %}
             {% else %}
-            {% set page_art_url = url_for('static', filename=page_art_files.get(request.endpoint), v='20261021-compact-art') %}
+            {% set page_art_url = url_for('static', filename=page_art_files.get(request.endpoint), v='20261024-page-art') %}
             {% endif %}
-            <div class="page-art-strip" aria-hidden="true">
+            <div class="page-art-strip page-art-strip--{{ request.endpoint|replace('_', '-') }}" aria-hidden="true">
                 <img src="{{ page_art_url }}" alt="" loading="lazy" decoding="async">
             </div>
             {% endif %}
 
             <div class="container">
                 {% if current_user.is_authenticated and current_user.country_code != 'KE' and not usd_display_ready %}
-                <div class="flash warning" role="status">USD amounts need a KES-per-USD exchange quote in the server settings. Until it is configured, your balance and prices show as USD —.</div>
+                <div class="flash warning" role="status">Local currency conversion is temporarily unavailable, so some balances and prices may not display in your local currency. Contact support if you need help.</div>
                 {% endif %}
                 {% block content %}{% endblock %}
             </div>
@@ -223,8 +235,22 @@
     </div>
 
     {% include 'referral_whatsapp_bubble.html' %}
+    <dialog class="package-confirm-dialog" id="site-confirm-dialog" aria-labelledby="site-confirm-title" aria-describedby="site-confirm-message">
+        <div class="package-confirm-content">
+            <span class="package-confirm-icon" aria-hidden="true">?</span>
+            <p class="eyebrow" id="site-confirm-eyebrow">Review before continuing</p>
+            <h2 id="site-confirm-title">Confirm this action</h2>
+            <p id="site-confirm-message">Review the details before continuing.</p>
+            <p class="package-confirm-safety" id="site-confirm-safety" hidden></p>
+            <div class="package-confirm-actions">
+                <button type="button" class="package-confirm-cancel" id="site-confirm-cancel">Cancel</button>
+                <button type="button" class="package-confirm-continue" id="site-confirm-continue">Continue</button>
+            </div>
+        </div>
+    </dialog>
     <script src="{{ url_for('static', filename='js/country-picker.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261019-card-payments-ke') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261023-clean-payment-notices') }}"></script>
+    <script src="{{ url_for('static', filename='js/confirm-dialog.js', v='20261023-confirm-dialog') }}"></script>
     {% if current_user.is_authenticated %}
     <script src="{{ url_for('static', filename='js/presence.js') }}" data-heartbeat-url="{{ url_for('presence_heartbeat') }}" data-csrf-token="{{ csrf_token }}"></script>
     {% endif %}

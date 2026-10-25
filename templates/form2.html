@@ -7,7 +7,7 @@
     <meta name="description" content="Sky View Agency offers a member portal for cashback, tasks, referrals, and account support.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ canonical_base_url }}/">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261020-turnstile') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261023-home-wallet-copy') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css', v='20261018-dropdown-search') }}">
     {% if referral_support_whatsapp_url %}<link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">{% endif %}
@@ -29,8 +29,7 @@
             </nav>
 
             <div class="hero-copy">
-                <p class="eyebrow">Cashback wallet</p>
-                <h1 id="visualTitle">Claim cashback with Sky View Agency.</h1>
+                <h1 id="visualTitle">Create your Sky View Agency wallet.</h1>
                 <p id="visualText" hidden></p>
             </div>
 
@@ -39,12 +38,6 @@
                 <a class="mobile-auth-link mobile-auth-link--primary" href="{{ url_for('form2', next='register') }}" onclick="showSection('register'); return false;">Register</a>
             </nav>
 
-            <div class="trust-strip" aria-label="Service disclosures">
-                <span>Manual review for claims and loans</span>
-                <span>Support: {{ company_profile.support_email }}</span>
-            </div>
-
-            
         </section>
 
         <section class="auth-panel">
@@ -84,8 +77,10 @@
                     </a>
                     <div class="form-footer">
                         <a href="#" onclick="showSection('forgot'); return false;">Forgot Password?</a>
-                        <span>Enter your account email above to resend its confirmation link.</span>
-                        <button type="button" class="ghost-link" onclick="resendEmailVerification()">Resend confirmation email</button>
+                        {% if email_verification_required %}
+                        <span>Enter your account email above to request a new confirmation link.</span>
+                        <button type="button" class="ghost-link" onclick="resendEmailVerification()">Send new confirmation link</button>
+                        {% endif %}
                         <p>New here? <a href="#" onclick="showSection('register'); return false;">Create account</a></p>
                     </div>
                 </div>
@@ -105,8 +100,9 @@
                         <input type="email" name="email" placeholder="you@example.com" autocomplete="email" />
                     </div>
                     <div class="input-box">
-                        <label>Phone Number</label>
-                        <input type="tel" name="phone" placeholder="{{ '+254 700 000 000' if visitor_country_code == 'KE' else 'Phone number' }}" autocomplete="tel" data-optional="true" />
+                        <label for="register-phone">Phone Number (required)</label>
+                        <input id="register-phone" type="tel" name="phone" placeholder="{{ '+254 700 000 000' if visitor_country_code == 'KE' else '+ country calling code and number' }}" autocomplete="tel" inputmode="tel" maxlength="24" required aria-required="true" />
+                        <small>Enter a valid number. For countries outside Kenya, include + and your country calling code.</small>
                     </div>
                     <div class="input-box">
                         <label for="register-country-trigger">Country</label>
@@ -204,6 +200,6 @@
     {% include 'referral_whatsapp_bubble.html' %}
     <script src="{{ url_for('static', filename='js/country-picker.js', v='20261018-dropdown-search') }}"></script>
     {% if turnstile_enabled %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
-    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261021-skyview-headline') }}"></script>
+    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261023-clean-email-notices') }}"></script>
 </body>
 </html>

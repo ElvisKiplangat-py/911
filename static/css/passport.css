@@ -49,13 +49,15 @@
 .passport-sharing-panel h3 { margin: 0; color: var(--ink, #26263a); font: 750 22px/1.2 Manrope, "DM Sans", sans-serif; letter-spacing: -.035em; }
 .passport-section-heading .eyebrow { margin-bottom: 5px; }
 .passport-country-count { color: var(--muted, #77788c); font-size: 12px; }
-.passport-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.passport-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .passport-stat-card { display: grid; min-height: 130px; align-content: start; gap: 8px; padding: 17px; border: 1px solid var(--line, #e9eaf1); border-radius: 13px; background: var(--panel-soft, #fbfbfe); }
 .passport-stat-card > span:nth-child(2) { color: var(--muted, #77788c); font-size: 12px; font-weight: 650; }
 .passport-stat-card strong { color: var(--ink, #26263a); font: 800 30px/1 Manrope, sans-serif; letter-spacing: -.05em; }
 .passport-stat-icon { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 10px; background: #edecff; color: #6862e8; font-weight: 800; }
 .passport-stat-icon.invite { background: #fff3df; color: #bf8120; }
 .passport-stat-icon.community { background: #e7f7ef; color: #179568; }
+.passport-stat-icon.earnings { background: #e8f2ff; color: #3975c6; }
+.passport-stat-note { color: var(--muted, #77788c); font-size: 11px; line-height: 1.4; }
 
 .passport-lower-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); gap: 15px; }
 .passport-panel { min-width: 0; }
@@ -128,6 +130,7 @@ body.dark-mode .passport-orbit { border-color: rgba(180,176,255,.15); }
 body.dark-mode .passport-stat-icon { background: #28264b; color: #b5b2ff; }
 body.dark-mode .passport-stat-icon.invite { background: #392b18; color: #e5b568; }
 body.dark-mode .passport-stat-icon.community { background: #163628; color: #67d8a6; }
+body.dark-mode .passport-stat-icon.earnings { background: #192b43; color: #91bfff; }
 body.dark-mode .passport-milestone-list li { border-color: var(--line); }
 body.dark-mode .passport-copy-button { background: #28264b; color: #cac7ff; }
 body.dark-mode .passport-secondary-action { border-color: var(--line); }
@@ -138,6 +141,7 @@ body.dark-mode .passport-secondary-action { border-color: var(--line); }
     .passport-stats-grid { grid-template-columns: 1fr; }
     .passport-stat-card { min-height: 98px; grid-template-columns: 34px 1fr auto; align-items: center; }
     .passport-stat-card strong { grid-column: 3; grid-row: 1; }
+    .passport-stat-note { grid-column: 2 / -1; }
     .passport-lower-grid { grid-template-columns: 1fr; }
 }
 

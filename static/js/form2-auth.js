@@ -27,41 +27,51 @@ const visualMessages = {
     }
 };
 
-if (turnstileEnabled) {
-    document.querySelectorAll("a.google-signin").forEach(link => {
-        link.addEventListener("click", event => {
-            event.preventDefault();
-            const token = authForm.querySelector('input[name="cf-turnstile-response"]')?.value || "";
-            const status = document.querySelector(".turnstile-box [role='status']");
-            if (!token) {
-                if (status) status.textContent = "Complete the security check before continuing with Google.";
-                document.querySelector(".turnstile-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
-                return;
-            }
+document.querySelectorAll("a.google-signin").forEach(link => {
+    const oauthUrl = new URL(link.href, window.location.href);
+    const section = oauthUrl.searchParams.get("section") || "register";
+    if (section !== "register" && !turnstileEnabled) return;
 
-            const oauthUrl = new URL(link.href, window.location.href);
-            const oauthForm = document.createElement("form");
-            oauthForm.method = "POST";
-            oauthForm.action = oauthUrl.pathname;
-            const fields = {
-                csrf_token: authForm.querySelector('input[name="csrf_token"]')?.value || "",
-                "cf-turnstile-response": token,
-                section: oauthUrl.searchParams.get("section") || "register",
-                referral_code: oauthUrl.searchParams.get("referral_code") || "",
-                passport_invite: oauthUrl.searchParams.get("passport_invite") || ""
-            };
-            Object.entries(fields).forEach(([name, value]) => {
-                const input = document.createElement("input");
-                input.type = "hidden";
-                input.name = name;
-                input.value = value;
-                oauthForm.appendChild(input);
-            });
-            document.body.appendChild(oauthForm);
-            oauthForm.submit();
+    link.addEventListener("click", event => {
+        event.preventDefault();
+        const phoneInput = document.getElementById("register-phone");
+        const countryInput = document.getElementById("register-country");
+        if (section === "register") {
+            if (!phoneInput?.reportValidity()) return;
+            if (!countryInput?.reportValidity()) return;
+        }
+
+        const token = authForm.querySelector('input[name="cf-turnstile-response"]')?.value || "";
+        const status = document.querySelector(".turnstile-box [role='status']");
+        if (turnstileEnabled && !token) {
+            if (status) status.textContent = "Complete the security check before continuing with Google.";
+            document.querySelector(".turnstile-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+        }
+
+        const oauthForm = document.createElement("form");
+        oauthForm.method = "POST";
+        oauthForm.action = oauthUrl.pathname;
+        const fields = {
+            csrf_token: authForm.querySelector('input[name="csrf_token"]')?.value || "",
+            "cf-turnstile-response": token,
+            section,
+            referral_code: oauthUrl.searchParams.get("referral_code") || "",
+            passport_invite: oauthUrl.searchParams.get("passport_invite") || "",
+            phone: section === "register" ? phoneInput.value.trim() : "",
+            country_code: section === "register" ? countryInput.value : ""
+        };
+        Object.entries(fields).forEach(([name, value]) => {
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = name;
+            input.value = value;
+            oauthForm.appendChild(input);
         });
+        document.body.appendChild(oauthForm);
+        oauthForm.submit();
     });
-}
+});
 
     // SHOW SECTION LOGIC
     function showSection(section) {
@@ -104,7 +114,7 @@ if (turnstileEnabled) {
 function showMobileHome() {
     authShell.classList.remove("auth-shell--mobile-form");
     authShell.classList.add("auth-shell--mobile-home");
-    visualTitle.textContent = "Claim cashback with Sky View Agency.";
+    visualTitle.textContent = "Create your Sky View Agency wallet.";
     visualText.textContent = "";
     visualText.hidden = true;
     window.scrollTo({ top: 0, behavior: "smooth" });

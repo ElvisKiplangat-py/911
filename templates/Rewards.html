@@ -3,7 +3,7 @@
 {% block title %}Earnings & Rewards{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261022-whatsapp-view-earning') }}">
 {% endblock %}
 
 {% block page_title %}Earnings & Rewards{% endblock %}
@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">How you can earn</p>
             <h2>Clear steps</h2>
-            <p>Each listed task shows its reward before you start. The reward is credited when completed work is verified against the task requirements.</p>
+            <p>Signed-in members purchase a task pass before viewing and submitting matching tasks. All-Inclusive unlocks every task package and WhatsApp tier and covers the Agent Program fee. Approved task earnings still require confirmed wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }} after purchase before withdrawal.</p>
         </div>
         <a class="primary-link" href="{{ url_for('packages') }}">View task access options</a>
     </div>
@@ -22,21 +22,27 @@
     <div class="reward-grid">
         <article class="reward-card">
             <span>Task rewards</span>
-            <h3>Complete a task for your pass</h3>
-            <strong>{{ packages['whatsapp-earn'].reward|money }} · {{ packages['authorized-agent'].reward|money }} · {{ packages['investment-plan'].reward|money }} per approved task</strong>
-            <p>Your pass decides which tasks you can submit: {{ packages['whatsapp-earn'].price|money }} pass tasks pay {{ packages['whatsapp-earn'].reward|money }}, {{ packages['authorized-agent'].price|money }} pass tasks pay {{ packages['authorized-agent'].reward|money }}, and {{ packages['investment-plan'].price|money }} pass tasks pay {{ packages['investment-plan'].reward|money }}. The task shows its reward before you start. An admin reviews your work, and approved rewards are credited to your wallet.</p>
+            <h3>Purchase a task pass</h3>
+            <strong>Starter {{ packages['whatsapp-earn'].price|money }} → {{ packages['whatsapp-earn'].reward|money }}/day · Growth {{ packages['authorized-agent'].price|money }} → {{ packages['authorized-agent'].reward|money }}/day · Pro {{ packages['investment-plan'].price|money }} → {{ packages['investment-plan'].reward|money }}/day</strong>
+            <p>Complete and submit one listed regular task, then wait for manual review. At most one regular task reward is credited per member per Nairobi day; this is not an automatic daily credit. Purchase the matching pass or All-Inclusive to unlock tasks. Confirmed wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }} are required after purchase before withdrawal.</p>
+        </article>
+        <article class="reward-card featured">
+            <span>WhatsApp status campaigns</span>
+            <h3>Earn from verified views</h3>
+            <strong>{{ whatsapp_view_reward|money }} per view</strong>
+            <p>Purchase a WhatsApp tier or All-Inclusive to view published campaigns. Post the company profile link and image to your status, then submit the view count with screenshot evidence. An administrator manually verifies views; payouts are {{ whatsapp_view_reward|money }} per view and limited by campaign funding. Agent approval and the wallet recharge requirements apply before withdrawal. <a href="{{ url_for('whatsapp_earn') }}">View WhatsApp tiers</a>.</p>
         </article>
         <article class="reward-card featured">
             <span>Agent referral reward</span>
             <h3>Invite a new member</h3>
             <strong>{{ referral_reward_amount|money }} each</strong>
-            <p>Only approved agents can share referral codes. When the invited member makes their first successful deposit, {{ referral_reward_amount|money }} is credited to each person’s wallet.</p>
+            <p>Only approved agents can share referral codes. When the invited member makes their first successful wallet recharge, {{ referral_reward_amount|money }} is credited to each person’s wallet.</p>
         </article>
         <article class="reward-card">
             <span>Package fee</span>
-            <h3>Task Board Pass</h3>
-            <strong>From {{ packages['whatsapp-earn'].price|money }}</strong>
-            <p>This is a one-time access fee, not a deposit or reward. Higher-priced passes unlock higher-paying tasks.</p>
+            <h3>All-Inclusive</h3>
+            <strong>{{ 20000|money }}</strong>
+            <p>Unlock all regular task packages and WhatsApp tiers, and cover the {{ agent_program_fee|money }} Agent Program fee. Agent approval, loan limits, loan eligibility, and the post-purchase wallet recharge requirement remain in effect. <a href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>.</p>
         </article>
     </div>
 
@@ -47,16 +53,16 @@
         </div>
         <div class="rules-list">
             <article>
-                <strong>Tasks may not always be available</strong>
-                <p>Only tasks currently listed on the task board can be completed. Each one shows its reward and instructions before you start.</p>
+                <strong>Tasks unlock after purchase</strong>
+                <p>Only members with the matching pass or All-Inclusive can view and submit each regular task. Each currently published task shows its reward and instructions.</p>
             </article>
             <article>
                 <strong>Work is reviewed before payment</strong>
-                <p>The listed reward is guaranteed when your completed work meets the task requirements. Review verifies the work before the reward is credited.</p>
+                <p>An administrator reviews submissions against the listed requirements. WhatsApp view claims are manually verified at {{ whatsapp_view_reward|money }} per view and cannot exceed campaign funding. Approved earnings follow the wallet recharge requirements before withdrawal.</p>
             </article>
             <article>
                 <strong>Agent access is a separate application</strong>
-                <p>The Agent Program fee is {{ agent_program_fee|money }}. After payment is confirmed, the application is reviewed. Agent access and a referral code are activated when the application is approved.</p>
+                <p>Agent access is required to withdraw approved WhatsApp campaign earnings and to use referral features; other task earnings do not require Agent access. The Agent Program fee is {{ agent_program_fee|money }}, unless covered by All-Inclusive or waived by admin. The fee alone does not grant Agent access; every application still requires approval.</p>
             </article>
         </div>
     </section>

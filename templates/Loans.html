@@ -12,9 +12,9 @@
 <section class="growth-page loans-page">
     <div class="growth-hero compact-hero">
         <div>
-            <p class="eyebrow">Deposit-based eligibility</p>
+            <p class="eyebrow">Wallet-recharge-based eligibility</p>
             <h2>Apply for a loan</h2>
-            <p>Your maximum request depends on your successful deposit balance and available wallet balance. USD amounts use the configured exchange rate.</p>
+            <p>Your maximum request depends on successful wallet recharges and your available wallet balance. USD amounts use the configured exchange rate.</p>
         </div>
         <div class="hero-stat">
             <span>Current request cap</span>
@@ -36,7 +36,7 @@
         <article class="growth-card">
             <span>Account balance</span>
             <strong>{{ wallet.account_balance|money }}</strong>
-            <p>Includes successful deposits and awarded loan credits.</p>
+            <p>Includes successful wallet recharges and awarded loan credits.</p>
         </article>
         <article class="growth-card">
             <span>Loan credits</span>
@@ -44,16 +44,16 @@
             <p>Loans currently approved and credited to your account.</p>
         </article>
         <article class="growth-card {{ 'ready' if loan_deposit_eligible else 'warning' }}">
-            <span>Successful deposits</span>
+            <span>Successful wallet recharges</span>
             <strong>{{ wallet.deposit_balance|money }}</strong>
-            <p>To apply, successful deposits and your available wallet balance must each reach {{ minimum_loan_deposit|loan_deposit_threshold }}. Other credits do not count as deposits.</p>
+            <p>To apply, confirmed wallet recharges and your available wallet balance must each reach {{ minimum_loan_deposit|loan_deposit_threshold }}. Other credits do not count toward this requirement.</p>
         </article>
     </div>
 
     <section class="loan-band-guide">
         <div class="loan-section-heading">
             <div>
-                <p class="eyebrow">Successful deposit bands</p>
+                <p class="eyebrow">Wallet recharge bands</p>
                 <h3>Request limits</h3>
             </div>
             <span>Current qualifying balance: {{ qualifying_loan_deposit_balance|money }}</span>
@@ -62,7 +62,7 @@
             {% for band in loan_deposit_bands %}
             {% set next_band = loan_deposit_bands[loop.index0 + 1] if not loop.last else none %}
             <article class="growth-card {{ 'ready' if current_loan_limit == band.maximum_loan else '' }}">
-                <span>Qualifying deposit balance</span>
+                <span>Qualifying wallet balance</span>
                 {% if next_band %}
                 <strong>From {{ band.deposit_minimum|loan_deposit_threshold }}</strong>
                 <p>Below {{ next_band.deposit_minimum|loan_deposit_threshold }}, maximum request: {{ band.maximum_loan|loan_limit }}</p>
@@ -73,7 +73,7 @@
             </article>
             {% endfor %}
         </div>
-        <p class="loan-form-hint">Your qualifying balance is the lower of your confirmed successful deposits and available wallet balance. It sets your application limit; it is not placed in a separate locked reserve. We check the balance again before approval.</p>
+        <p class="loan-form-hint">Your qualifying balance is the lower of your confirmed successful wallet recharges and available wallet balance. It sets your application limit; it is not placed in a separate locked reserve. We check the balance again before approval.</p>
     </section>
 
     <section class="action-panel loan-application-panel">
@@ -84,22 +84,22 @@
                 <p>We have your application for {{ active_request.amount|money }}. We aim to review it within 24 hours.</p>
                 <span class="loan-status pending">Pending review</span>
             {% elif not loan_deposit_eligible %}
-                <h3>Build your deposit balance to apply</h3>
-                <p>Your qualifying amount is {{ qualifying_loan_deposit_balance|money }}. Confirmed deposits: {{ wallet.deposit_balance|money }}; available wallet balance: {{ wallet.available_balance|money }}.</p>
-                <p>You need {{ loan_funding_gap|loan_deposit_threshold }} more in successful deposits and available balance to reach the first band.</p>
+                <h3>Build your qualifying wallet balance to apply</h3>
+                <p>Your qualifying amount is {{ qualifying_loan_deposit_balance|money }}. Confirmed wallet recharges: {{ wallet.deposit_balance|money }}; available wallet balance: {{ wallet.available_balance|money }}.</p>
+                <p>You need {{ loan_funding_gap|loan_deposit_threshold }} more in successful wallet recharges and available balance to reach the first band.</p>
             {% else %}
                 <h3>Your current request limit is {{ current_loan_limit|loan_limit }}</h3>
                 <p>Enter an amount at or below this limit, its purpose, and a phone number for application updates.</p>
                 {% if next_loan_band %}
-                <p>{{ next_loan_band_gap|loan_deposit_threshold }} more in qualifying deposits would move you to the next band, with a maximum request of {{ next_loan_band.maximum_loan|loan_limit }}.</p>
+                <p>{{ next_loan_band_gap|loan_deposit_threshold }} more in qualifying wallet recharges would move you to the next band, with a maximum request of {{ next_loan_band.maximum_loan|loan_limit }}.</p>
                 {% endif %}
             {% endif %}
         </div>
 
         {% if not active_request and not loan_deposit_eligible %}
         <div class="loan-eligibility-action">
-            <span>Make successful wallet deposits to meet the loan requirement.</span>
-            <a class="button-primary" href="{{ url_for('deposit') }}">Fund account</a>
+            <span>Make successful wallet recharges to meet the loan requirement.</span>
+            <a class="button-primary" href="{{ url_for('recharge') }}">Grow your wallet</a>
         </div>
         {% elif not active_request %}
         <form class="growth-form loan-form" action="{{ url_for('loans') }}" method="POST">
@@ -109,7 +109,7 @@
                 <span>{{ currency_code }}</span>
                 <input id="loan-amount" name="amount" type="number" min="{{ loan_minimum_display if loan_minimum_display is not none else 1000 }}" max="{{ current_loan_limit_display if current_loan_limit_display is not none else 1000 }}" step="{{ '0.01' if currency_code == 'USD' else '500' }}" value="{{ loan_amount_default_display if loan_amount_default_display is not none else 1000 }}" required {% if currency_code == 'USD' and not usd_display_ready %}disabled{% endif %}>
             </div>
-            <p class="loan-form-hint">Maximum request at your current deposit band: {{ current_loan_limit|loan_limit }}.</p>
+            <p class="loan-form-hint">Maximum request at your current wallet recharge band: {{ current_loan_limit|loan_limit }}.</p>
             <label for="loan-purpose">Purpose</label>
             <select id="loan-purpose" name="purpose" required>
                 {% for key, label in purposes.items() %}

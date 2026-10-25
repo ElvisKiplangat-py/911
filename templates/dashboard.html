@@ -9,39 +9,40 @@
     <div class="dashboard-livebar">
         <span class="live-indicator"></span>
         <strong>LIVE WALLET</strong>
-        <span>Secure M-PESA deposits and cashback tracking</span>
+        <span>Secure wallet recharges and balance tracking</span>
         <span class="livebar-meta">Protected transactions</span>
     </div>
     <div class="wallet-hero">
         <div class="hero-copy">
             <p class="eyebrow">Welcome, {{ current_user.full_name }}</p>
-            <h2>Build your balance.<br><span>Unlock your cashback.</span></h2>
-            <p>Monitor your claimable cashback, deposit requirement, and wallet balance before making a claim.</p>
+            <h2>Grow your wallet.</h2>
+            <p>See your current wallet target and balance. Recharging adds funds to your wallet; check the current claim terms before making a payment.</p>
             <div class="hero-chips" aria-label="Wallet features">
                 <span>Secure wallet</span>
                 <span>Instant tracking</span>
             </div>
+            <a class="wallet-grow-action" href="{{ url_for('recharge') }}">Grow your wallet</a>
         </div>
         <div class="hero-balance">
             <div class="balance-icon" aria-hidden="true">↗</div>
             <span>Account Balance</span>
             <strong>{{ wallet.account_balance|money }}</strong>
-            <small>Deposits, approved loans, and earned wallet credits</small>
+            <small>Includes approved task earnings. {{ wallet.available_balance|money }} is available now{% if wallet.task_credits_locked %}; {{ wallet.task_credits_locked|money }} in legacy task earnings is locked until a matching pass or All-Inclusive is active{% endif %}.</small>
         </div>
     </div>
 
     <div class="wallet-grid{{ ' wallet-grid-agent' if wallet.agent_deposit_commission_credits else '' }}">
         <article class="wallet-card">
             <span class="metric-icon cashback" aria-hidden="true">↗</span>
-            <span>Cashback Wallet</span>
+            <span>Displayed Cashback Figure</span>
             <strong>{{ wallet.cashback|money }}</strong>
-            <p>Eligible rewards waiting for claim approval.</p>
+            <p>Current dashboard figure; confirm eligibility and the claim process with support.</p>
         </article>
         <article class="wallet-card">
             <span class="metric-icon required" aria-hidden="true">↓</span>
-            <span>Deposit Required</span>
+            <span>Current Wallet Target</span>
             <strong>{{ wallet.deposit_required|money }}</strong>
-            <p>Minimum deposit needed to unlock claiming.</p>
+            <p>Current successful-recharge target shown for claim progress.</p>
         </article>
         <article class="wallet-card">
             <span class="metric-icon balance" aria-hidden="true">≋</span>
@@ -51,16 +52,16 @@
         </article>
         <article class="wallet-card {{ 'ready' if wallet.claim_ready else 'urgent' }}">
             <span class="metric-icon status" aria-hidden="true">{{ '✓' if wallet.claim_ready else '!' }}</span>
-            <span>{{ 'Claim Ready' if wallet.claim_ready else 'Amount Needed' }}</span>
+            <span>{{ 'Target Reached' if wallet.claim_ready else 'Amount to Target' }}</span>
             <strong>{{ wallet.amount_needed|money }}</strong>
-            <p>{{ 'Your deposit threshold is complete.' if wallet.claim_ready else 'Top up this amount to unlock your claim.' }}</p>
+            <p>{{ 'The displayed target is reached. Confirm current claim terms with support.' if wallet.claim_ready else 'Recharge this amount to reach the displayed target. Reaching it does not guarantee a payout.' }}</p>
         </article>
         {% if wallet.agent_deposit_commission_credits %}
         <article class="wallet-card agent-deposit-share-card">
             <span class="metric-icon balance" aria-hidden="true">↗</span>
-            <span>Agent Deposit Share</span>
+            <span>Agent Recharge Share</span>
             <strong>{{ wallet.agent_deposit_commission_credits|money }}</strong>
-            <p>Additional credits from successful deposits made by members you referred.</p>
+            <p>Additional credits from successful wallet recharges made by members you referred.</p>
         </article>
         {% endif %}
     </div>
@@ -111,7 +112,7 @@
         <section class="activity-panel">
             <div class="panel-heading">
                 <h3>Recent Activity</h3>
-                <span>{{ recent_payments|length }} deposit{{ '' if recent_payments|length == 1 else 's' }}</span>
+                <span>{{ recent_payments|length }} recharge{{ '' if recent_payments|length == 1 else 's' }}</span>
             </div>
             <div class="activity-table-wrap">
                 <table class="activity-table">
@@ -130,7 +131,7 @@
                             <td>
                                 <span class="activity-name">
                                     <span class="status-dot {{ 'success' if payment.status == 'paid' else 'warning' if payment.status == 'pending' else 'danger' }}"></span>
-                                    <strong>{{ payment.status|title }} deposit</strong>
+                                    <strong>{{ payment.status|title }} recharge</strong>
                                 </span>
                             </td>
                             <td class="activity-amount">{{ payment.amount|money }}</td>
@@ -140,7 +141,7 @@
                     {% endfor %}
                 {% else %}
                         <tr>
-                            <td class="activity-empty" colspan="4">No deposits recorded yet.</td>
+                            <td class="activity-empty" colspan="4">No wallet recharges recorded yet.</td>
                         </tr>
                 {% endif %}
                     </tbody>
@@ -150,15 +151,15 @@
 
         <section class="activity-panel" id="claim-status">
             <div class="panel-heading">
-                <h3>Claim Status</h3>
-                <span>{{ 'Ready' if wallet.claim_ready else 'Pending' }}</span>
+                <h3>Wallet Target Progress</h3>
+                <span>{{ 'Target reached' if wallet.claim_ready else 'In progress' }}</span>
             </div>
             <div class="claim-meter">
             <div class="meter-track">
                     <span style="--progress: {{ wallet.progress }}%; width: {{ wallet.progress }}%;"></span>
                 </div>
                 <div class="meter-labels">
-                    <span>{{ wallet.deposit_balance|money }} funded</span>
+                    <span>{{ wallet.deposit_balance|money }} recharged</span>
                     <strong>{{ wallet.deposit_required|money }} target</strong>
                 </div>
             </div>
@@ -167,15 +168,15 @@
             </button>
             <div class="claim-details" id="claim-details" hidden>
                 <div class="claim-detail-row">
-                    <span>Claimable Cashback</span>
+                    <span>Displayed Cashback Figure</span>
                     <strong>{{ wallet.cashback|money }}</strong>
                 </div>
                 <div class="claim-detail-row">
-                    <span>Required Deposit</span>
+                    <span>Current Wallet Target</span>
                     <strong>{{ wallet.deposit_required|money }}</strong>
                 </div>
                 <div class="claim-detail-row">
-                    <span>Deposit Balance</span>
+                    <span>Successful Recharges</span>
                     <strong>{{ wallet.deposit_balance|money }}</strong>
                 </div>
                 <div class="claim-detail-row">
@@ -184,14 +185,16 @@
                 </div>
                 <p class="claim-detail-message" id="claim-detail-message">
                     {% if wallet.claim_ready %}
-                        Your cashback is ready for claim review.
+                        The displayed wallet target is reached. Contact support to confirm whether a claim is available and how it is reviewed.
                     {% else %}
-                        Add {{ wallet.amount_needed|money }} more to unlock cashback claims.
+                        Recharge {{ wallet.amount_needed|money }} to reach the current target. Reaching it does not guarantee a cashback payout; confirm current terms before paying.
                     {% endif %}
                 </p>
-                <button type="button" class="claim-action" id="claim-action" {% if not wallet.claim_ready %}disabled{% endif %}>
-                    Submit Cashback Claim
-                </button>
+                {% if wallet.claim_ready %}
+                <a class="claim-action" href="{{ url_for('contact') }}">Contact support about a claim</a>
+                {% else %}
+                <a class="claim-action" href="{{ url_for('recharge') }}">Grow your wallet</a>
+                {% endif %}
             </div>
         </section>
     </div>

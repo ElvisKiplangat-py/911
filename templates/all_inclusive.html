@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}All-Inclusive{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261023-all-inclusive') }}">
+{% endblock %}
+{% block page_title %}All-Inclusive{% endblock %}
+
+{% block content %}
+<section class="growth-page packages-page">
+    <div class="growth-hero package-wallet-hero">
+        <div>
+            <p class="eyebrow">One package · full program access</p>
+            <h2>All-Inclusive access</h2>
+            <p>One purchase unlocks every regular task pass and every WhatsApp Earn tier, and covers the Agent Program fee. Agent access still requires an application and admin approval. Loan eligibility and the existing amount limits do not change.</p>
+        </div>
+        <div class="package-wallet-balance">
+            <span>Price</span>
+            <strong>{{ package.price|money }}</strong>
+            <small>Available wallet funds: {{ wallet.pass_purchase_balance|money }}. The purchase does not count as a wallet recharge.</small>
+            <a href="{{ url_for('recharge', resume_all_inclusive='1') }}">Grow wallet</a>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="flash-messages" role="status" aria-live="polite">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+
+    <div class="package-grid">
+        <article class="package-card{{ ' is-selected' if purchase or resume_all_inclusive else '' }}">
+            <span>All services included</span>
+            <h3>All-Inclusive</h3>
+            <strong>{{ package.price|money }}</strong>
+            <p>A single purchase activates broad access across Sky View Agency’s task and agent programs.</p>
+            <ul>
+                <li>All three regular task packages and their matching tasks</li>
+                <li>Dominance, Compliance, and Quantum WhatsApp tiers</li>
+                <li>{{ agent_program_fee|money }} Agent Program fee covered for unpaid applications; previously paid fees are not refunded</li>
+                <li>Loans remain subject to existing recharge bands, limits, and admin review</li>
+            </ul>
+            {% if resume_all_inclusive %}
+            <div class="task-package-status">
+                {% if all_inclusive_funds_needed > 0 %}
+                <strong>Selected package</strong>
+                <span>Grow your wallet with {{ all_inclusive_funds_needed|money }} more in available funds to complete this purchase.</span>
+                <a href="{{ url_for('recharge', resume_all_inclusive='1') }}">Recharge wallet</a>
+                {% else %}
+                <strong>Finish this purchase</strong>
+                <span>Your wallet now has enough available funds. Confirm the purchase below to activate All-Inclusive.</span>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% if purchase %}
+            <button type="button" class="select-package package-owned-button" disabled>All-Inclusive active</button>
+            <div class="task-package-status"><strong>Purchased {{ purchase.created_at|strftime('%d %b %Y, %H:%M') }} EAT</strong><span>All regular task and WhatsApp package access is unlocked. Your Agent application still requires approval.</span></div>
+            {% else %}
+            <form class="growth-form" action="{{ url_for('all_inclusive') }}" method="POST"
+                data-sva-confirm
+                data-confirm-eyebrow="Review before purchase"
+                data-confirm-title="Purchase All-Inclusive?"
+                data-confirm-message="Purchase All-Inclusive for {{ package.price|money }} from your available wallet funds. This unlocks every task package and WhatsApp tier and covers the Agent Program fee."
+                data-confirm-safety="If your wallet is short, you’ll be guided to recharge and return here. Nothing is deducted unless the full price is available. Agent and loan applications still require their normal reviews."
+                data-confirm-continue="Confirm purchase">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="confirm_purchase" value="yes">
+                <button type="submit" class="select-package" {% if currency_code == 'USD' and not usd_display_ready %}disabled title="Currency conversion is temporarily unavailable"{% endif %}>{% if resume_all_inclusive and all_inclusive_funds_needed == 0 %}Complete purchase · {{ package.price|money }}{% else %}Purchase All-Inclusive · {{ package.price|money }}{% endif %}</button>
+            </form>
+            {% endif %}
+        </article>
+    </div>
+
+    <section class="task-earning-explainer" aria-labelledby="included-services-title">
+        <div><p class="eyebrow">What it unlocks</p><h3 id="included-services-title">All services, with their normal rules</h3></div>
+        <ul>
+            <li><strong>Regular tasks:</strong> submit work from any package bracket. One approved regular task per Nairobi day earns the chosen pass’s fixed daily reward: KES 100, 250, or 350. Work is manually reviewed; there is no automatic daily credit.</li>
+            <li><strong>WhatsApp Earn:</strong> access campaigns across all tiers. Verified views pay KES 100 each up to each campaign’s remaining funded budget. Agent approval is required before withdrawing these earnings.</li>
+            <li><strong>Agent Program:</strong> the {{ agent_program_fee|money }} fee is covered. Submit an application; All-Inclusive does not automatically grant Agent privileges.</li>
+            <li><strong>Withdrawals:</strong> after purchase, complete successful wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }}. Installments are allowed; earlier recharges do not count.</li>
+            <li><strong>Loans:</strong> All-Inclusive does not remove the existing wallet-recharge eligibility bands or review. Current bands cap requests at KES 15,500, KES 20,000, or KES 30,000 based on qualifying wallet recharges and available balance.</li>
+        </ul>
+    </section>
+
+    <div class="task-board-note"><a href="{{ url_for('packages') }}">Packages & Tasks</a> · <a href="{{ url_for('whatsapp_earn') }}">WhatsApp Earn</a> · <a href="{{ url_for('agent_program') }}">Agent Program</a> · <a href="{{ url_for('loans') }}">Loans</a></div>
+</section>
+{% endblock %}

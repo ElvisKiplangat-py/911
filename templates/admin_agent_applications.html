@@ -3,7 +3,7 @@
 {% block title %}Agent applications · Control Center{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261020-agent-fee-waiver') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261022-whatsapp-view-earning') }}">
 {% endblock %}
 
 {% block page_title %}Agent applications{% endblock %}
@@ -168,13 +168,20 @@
                     <div><span>Primary location</span><strong>{{ application.location }}</strong></div>
                     <div><span>Expected referrals</span><strong>{{ '1 to 10' if application.network == '1-10' else ('11 to 30' if application.network == '11-30' else '31+') }} per month</strong></div>
                     <div><span>Submitted (EAT)</span><strong>{{ application.created_at|strftime('%d %b %Y, %H:%M') }}</strong></div>
-                    <div><span>Program fee</span><strong>{% if application.fee_waived_at %}Waived · {{ application.fee_waived_at|strftime('%d %b %Y, %H:%M') }} EAT{% elif application.fee_paid_at and application.fee_payment_id %}Paid · {{ application.fee_paid_at|strftime('%d %b %Y, %H:%M') }} EAT{% elif application.fee_paid_at %}Covered under earlier program rules{% else %}Not confirmed{% endif %}</strong></div>
+                    <div><span>Program fee</span><strong>{% if application.fee_waiver_note == 'Included in All-Inclusive package purchase.' %}Included in All-Inclusive · {{ application.fee_waived_at|strftime('%d %b %Y, %H:%M') }} EAT{% elif application.fee_waived_at %}Waived · {{ application.fee_waived_at|strftime('%d %b %Y, %H:%M') }} EAT{% elif application.fee_paid_at and application.fee_payment_id %}Paid · {{ application.fee_paid_at|strftime('%d %b %Y, %H:%M') }} EAT{% elif application.fee_paid_at %}Covered under earlier program rules{% else %}Not confirmed{% endif %}</strong></div>
+                    {% if application.fee_waiver_requested_at %}<div><span>Manual waiver request (EAT)</span><strong>{{ application.fee_waiver_requested_at|strftime('%d %b %Y, %H:%M') }} · awaiting admin decision</strong></div>{% endif %}
                 </div>
 
                 {% if application.fee_waived_at %}
                 <div class="admin-loan-decision">
-                    <span>Fee waived{% if application.fee_waiver_admin %} by {{ application.fee_waiver_admin.full_name }}{% endif %}.</span>
-                    {% if application.fee_waiver_note %}<p>Waiver reason: {{ application.fee_waiver_note }}</p>{% endif %}
+                    <span>{% if application.fee_waiver_note == 'Included in All-Inclusive package purchase.' %}Program fee covered by All-Inclusive.{% else %}Fee waived{% if application.fee_waiver_admin %} by {{ application.fee_waiver_admin.full_name }}{% endif %}.{% endif %}</span>
+                    {% if application.fee_waiver_note and application.fee_waiver_note != 'Included in All-Inclusive package purchase.' %}<p>Waiver reason: {{ application.fee_waiver_note }}</p>{% endif %}
+                </div>
+                {% endif %}
+
+                {% if application.fee_waiver_requested_at and not application.fee_waived_at %}
+                <div class="admin-loan-decision">
+                    <span>This member requested a manual fee waiver on {{ application.fee_waiver_requested_at|strftime('%d %b %Y, %H:%M') }} EAT. Waiving the fee moves the application to review; approve the application separately to grant Agent access.</span>
                 </div>
                 {% endif %}
 
@@ -198,7 +205,13 @@
                     </div>
                 </form>
                 {% elif application.status == 'awaiting_payment' %}
-                <form class="loan-review-form agent-fee-waiver-form" action="{{ url_for('waive_agent_application_fee', application_id=application.id, status=selected_status) }}" method="POST" data-fee-waiver-form>
+                <form class="loan-review-form agent-fee-waiver-form" action="{{ url_for('waive_agent_application_fee', application_id=application.id, status=selected_status) }}" method="POST"
+                    data-sva-confirm
+                    data-confirm-eyebrow="Administrator action"
+                    data-confirm-title="Waive the Agent Program fee?"
+                    data-confirm-message="Waive this applicant’s fee and send the application to review? You must approve the application separately to grant Agent access."
+                    data-confirm-safety="An outstanding M-PESA prompt must be resolved before waiving the fee."
+                    data-confirm-continue="Waive fee">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <label for="agent-fee-waiver-note-{{ application.id }}">Fee-waiver reason <span>(required for the audit record)</span></label>
                     <textarea id="agent-fee-waiver-note-{{ application.id }}" name="fee_waiver_note" rows="2" maxlength="500" minlength="3" placeholder="For example: supported development and hosting" required></textarea>
@@ -241,12 +254,5 @@ document.querySelectorAll('[data-revocation-form]').forEach((form) => {
     note.addEventListener('input', () => note.setCustomValidity(''));
 });
 
-document.querySelectorAll('[data-fee-waiver-form]').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-        if (!window.confirm('Waive this applicant’s Agent Program fee and send the application to review?')) {
-            event.preventDefault();
-        }
-    });
-});
 </script>
 {% endblock %}

@@ -14,11 +14,13 @@ os.environ["AUTO_CREATE_TABLES"] = "true"
 os.environ["SECRET_KEY"] = "agent-commission-test-secret"
 
 from app import (  # noqa: E402
+    APIKey,
     AgentDepositCommission,
     Payment,
     Referral,
     ReferralReward,
     User,
+    UserRole,
     app,
     award_agent_deposit_commission,
     db,
@@ -49,9 +51,16 @@ class AgentDepositCommissionTests(unittest.TestCase):
         db.session.flush()
         self.referrer_id = referrer.id
         self.referred_id = referred.id
+        referral_code = APIKey(user_id=referrer.id)
+        db.session.add_all([
+            UserRole(user_id=referrer.id, role_name="agent"),
+            referral_code,
+        ])
+        db.session.flush()
         db.session.add(Referral(
             referrer_user_id=referrer.id,
             referred_user_id=referred.id,
+            referral_code_id=referral_code.id,
         ))
         db.session.commit()
 

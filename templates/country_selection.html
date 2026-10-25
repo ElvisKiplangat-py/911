@@ -35,7 +35,7 @@
         <p class="loan-form-hint">We could not verify your location. Turn off any VPN or proxy and reload this page before continuing.</p>
         {% endif %}
         {% if not usd_display_ready %}
-        <p class="loan-form-hint">USD conversion is not configured yet. You can finish setup, but wallet amounts will show USD with no converted value until the administrator adds a KES-per-USD quote.</p>
+        <p class="loan-form-hint">Local currency conversion is temporarily unavailable. You can finish setup, but some wallet amounts may not show in your local currency.</p>
         {% endif %}
         <button type="submit" {% if country_location_enforcement and not detected_country_code %}disabled{% endif %}>Save country and continue</button>
     </form>

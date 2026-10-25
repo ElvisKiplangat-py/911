@@ -1,28 +1,28 @@
 {% extends "base.html" %}
 
-{% block title %}Deposits · Control Center{% endblock %}
+{% block title %}Wallet recharges · Control Center{% endblock %}
 {% block head_extra %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261015-admin-deposits') }}">
 {% endblock %}
-{% block page_title %}Deposit records{% endblock %}
+{% block page_title %}Wallet recharge records{% endblock %}
 
 {% block content %}
 <section class="admin-deposits-page">
     <div class="growth-hero compact-hero admin-deposits-hero">
         <div>
             <p class="eyebrow">WALLET PAYMENT RECORDS · EAT (NAIROBI)</p>
-            <h2>Deposits</h2>
-            <p>Review wallet deposit attempts across M-PESA, PayPal, and Paystack. Newest transactions appear first.</p>
+            <h2>Wallet recharges</h2>
+            <p>Review wallet recharge attempts across M-PESA, PayPal, and Paystack. Newest transactions appear first.</p>
         </div>
         <div class="hero-stat">
-            <span>Successful wallet deposits</span>
+            <span>Successful wallet recharges</span>
             <strong>KES {{ "{:,}".format(paid_total) }}</strong>
             <span>{{ counts.paid }} paid transactions</span>
         </div>
     </div>
 
     <div class="loan-admin-metrics admin-deposit-metrics">
-        {% for status, label in [('all', 'All deposits'), ('paid', 'Paid'), ('pending', 'Pending'), ('failed', 'Failed')] %}
+        {% for status, label in [('all', 'All recharges'), ('paid', 'Paid'), ('pending', 'Pending'), ('failed', 'Failed')] %}
         <a class="loan-admin-metric {{ 'selected' if selected_status == status else '' }}"
            href="{{ url_for('admin_deposits', status=status, method=selected_method) }}">
             <span>{{ label }}</span><strong>{{ counts[status] }}</strong>
@@ -33,7 +33,7 @@
     <section class="active-members-table-card admin-deposits-table-card" aria-labelledby="admin-deposits-title">
         <div class="active-members-table-heading admin-deposits-heading">
             <div>
-                <h3 id="admin-deposits-title">Deposit transactions</h3>
+                <h3 id="admin-deposits-title">Wallet recharge transactions</h3>
                 <p>{{ total_rows }} matching record{{ '' if total_rows == 1 else 's' }} · all dates shown in East Africa Time</p>
             </div>
             <form class="admin-deposit-filters" method="get" action="{{ url_for('admin_deposits') }}">
@@ -105,7 +105,7 @@
                     </tr>
                     {% else %}
                     <tr class="active-members-empty">
-                        <td colspan="8">No wallet deposits match these filters.</td>
+                        <td colspan="8">No wallet recharges match these filters.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

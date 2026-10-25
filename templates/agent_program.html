@@ -19,7 +19,7 @@
         <div>
             <p class="eyebrow">Growth network</p>
             <h2>Become a Sky View Agency agent</h2>
-            <p>Pay the one-time {{ agent_program_fee|money }} program fee, then your application can be reviewed for Agent access.</p>
+            <p>Approved Agent access is required before withdrawing earnings from WhatsApp view campaigns. Other task earnings do not require Agent access. {% if agent_fee_included %}Your All-Inclusive package covers the {{ agent_program_fee|money }} program fee; your application still requires admin approval.{% else %}The one-time {{ agent_program_fee|money }} fee is reviewed separately from your Agent application; members outside Kenya can request a manual fee waiver.{% endif %}</p>
         </div>
         <div class="hero-stat">
             <span>Status</span>
@@ -37,6 +37,15 @@
         {% endif %}
     {% endwith %}
 
+    {% if whatsapp_withdrawal_required %}
+    <aside class="task-withdrawal-gate" role="status">
+        <div>
+            <strong>Agent approval is required to withdraw WhatsApp campaign earnings</strong>
+            <p>Submit your Agent application and receive admin approval. {% if agent_fee_included %}All-Inclusive covers the program fee.{% else %}The one-time fee is {{ agent_program_fee|money }}; members outside Kenya can request a manual waiver.{% endif %} After Agent approval, your task package and wallet recharge requirements still apply.</p>
+        </div>
+    </aside>
+    {% endif %}
+
     <div class="growth-grid three">
         <article class="growth-card">
             <span>Step 1</span>
@@ -45,13 +54,13 @@
         </article>
         <article class="growth-card">
             <span>Step 2</span>
-            <strong>Pay {{ agent_program_fee|money }}</strong>
-            <p>{% if is_kenya_account and mpesa_configured %}Request a secure M-PESA prompt and approve it with your PIN.{% elif is_kenya_account %}M-PESA payments are temporarily unavailable while the payment setup is completed. Payment is required before review.{% else %}The program payment option is not currently available for your account location.{% endif %}</p>
+            <strong>{% if agent_fee_included %}Fee included{% else %}Pay {{ agent_program_fee|money }}{% endif %}</strong>
+            <p>{% if agent_fee_included %}Your All-Inclusive purchase covers this fee. Submit your application and wait for admin review.{% elif is_kenya_account and mpesa_configured %}Request a secure M-PESA prompt and approve it with your PIN.{% elif is_kenya_account %}M-PESA payments are temporarily unavailable while the payment setup is completed. Payment is required before review.{% else %}Submit your application, then request a manual fee waiver for admin review. The waiver and Agent application each require approval.{% endif %}</p>
         </article>
         <article class="growth-card">
             <span>Step 3</span>
             <strong>Review</strong>
-            <p>Once payment is confirmed, we aim to review your application within 24 hours.</p>
+            <p>After the fee is paid, waived, or covered by All-Inclusive, an administrator reviews your application. Fee coverage does not itself grant Agent access.</p>
         </article>
     </div>
 
@@ -67,10 +76,14 @@
                 {% elif agent_application.status == 'revoked' %}
                     <p>Your agent program has been revoked, so Agent privileges are inactive. You can appeal the decision below.</p>
                 {% elif agent_application.status == 'awaiting_payment' %}
-                    {% if mpesa_configured %}<p>Your details are saved. Complete the {{ agent_program_fee|money }} payment below to submit your application for review.</p>{% else %}<p>Your details are saved. M-PESA payment is temporarily unavailable, so your application will remain awaiting payment until setup is complete.</p>{% endif %}
+                    {% if not is_kenya_account %}
+                    {% if agent_application.fee_waiver_requested_at %}<p>Your manual fee-waiver request was submitted on {{ agent_application.fee_waiver_requested_at|strftime('%d %b %Y, %H:%M') }} EAT and is waiting for review.</p>{% else %}<p>Your details are saved. Request a manual fee-waiver review below; this request does not grant Agent access.</p>{% endif %}
+                    {% elif mpesa_configured %}<p>Your details are saved. Complete the {{ agent_program_fee|money }} payment below to submit your application for review.</p>{% else %}<p>Your details are saved. M-PESA payment is temporarily unavailable, so your application will remain awaiting payment until setup is complete.</p>{% endif %}
                 {% elif agent_application.status == 'pending' %}
-                    {% if agent_application.fee_waived_at %}
-                    <p>Your program fee has been waived. Your application is awaiting review; we aim to respond within 24 hours.</p>
+                    {% if agent_fee_included %}
+                    <p>Your All-Inclusive purchase covers the program fee. Your application is awaiting review.</p>
+                    {% elif agent_application.fee_waived_at %}
+                    <p>Your program fee has been waived. Your application is awaiting review.</p>
                     {% else %}
                     <p>Your program fee is confirmed. Your application is awaiting review; we aim to respond within 24 hours.</p>
                     {% endif %}
@@ -94,7 +107,7 @@
             <input id="agent-phone" name="phone" type="tel" placeholder="{{ '+254 700 000 000' if is_kenya_account else 'Phone number including country code' }}" autocomplete="tel" value="{{ '+' ~ saved_agent_phone if saved_agent_phone else '' }}" maxlength="20" required>
             <label for="agent-whatsapp-phone">WhatsApp number</label>
             <input id="agent-whatsapp-phone" name="whatsapp_phone" type="tel" placeholder="{{ '+254 700 000 000' if is_kenya_account else 'Phone number including country code' }}" autocomplete="tel" value="{{ '+' ~ saved_whatsapp_phone if saved_whatsapp_phone else '' }}" maxlength="20" required>
-            <p class="agent-whatsapp-hint">This number is added to your invite link so people you refer can message you directly for deposit, sign-in, or account help. WhatsApp Business is recommended.</p>
+            <p class="agent-whatsapp-hint">This number is added to your invite link so people you refer can message you directly for wallet recharge, sign-in, or account help. WhatsApp Business is recommended.</p>
             <label class="agent-whatsapp-consent">
                 <input type="checkbox" name="whatsapp_contact_consent" value="yes" {% if agent_application and agent_application.whatsapp_contact_consent_at %}checked{% endif %} required>
                 <span>I understand that people who join through my invite may contact me on WhatsApp for help.</span>
@@ -117,7 +130,7 @@
                 <input type="hidden" name="action" value="update_whatsapp">
                 <label for="agent-whatsapp-phone">WhatsApp support number</label>
                 <input id="agent-whatsapp-phone" name="whatsapp_phone" type="tel" placeholder="{{ '+254 700 000 000' if is_kenya_account else 'Phone number including country code' }}" autocomplete="tel" value="{{ '+' ~ saved_whatsapp_phone if saved_whatsapp_phone else '' }}" maxlength="20" required>
-                <p class="agent-whatsapp-hint">People who join through your invite may use this number to message you about deposits and account help. WhatsApp Business is recommended.</p>
+                <p class="agent-whatsapp-hint">People who join through your invite may use this number to message you about wallet recharges and account help. WhatsApp Business is recommended.</p>
                 <label class="agent-whatsapp-consent">
                     <input type="checkbox" name="whatsapp_contact_consent" value="yes" {% if agent_application.whatsapp_contact_consent_at %}checked{% endif %} required>
                     <span>I agree to share this number with people who join through my invite so they can ask me for help.</span>
@@ -135,13 +148,13 @@
         {% endif %}
     </section>
 
-    {% if agent_application and agent_application.status == 'awaiting_payment' and not agent_application.fee_paid_at %}
+    {% if agent_application and agent_application.status == 'awaiting_payment' and not agent_application.fee_paid_at and not agent_fee_included %}
     <section class="agent-program-fee-panel" aria-labelledby="agent-fee-title">
         {% if current_country_code == 'KE' and mpesa_configured %}
         <div class="agent-program-fee-copy">
             <p class="eyebrow">Secure M-PESA payment</p>
             <h3 id="agent-fee-title">Pay the agent program fee</h3>
-            <p>The one-time fee is <strong>{{ agent_program_fee|money }}</strong>. We will send an STK prompt to the number below. Confirm the business name and amount on your phone, then enter your M-PESA PIN. Your application moves to review only after M-PESA confirms the payment. Payment unlocks review; Agent privileges and a referral code are available after approval.</p>
+            <p>The one-time fee is <strong>{{ agent_program_fee|money }}</strong>. We will send an STK prompt to the number below. Confirm the business name and amount on your phone, then enter your M-PESA PIN. Your application moves to review only after M-PESA confirms the payment. Payment unlocks review; Agent access requires a separate approval.</p>
             <ol class="agent-fee-steps">
                 <li>Check that the phone can receive an M-PESA prompt.</li>
                 <li>Select the payment button and approve {{ agent_program_fee|money }} on your phone.</li>
@@ -166,7 +179,18 @@
         <div class="agent-program-fee-copy">
             <p class="eyebrow">Payment method unavailable</p>
             <h3>Agent program payment unavailable</h3>
-            <p>{% if is_kenya_account %}M-PESA payments are temporarily unavailable while the payment setup is completed. Your saved application will remain awaiting payment.{% else %}The payment option for this program is not currently available for your account location. Your saved application will remain awaiting payment.{% endif %}</p>
+            {% if is_kenya_account %}
+            <p>M-PESA payments are temporarily unavailable while the payment setup is completed. Your saved application will remain awaiting payment.</p>
+            {% elif agent_application.fee_waiver_requested_at %}
+            <p>Your manual fee-waiver request is waiting for admin review. A waiver only moves your application to the review queue; it does not grant Agent access.</p>
+            {% else %}
+            <p>The {{ agent_program_fee|money }} program fee cannot be paid through the current payment options for your country. You may request a manual fee waiver for admin review.</p>
+            <form class="growth-form agent-fee-form" method="POST" action="{{ url_for('agent_program', whatsapp_withdrawal='1' if whatsapp_withdrawal_required else '') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="request_fee_waiver">
+                <button type="submit">Request manual fee waiver</button>
+            </form>
+            {% endif %}
         </div>
         {% endif %}
     </section>
@@ -193,11 +217,11 @@
             <article><span>Members invited</span><strong>{{ agent_stats.referrals }}</strong></article>
             <article><span>Qualified</span><strong>{{ agent_stats.qualified }}</strong></article>
             <article><span>Pending</span><strong>{{ agent_stats.pending }}</strong></article>
-            <article><span>First-deposit bonuses</span><strong>{{ agent_stats.bonuses|money }}</strong></article>
+            <article><span>First-recharge bonuses</span><strong>{{ agent_stats.bonuses|money }}</strong></article>
             <article><span>Extra 85% share credits</span><strong>{{ agent_stats.deposit_share|money }}</strong></article>
             <article><span>Total agent credits</span><strong>{{ agent_stats.total_earnings|money }}</strong></article>
         </div>
-        <p class="agent-activity-note">The first {{ 1000|money }} bonus counts toward the 85% lifetime share. These credits are added to your wallet; the referred member keeps their full deposit.</p>
+        <p class="agent-activity-note">The first {{ 1000|money }} bonus counts toward the 85% lifetime share. These credits are added to your wallet; the referred member keeps their full recharge amount.</p>
     </section>
     {% endif %}
 

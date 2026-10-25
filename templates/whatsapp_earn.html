@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}WhatsApp Earn{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261023-whatsapp-tiers') }}">
+{% endblock %}
+{% block page_title %}WhatsApp Earn{% endblock %}
+
+{% block content %}
+<section class="growth-page packages-page">
+    <div class="growth-hero package-wallet-hero">
+        <div>
+            <p class="eyebrow">WhatsApp Earn</p>
+            <h2>Share campaigns. Earn from verified views.</h2>
+            <p>Choose a tier to unlock WhatsApp campaigns published by Sky View Agency. Post the campaign on your WhatsApp status, then submit its view count and HTTPS evidence link for manual review. Each verified view earns {{ whatsapp_view_reward|money }}, within the campaign’s funded budget.</p>
+        </div>
+        <div class="package-wallet-balance">
+            <span>Available wallet funds</span>
+            <strong>{{ wallet.pass_purchase_balance|money }}</strong>
+            <small>Package purchases use available funds. Approved campaign rewards are subject to review, Agent approval, and wallet withdrawal requirements.</small>
+            <a href="{{ url_for('recharge') }}">Grow wallet</a>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="flash-messages" role="status" aria-live="polite">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+
+    <section class="task-earning-explainer" aria-labelledby="whatsapp-how-title">
+        <div><p class="eyebrow">How it works</p><h3 id="whatsapp-how-title">Post, submit, and get reviewed</h3></div>
+        <ol>
+            <li>Purchase one or more WhatsApp tiers, or All-Inclusive, to unlock matching campaigns.</li>
+            <li>Post the published image and company link on your WhatsApp status, following the campaign instructions and your tier’s posting limit.</li>
+            <li>Submit the view count and a link to your screenshot. Admin verifies it; accepted views are paid at {{ whatsapp_view_reward|money }} each, up to the remaining task budget.</li>
+        </ol>
+        <div class="referral-earning-note">
+            <strong>Before withdrawing</strong>
+            <span>WhatsApp campaign earnings require approved Agent access. All-Inclusive covers the {{ agent_program_fee|money }} Agent Program fee, but you still need to apply and be approved. Your package’s confirmed wallet-recharge requirement also applies; installments are allowed. Members outside Kenya may request a manual fee waiver when they do not have All-Inclusive.</span>
+            <a class="task-select-link" href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>
+        </div>
+    </section>
+
+    <div class="package-grid whatsapp-package-grid">
+        {% for package_key, package in packages.items() %}
+        {% set active = package_key in active_package_keys %}
+        <article id="whatsapp-{{ package_key }}" class="package-card{{ ' is-selected' if active or resume_whatsapp_package_key == package_key else '' }}">
+            <span>{{ package.posts_per_week }} posts per week{% if package.posts_per_day %} · max {{ package.posts_per_day }} per day{% endif %}</span>
+            <h3>{{ package.name }}</h3>
+            <strong>{{ package.price|money }}</strong>
+            <p>{{ package.summary }} Campaigns are manually reviewed and limited to funded task budgets.</p>
+            <ul>
+                <li>Earn {{ whatsapp_view_reward|money }} per verified view</li>
+                <li>Submit view-count evidence for manual review</li>
+                <li>Approved Agent access is required before WhatsApp earnings can be withdrawn</li>
+            </ul>
+            {% if active %}
+            <button type="button" class="select-package package-owned-button" disabled>{{ 'Included in All-Inclusive' if all_inclusive_purchase else 'Active package' }}</button>
+            <div class="task-package-status">
+                <strong>Package active</strong>
+                {% set quota = task_quotas.get(package_key, {}) %}
+                <span>{{ quota.get('weekly_used', 0) }} of {{ quota.get('weekly_limit', package.posts_per_week) }} weekly posts used{% if package.posts_per_day %}; {{ quota.get('daily_used', 0) }} of {{ package.posts_per_day }} used today{% endif %}.</span>
+            </div>
+            {% else %}
+            {% if resume_whatsapp_package_key == package_key and resume_whatsapp_package_ready %}
+            <div class="task-package-status">
+                <strong>Finish this purchase</strong>
+                <span>Your recharge is complete. Confirm the purchase below using your available wallet funds.</span>
+            </div>
+            {% elif resume_whatsapp_package_key == package_key %}
+            <div class="task-package-status">
+                <strong>Selected package</strong>
+                <span>You still need {{ (package.price - wallet.pass_purchase_balance)|money }} in available wallet funds.</span>
+                <a href="{{ url_for('recharge', resume_whatsapp_package=package_key) }}">Recharge wallet</a>
+            </div>
+            {% endif %}
+            <form class="growth-form" action="{{ url_for('whatsapp_earn') }}" method="POST"
+                data-sva-confirm
+                data-confirm-eyebrow="Review before purchase"
+                data-confirm-title="Purchase {{ package.name }}?"
+                data-confirm-message="Purchase {{ package.name }} for {{ package.price|money }} from your available wallet funds."
+                data-confirm-safety="If your wallet is short, you’ll be guided to recharge. Nothing is deducted unless the full package price is available."
+                data-confirm-continue="Confirm purchase">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="purchase_whatsapp_package">
+                <input type="hidden" name="package" value="{{ package_key }}">
+                <input type="hidden" name="confirm_purchase" value="yes">
+                <button type="submit" class="select-package" {% if currency_code == 'USD' and not usd_display_ready %}disabled title="Currency conversion is temporarily unavailable"{% endif %}>{% if resume_whatsapp_package_key == package_key and resume_whatsapp_package_ready %}Complete purchase · {{ package.price|money }}{% else %}Buy {{ package.name }} · {{ package.price|money }}{% endif %}</button>
+            </form>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+
+    <section class="tasking-hub task-board" id="task-center">
+        <div class="tasking-hub-header">
+            <div><p class="eyebrow">Campaign board</p><h3>Published WhatsApp campaigns</h3><p>Campaigns appear here after an administrator publishes them. Each listing is available for up to {{ task_offer_available_days }} days.</p></div>
+            <span class="task-board-access {{ 'unlocked' if active_package_keys else 'locked' }}">{{ 'WhatsApp packages active' if active_package_keys else 'Purchase a WhatsApp tier or All-Inclusive to unlock campaigns' }}</span>
+        </div>
+
+        {% if task_offers %}
+        <div class="task-offer-grid">
+            {% for offer in task_offers %}
+            {% set submission = task_submissions.get(offer.id) %}
+            {% set offer_package = task_package_catalog.get(offer.package_key) %}
+            {% set quota = task_quotas.get(offer.package_key, {}) %}
+            <article class="task-offer-card">
+                <div class="task-offer-meta"><span>{{ offer_package.name if offer_package else 'WhatsApp campaign' }} · {{ 'Only Agents' if offer.audience == 'agents_only' else 'Everyone' }}</span><strong>{{ whatsapp_view_reward|money }} / verified view</strong></div>
+                <h4>{{ offer.title }}</h4>
+                {% if offer.promo_image_url %}<img class="task-campaign-image" src="{{ offer.promo_image_url }}" alt="Campaign image for {{ offer.title }}" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                <span class="task-slots-remaining">{{ task_capacities[offer.id].remaining }} funded views remaining · {% if task_offer_availability[offer.id] %}listed until {{ task_offer_deadlines[offer.id]|strftime('%d %b, %H:%M') }} EAT{% else %}listing period ended{% endif %}</span>
+                <p>{{ offer.description }}</p>
+                <div class="task-offer-instructions"><strong>What to do</strong><p>{{ offer.instructions }}</p></div>
+                {% if offer.destination_url %}<a class="task-destination-link" href="{{ offer.destination_url }}" target="_blank" rel="noopener noreferrer">Open company profile <span aria-hidden="true">↗</span></a>{% endif %}
+                {% if submission %}
+                <div class="task-submission-status"><span class="loan-status {{ submission.status }}">{{ submission.status|title }}</span>
+                    {% if submission.status == 'approved' %}<strong>{{ submission.reward_amount|money }}{% if submission.reward_credited_at %} credited · {% if has_agent_role and not withdrawal_gate.required %}available under wallet rules{% else %}complete Agent and wallet requirements before withdrawal{% endif %}{% endif %}</strong>
+                    {% elif submission.status == 'declined' and submission.review_note %}<p>{{ submission.review_note }}</p>{% else %}<p>Your submission is waiting for admin review.</p>{% endif %}
+                </div>
+                {% elif quota and not quota.allowed %}
+                <p class="task-locked-note">You have reached the posting limit for your {{ packages[offer.package_key].name if offer.package_key in packages else 'active' }} tier. Check back when the limit resets.</p>
+                {% elif currency_code == 'USD' and not usd_display_ready %}
+                <p class="task-locked-note">Submissions are paused until the USD exchange quote is configured.</p>
+                {% else %}
+                <form class="task-submission-form" action="{{ url_for('submit_task', task_id=offer.id) }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label for="task-views-{{ offer.id }}">WhatsApp status views claimed</label>
+                    <input id="task-views-{{ offer.id }}" name="claimed_view_count" type="number" min="1" max="100000" step="1" required>
+                    <label for="task-proof-url-{{ offer.id }}">HTTPS link to view-count screenshot evidence</label>
+                    <input id="task-proof-url-{{ offer.id }}" name="proof_url" type="url" inputmode="url" maxlength="500" placeholder="https://..." required>
+                    <label for="task-proof-{{ offer.id }}">Additional details</label>
+                    <textarea id="task-proof-{{ offer.id }}" name="proof" rows="3" minlength="10" maxlength="3000" required placeholder="Tell us when you posted and any details needed to review the view count"></textarea>
+                    <button type="submit" class="task-action-btn">Submit views for review</button>
+                </form>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="task-empty-state"><span aria-hidden="true">✓</span><strong>{% if not active_package_keys %}WhatsApp campaigns are locked{% else %}No campaigns are available right now{% endif %}</strong><p>{% if not active_package_keys %}Purchase a WhatsApp tier or All-Inclusive to unlock published campaigns. You can browse the package options above.{% else %}New campaigns will appear here when the team publishes them for your country and package.{% endif %}</p></div>
+        {% endif %}
+        <div class="task-board-note">Every claim is manually reviewed. Approved views pay {{ whatsapp_view_reward|money }} each, limited by the remaining funded campaign budget. WhatsApp rewards require Agent Program approval before withdrawal, plus any applicable post-purchase wallet recharge requirement.</div>
+    </section>
+</section>
+{% endblock %}

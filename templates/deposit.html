@@ -1,26 +1,27 @@
 {% extends "base.html" %}
 
-{% block title %}Deposit{% endblock %}
+{% block title %}Recharge Wallet{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261021-remove-mpesa-logo') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261023-package-recharge-resume') }}">
 {% endblock %}
 
-{% block page_title %}Deposit{% endblock %}
+{% block page_title %}Recharge Wallet{% endblock %}
 
 {% block content %}
 <section class="payment-page deposit-page">
     <nav class="payment-breadcrumb" aria-label="Breadcrumb">
         <a href="{{ url_for('dashboard') }}">Wallet</a>
         <span aria-hidden="true">/</span>
-        <span aria-current="page">Deposit</span>
+        <span aria-current="page">Recharge wallet</span>
     </nav>
 
     <header class="payment-hero">
         <div>
-            <p class="eyebrow">Wallet funding</p>
-            <h2>Add funds to your wallet</h2>
-            {% if current_country_code != 'KE' or mpesa_configured %}<p>{% if current_country_code == 'KE' %}Choose card or M-PESA to add funds. Wallet records are stored in KES.{% else %}Choose card or PayPal to add funds in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>{% endif %}
+            <p class="eyebrow">Grow your wallet</p>
+            <h2>Recharge your wallet</h2>
+            <p>A recharge is a payment you choose to add funds to your wallet. {% if wallet.amount_needed > 0 %}The suggested amount is {{ suggested_deposit_display|money }} toward the current {{ wallet.deposit_required|money }} progress target.{% else %}Your current progress target has been reached; the suggested amount is only a starting amount if you choose to add more funds.{% endif %} Reaching a target does not guarantee a cashback payout; check the current terms with support before paying. A recharge is credited to your wallet after the payment provider confirms it.</p>
+            {% if current_country_code != 'KE' or mpesa_configured %}<p>{% if current_country_code == 'KE' %}Choose card or M-PESA. Wallet records are stored in KES.{% else %}Choose card or PayPal to recharge in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>{% endif %}
         </div>
         <div class="payment-method-badge" data-payment-method="">
             <span id="selected-payment-method-symbol" class="payment-method-badge-icon" aria-hidden="true">
@@ -35,6 +36,30 @@
         </div>
     </header>
 
+    {% if resume_all_inclusive %}
+    <div class="payment-alert package-recharge-guide" role="status" aria-live="polite">
+        <strong>Recharge to buy All-Inclusive</strong>
+        {% if all_inclusive_funds_needed > 0 %}
+        <span>You need {{ all_inclusive_funds_needed|money }} more in available wallet funds. After your recharge is confirmed, return here and finish the All-Inclusive purchase.</span>
+        {% else %}
+        <span>You now have enough available wallet funds. Return to All-Inclusive to confirm the purchase.</span>
+        {% endif %}
+        <a href="{{ url_for('all_inclusive', resume_purchase='1') }}">Return to All-Inclusive purchase</a>
+    </div>
+    {% endif %}
+
+    {% if resume_whatsapp_package %}
+    <div class="payment-alert package-recharge-guide" role="status" aria-live="polite">
+        <strong>Recharge to buy WhatsApp {{ resume_whatsapp_package.name }}</strong>
+        {% if whatsapp_package_funds_needed > 0 %}
+        <span>You need {{ whatsapp_package_funds_needed|money }} more in available wallet funds. After your recharge is confirmed, return here and finish the {{ resume_whatsapp_package.name }} purchase.</span>
+        {% else %}
+        <span>You now have enough available wallet funds. Return to WhatsApp Earn to confirm the {{ resume_whatsapp_package.name }} purchase.</span>
+        {% endif %}
+        <a href="{{ url_for('whatsapp_earn', resume_package=resume_whatsapp_package_key, _anchor='whatsapp-' ~ resume_whatsapp_package_key) }}">Return to {{ resume_whatsapp_package.name }} purchase</a>
+    </div>
+    {% endif %}
+
     {% if failure_notice %}
             <div class="payment-alert error" role="alert">
         <strong>Payment not completed</strong>
@@ -48,7 +73,7 @@
         <div>
             <strong>Waiting for {{ 'PayPal' if pending_payment.payment_method == 'paypal' else ('Paystack' if pending_payment.payment_method == 'paystack' else 'M-PESA') }} confirmation</strong>
             <p>{% if pending_payment.payment_method == 'paypal' %}PayPal is processing your payment. Your wallet will update after PayPal confirms it.{% elif pending_payment.payment_method == 'paystack' %}Paystack is processing your card payment. Your wallet updates only after we verify the payment.{% else %}Approve the prompt on +{{ pending_payment.phone }}. We’ll update this page as soon as Safaricom confirms your payment.{% endif %}</p>
-            <small class="payment-pending-expiry">{% if pending_payment.payment_method == 'paypal' %}This PayPal checkout link expires after 3 hours. If it expires, return to Deposit and start checkout again. If you were charged, do not pay again; contact support with your transaction reference.{% else %}If it is not confirmed, this {{ 'M-PESA' if pending_payment.payment_method == 'mpesa' else pending_payment.payment_method|title }} request is marked failed after {{ '4 minutes' if pending_payment.payment_method == 'mpesa' else '20 minutes' }}. If you were charged, do not pay again; contact support with your receipt or transaction reference.{% endif %}</small>
+            <small class="payment-pending-expiry">{% if pending_payment.payment_method == 'paypal' %}This PayPal checkout link expires after 3 hours. If it expires, return to Recharge Wallet and start checkout again. If you were charged, do not pay again; contact support with your transaction reference.{% else %}If it is not confirmed, this {{ 'M-PESA' if pending_payment.payment_method == 'mpesa' else pending_payment.payment_method|title }} request is marked failed after {{ '4 minutes' if pending_payment.payment_method == 'mpesa' else '20 minutes' }}. If you were charged, do not pay again; contact support with your receipt or transaction reference.{% endif %}</small>
         </div>
         <span class="pending-amount">{{ pending_payment.amount|money }}</span>
     </div>
@@ -59,7 +84,7 @@
             <section class="wallet-progress-card">
                 <div class="wallet-progress-heading">
                     <div>
-                        <span>Your deposit balance</span>
+                        <span>Confirmed wallet recharges</span>
                         <strong>{{ wallet.deposit_balance|money }}</strong>
                     </div>
                     <span class="balance-icon" aria-hidden="true">↗</span>
@@ -138,13 +163,13 @@
         <section class="deposit-form-card">
             <div class="deposit-form-heading">
                 <div>
-                    <h3>Make a deposit</h3>
+                    <h3>Recharge wallet</h3>
                     <p>Choose a payment method to continue.</p>
                 </div>
                 <span class="form-lock" aria-label="Protected payment">✓</span>
             </div>
 
-            <div class="payment-method-picker" role="group" aria-label="Choose a deposit payment method">
+            <div class="payment-method-picker" role="group" aria-label="Choose a wallet recharge payment method">
                 {% if current_country_code == 'KE' and mpesa_configured %}<button class="payment-method-option mpesa-method-option" type="button" data-payment-method="mpesa" aria-label="M-PESA" aria-pressed="false" {% if pending_payment %}disabled{% endif %}>
                     <span class="payment-option-copy"><strong>M-PESA</strong></span>
                     <span class="payment-option-status available">Available</span>
@@ -163,7 +188,7 @@
                             <span class="card-brand-mastercard" role="img" aria-label="Mastercard"><img src="{{ url_for('static', filename='img/payments/mastercard.svg') }}" alt=""></span>
                         </small>
                     </span>
-                    <span class="payment-option-status {{ 'available' if paystack_configured else 'coming-soon' }}">{{ 'Available' if paystack_configured else 'Setup needed' }}</span>
+                    <span class="payment-option-status {{ 'available' if paystack_configured else 'coming-soon' }}">{{ 'Available' if paystack_configured else 'Unavailable' }}</span>
                 </button>
                 {% if current_country_code != 'KE' %}
                 <button class="payment-method-option paypal-method-option" type="button" data-payment-method="paypal" aria-pressed="false" {% if pending_payment %}disabled{% endif %}>
@@ -172,12 +197,12 @@
                         <strong class="paypal-wordmark">Pay<span>Pal</span></strong>
                         <small>Secure checkout in USD</small>
                     </span>
-                    <span class="payment-option-status {{ 'available' if paypal_configured else 'coming-soon' }}">{{ 'Available' if paypal_configured else 'Setup needed' }}</span>
+                    <span class="payment-option-status {{ 'available' if paypal_configured else 'coming-soon' }}">{{ 'Available' if paypal_configured else 'Unavailable' }}</span>
                 </button>
                 {% endif %}
             </div>
 
-            <p class="payment-selection-prompt" id="payment-selection-prompt" role="status">{% if pending_payment %}A deposit is already pending. Wait for its status before starting another deposit.{% else %}Select a payment method above to see the deposit options.{% endif %}</p>
+            <p class="payment-selection-prompt" id="payment-selection-prompt" role="status">{% if pending_payment %}A wallet recharge is already pending. Wait for its status before starting another one.{% else %}Select a payment method above to see the wallet recharge options.{% endif %}</p>
 
             <div class="method-panel" id="mpesa-payment-panel" hidden>
                 <form
@@ -186,11 +211,11 @@
                     action="{{ url_for('record_wallet_deposit') }}"
                     method="POST"
                     data-deposit-url="{{ url_for('record_wallet_deposit') }}"
-                    data-page-url="{{ url_for('deposit') }}"
+                    data-page-url="{{ url_for('recharge') }}"
                     data-pending-payment-id="{{ pending_payment.id if pending_payment else '' }}"
                 >
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <label for="deposit-amount">Amount to deposit</label>
+                    <label for="deposit-amount">Amount to recharge</label>
                     <div class="deposit-input">
                         <span>{{ currency_code }}</span>
                         <input
@@ -215,7 +240,7 @@
                         value="{{ ('+' ~ pending_payment.phone) if pending_payment else '' }}"
                         required
                     >
-                    <p class="deposit-note">You’ll receive an STK push on this phone. Minimum deposit is {{ minimum_deposit|money }}.</p>
+                    <p class="deposit-note">You’ll receive an STK push on this phone. Minimum recharge is {{ minimum_deposit|money }}.</p>
                     <p class="deposit-message {{ 'pending' if pending_payment else '' }}" id="deposit-message" role="status" aria-live="polite">{% if pending_payment %}Checking payment status…{% endif %}</p>
                     <button type="submit" {% if pending_payment %}disabled{% endif %}>
                         {% if pending_payment %}Waiting for confirmation…{% else %}Send M-PESA prompt{% endif %}
@@ -237,14 +262,14 @@
                     data-minimum="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}"
                     data-display-currency="{{ currency_code }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <label for="paystack-deposit-amount">Amount to add to your wallet</label>
+                    <label for="paystack-deposit-amount">Amount to recharge</label>
                     <div class="deposit-input">
                         <span>{{ currency_code }}</span>
                         <input id="paystack-deposit-amount" name="amount" type="number" min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}" step="{{ '0.01' if currency_code == 'USD' else '1' }}" value="{{ suggested_deposit_display if suggested_deposit_display is not none else suggested_deposit_amount }}" required {% if not paystack_configured or pending_payment %}disabled{% endif %}>
                     </div>
-                    <p class="deposit-note">Minimum deposit is {{ minimum_deposit|money }}. Paystack checkout uses {{ currency_code }}; wallet records remain in KES.</p>
-                    <p class="deposit-message" id="paystack-deposit-message" role="status" aria-live="polite">{% if not paystack_configured %}{% if currency_code == 'USD' %}USD card payments are not enabled yet. Choose PayPal or contact support.{% else %}Paystack card checkout is not configured for this currency. Contact support.{% endif %}{% elif pending_payment %}Finish or check the pending deposit before starting another payment.{% endif %}</p>
-                    <button type="submit" id="paystack-deposit-submit" {% if not paystack_configured or pending_payment %}disabled{% endif %}>{% if paystack_configured %}Continue to secure card checkout{% else %}Paystack setup needed{% endif %}</button>
+                    <p class="deposit-note">Minimum recharge is {{ minimum_deposit|money }}. Paystack checkout uses {{ currency_code }}; wallet records remain in KES.</p>
+                    <p class="deposit-message" id="paystack-deposit-message" role="status" aria-live="polite">{% if not paystack_configured %}Card checkout is temporarily unavailable for this currency. Choose PayPal or contact support.{% elif pending_payment %}Finish or check the pending recharge before starting another payment.{% endif %}</p>
+                    <button type="submit" id="paystack-deposit-submit" {% if not paystack_configured or pending_payment %}disabled{% endif %}>{% if paystack_configured %}Continue to secure card checkout{% else %}Card checkout unavailable{% endif %}</button>
                 </form>
             </section>
 
@@ -261,18 +286,18 @@
                     data-display-currency="{{ currency_code }}"
                     data-display-rate="{{ kes_per_usd_display }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <label for="paypal-deposit-amount">Amount to add to your wallet</label>
+                    <label for="paypal-deposit-amount">Amount to recharge</label>
                     <div class="deposit-input">
                         <span>{{ currency_code }}</span>
                         <input id="paypal-deposit-amount" name="amount" type="number" min="{{ minimum_deposit_display if minimum_deposit_display is not none else minimum_deposit }}" step="{{ '0.01' if currency_code == 'USD' else '1' }}" value="{{ suggested_deposit_display if suggested_deposit_display is not none else suggested_deposit_amount }}" required {% if not paypal_configured or pending_payment or (currency_code == 'USD' and not usd_display_ready) %}disabled{% endif %}>
                     </div>
                     <div class="paypal-quote" aria-live="polite">
                         <span>Approximate PayPal charge</span>
-                        <strong id="paypal-usd-quote">{% if paypal_configured %}USD —{% else %}Setup required{% endif %}</strong>
+                        <strong id="paypal-usd-quote">{% if paypal_configured %}USD —{% else %}Unavailable{% endif %}</strong>
                     </div>
-                    <p class="deposit-note">Minimum deposit is {{ minimum_deposit|money }}. PayPal charges in USD; the wallet receives the equivalent value in KES.</p>
-                    <p class="deposit-message" id="paypal-deposit-message" role="status" aria-live="polite">{% if not paypal_configured %}PayPal sandbox credentials and a KES-per-USD quote must be added to the server settings before checkout is enabled.{% elif pending_payment %}Finish or check the pending deposit before starting another payment.{% endif %}</p>
-                    <button type="submit" id="paypal-deposit-submit" {% if not paypal_configured or pending_payment %}disabled{% endif %}>{% if paypal_configured %}Continue to PayPal{% else %}PayPal setup needed{% endif %}</button>
+                    <p class="deposit-note">Minimum recharge is {{ minimum_deposit|money }}. PayPal charges in USD; the wallet receives the equivalent value in KES.</p>
+                    <p class="deposit-message" id="paypal-deposit-message" role="status" aria-live="polite">{% if not paypal_configured %}PayPal recharges are temporarily unavailable. Choose another available method or contact support.{% elif pending_payment %}Finish or check the pending recharge before starting another payment.{% endif %}</p>
+                    <button type="submit" id="paypal-deposit-submit" {% if not paypal_configured or pending_payment %}disabled{% endif %}>{% if paypal_configured %}Continue to PayPal{% else %}PayPal unavailable{% endif %}</button>
                 </form>
             </section>
         </section>

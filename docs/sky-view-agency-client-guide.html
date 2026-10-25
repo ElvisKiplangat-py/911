@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sky View Agency | Member Guide</title>
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; color: #232238; background: #f4f5fa; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 210mm; height: 297mm; padding: 17mm 18mm 16mm; position: relative; overflow: hidden; background: #fff; page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.topline { display:flex; align-items:center; justify-content:space-between; border-bottom: 1px solid #e6e7ef; padding-bottom: 6mm; }
+.brand { display:flex; align-items:center; gap: 10px; font-weight: 800; font-size: 13px; letter-spacing: -.02em; }
+.brand img { width: 43mm; height: auto; display:block; }
+.brand-text { color:#28273d; font-size:14px; }
+.kicker { color:#625de3; font-size:8.5px; letter-spacing:.16em; font-weight:800; text-transform:uppercase; }
+.page-no { color:#85869c; font-size:9px; }
+h1,h2,h3,p { margin-top:0; }
+h1 { font-size:34px; line-height:1.08; letter-spacing:-1.1px; margin: 0 0 7mm; max-width: 155mm; }
+h2 { font-size:25px; line-height:1.14; letter-spacing:-.6px; margin: 0 0 4mm; }
+h3 { font-size:13.5px; line-height:1.25; margin:0 0 2mm; }
+p { font-size:10.5px; line-height:1.55; color:#62637a; margin:0 0 3mm; }
+.hero { margin-top:17mm; padding: 13mm; border-radius: 6mm; background: linear-gradient(135deg,#f0efff,#e6e4ff 66%,#f6f5ff); position:relative; overflow:hidden; }
+.hero > * { position:relative; z-index:1; }
+.hero:after { content:""; position:absolute; width:86mm; height:86mm; right:-34mm; bottom:-50mm; border:1px solid rgba(98,93,227,.18); border-radius:50%; z-index:0; pointer-events:none; box-shadow:0 0 0 12mm rgba(98,93,227,.035),0 0 0 24mm rgba(98,93,227,.025); }
+.hero .kicker { margin-bottom:4mm; }
+.lead { font-size:14px; line-height:1.55; max-width:145mm; color:#4d4e65; margin-bottom:0; }
+.pill-row { display:flex; gap:3mm; flex-wrap:wrap; margin:8mm 0 10mm; }
+.pill { border:1px solid #deddf4; background:#fff; color:#5652c7; padding:2.8mm 4mm; border-radius:10mm; font-size:9px; font-weight:700; }
+.section-intro { margin-bottom:7mm; }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:4mm; margin:7mm 0; }
+.card { border:1px solid #e6e7ef; border-radius:4mm; padding:5mm; background:#fff; }
+.card .num { display:grid; place-items:center; width:8mm; height:8mm; border-radius:50%; background:#eeedff; color:#5b56d6; font-size:10px; font-weight:800; margin-bottom:3mm; }
+.card p { font-size:9.4px; margin:0; }
+.value-strip { background:#25243a; color:white; border-radius:4mm; padding:6mm 7mm; margin-top:8mm; }
+.value-strip strong { color:#fff; display:block; font-size:13px; margin-bottom:2mm; }
+.value-strip p { color:#d6d5e3; margin:0; }
+.two-col { display:grid; grid-template-columns:1fr 1fr; gap:5mm; }
+.feature { border:1px solid #e4e5ee; border-radius:4mm; padding:5mm; margin-bottom:4mm; break-inside:avoid; }
+.feature .label { display:block; color:#625de3; text-transform:uppercase; letter-spacing:.1em; font-size:8px; font-weight:800; margin-bottom:2mm; }
+.feature p { font-size:9.6px; margin-bottom:0; }
+.note { border-left:3px solid #625de3; background:#f6f5ff; padding:4mm 5mm; border-radius:0 3mm 3mm 0; font-size:9.4px; line-height:1.5; color:#55566c; margin:4mm 0; }
+.note strong { color:#28273d; }
+table { width:100%; border-collapse:collapse; margin:3mm 0 4mm; font-size:9.5px; }
+th { background:#27263c; color:#fff; text-align:left; font-size:8.5px; letter-spacing:.04em; padding:3.2mm; }
+th:first-child { border-radius:2mm 0 0 0; }
+th:last-child { border-radius:0 2mm 0 0; }
+td { padding:3.2mm; border-bottom:1px solid #e6e7ef; vertical-align:top; color:#4c4d62; }
+td strong { color:#26253a; }
+.small { font-size:8.6px; line-height:1.45; }
+.loan-table td:nth-child(2), .loan-table td:nth-child(3) { white-space:nowrap; }
+.steps { display:grid; grid-template-columns:repeat(4,1fr); gap:3mm; margin:4mm 0; }
+.step { background:#f6f6fb; border-radius:3mm; padding:4mm; min-height:25mm; }
+.step b { color:#625de3; font-size:8px; display:block; margin-bottom:1.5mm; text-transform:uppercase; letter-spacing:.08em; }
+.step span { display:block; font-size:9px; line-height:1.4; color:#4f5067; }
+.passport { display:flex; gap:4mm; align-items:flex-start; background:#fff9ed; border:1px solid #f3e6c9; padding:5mm; border-radius:4mm; margin:4mm 0; }
+.passport .spark { color:#b78526; font-size:18px; line-height:1; }
+.passport p { margin:0; font-size:9.4px; }
+.footer { position:absolute; left:18mm; right:18mm; bottom:8mm; display:flex; justify-content:space-between; border-top:1px solid #e6e7ef; padding-top:3mm; color:#898a9e; font-size:8px; }
+.footer strong { color:#625de3; }
+@media print { body { background:#fff; } .page { margin:0; } }
+</style>
+</head>
+<body>
+<section class="page">
+  <header class="topline"><div class="brand"><img src="../static/logo.jpeg" alt="Sky View Agency"></div><span class="page-no">MEMBER GUIDE · 2026</span></header>
+  <div class="hero">
+    <p class="kicker">A clearer view of your member journey</p>
+    <h1>Wallet activity, rewards and progress in one place.</h1>
+    <p class="lead">Sky View Agency (SVA) is a member platform for tracking wallet activity and cashback progress, accessing purchased task and WhatsApp programs, sharing referrals through the Agent Program, and viewing wallet-recharge-based loan request limits.</p>
+  </div>
+  <div class="pill-row"><span class="pill">Wallet &amp; cashback tracking</span><span class="pill">Reviewed task rewards</span><span class="pill">Referrals &amp; community</span><span class="pill">Shareable progress Passport</span></div>
+  <h2>How members can benefit</h2>
+  <div class="grid3">
+    <article class="card"><span class="num">01</span><h3>See your progress</h3><p>Review wallet activity, successful wallet recharges, available balance and cashback progress from your account dashboard.</p></article>
+    <article class="card"><span class="num">02</span><h3>Know the terms first</h3><p>See task instructions, pass prices and listed reward amounts before deciding whether to take part.</p></article>
+    <article class="card"><span class="num">03</span><h3>Build with others</h3><p>Approved agents can invite new members, while the SkyView Passport turns verified activity into shareable milestones.</p></article>
+  </div>
+  <div class="value-strip"><strong>Designed for clarity</strong><p>Check the current offer, eligibility and wallet figures in your account before paying or submitting an application. Payment methods and displayed currency depend on location and provider availability.</p></div>
+  <footer class="footer"><span>skyviewagencies.com</span><span><strong>Sky View Agency</strong> · Member guide</span></footer>
+</section>
+
+<section class="page">
+  <header class="topline"><div class="brand brand-text"><strong>Sky View Agency</strong></div><span class="page-no">02 · TASKS &amp; REWARDS</span></header>
+  <div class="section-intro" style="margin-top:10mm"><p class="kicker">Ways to participate</p><h2>Choose the features that suit you.</h2><p>Each feature has its own eligibility rules. Read the live details shown in your account before you commit funds.</p></div>
+  <article class="feature"><span class="label">Task passes</span><h3>Purchase access before taking part</h3><p>Choose one regular task bracket and purchase its pass to unlock matching tasks. All-Inclusive unlocks every regular task bracket. Complete and submit a listed task for manual review; one approved regular task per member per Nairobi day earns the selected pass’s fixed daily reward. There is no automatic daily credit. Before withdrawing task earnings, complete successful wallet recharges totaling KES 2,200 after the package purchase. Installments are allowed, but only confirmed recharges made after the purchase count. Your available balance must also cover a listed withdrawal amount.</p>
+    <table><thead><tr><th>Pass</th><th>Current fee (KES)</th><th>Reward per approved task/day (KES)</th></tr></thead><tbody>
+      <tr><td><strong>Starter Task Pass</strong></td><td>2,000</td><td>100</td></tr>
+      <tr><td><strong>Growth Task Pass</strong></td><td>5,000</td><td>250</td></tr>
+      <tr><td><strong>Pro Task Pass</strong></td><td>7,000</td><td>350</td></tr>
+    </tbody></table>
+    <p class="small">These are current KES examples. Prices may display in USD using the configured exchange quote. Tasks can be limited; purchasing a pass does not itself earn money, task completion and approval are not guaranteed, and the one-time pass fee is not automatically refunded. WhatsApp campaign views have separate limits and are not included in the regular one-per-day cap.</p>
+  </article>
+  <div class="two-col">
+    <article class="feature"><span class="label">Cashback progress</span><h3>Track the current wallet target</h3><p>The current dashboard setting shows a KES 5,500 cashback figure and marks the progress target at KES 2,200 in successful wallet recharges. The dashboard’s claim-ready indicator is a progress signal; confirm the current claim process and terms with SVA support before relying on a payout.</p></article>
+    <article class="feature"><span class="label">Referral rewards</span><h3>Invite through an approved Agent</h3><p>When a new invited member makes their first successful wallet recharge, the current program credits KES 1,000 to each person’s wallet. Only approved agents can share referral codes. The Agent Program fee is KES 5,000 unless it is covered by All-Inclusive; every application still requires approval.</p></article>
+  </div>
+  <article class="feature"><span class="label">Daily voucher · when available</span><h3>Save on a task pass</h3><p>When the voucher is active in your account, confirmed wallet recharges totaling KES 1,000 in a day unlock 2% off one task pass, up to KES 300. It expires at midnight EAT, can be used once per member per day, and is a package discount—not cash or a withdrawal balance.</p></article>
+  <footer class="footer"><span>Offer availability and amounts can change; your account shows current terms.</span><span><strong>Sky View Agency</strong> · 02</span></footer>
+</section>
+
+<section class="page">
+  <header class="topline"><div class="brand brand-text"><strong>Sky View Agency</strong></div><span class="page-no">03 · LOANS &amp; GETTING STARTED</span></header>
+  <div class="section-intro" style="margin-top:10mm"><p class="kicker">Understand your limits</p><h2>Loan request bands are tied to qualifying wallet funds.</h2><p>The current loan page uses the lower of your confirmed wallet recharges and available wallet balance to set your request cap.</p></div>
+  <table class="loan-table"><thead><tr><th>Qualifying wallet recharges and available balance</th><th>Maximum request</th></tr></thead><tbody>
+    <tr><td><strong>KES 7,000+</strong></td><td>Up to KES 15,500</td></tr>
+    <tr><td><strong>KES 10,000+</strong></td><td>Up to KES 20,000</td></tr>
+    <tr><td><strong>KES 15,000+</strong></td><td>Up to KES 30,000</td></tr>
+  </tbody></table>
+  <div class="note"><strong>Please note:</strong> These bands set the maximum amount you may request; they do not guarantee approval. Loan applications are reviewed and may be declined. Qualifying funds are not placed in a separate locked collateral account. USD amounts shown in the app use the configured exchange quote.</div>
+  <article class="passport"><span class="spark">✦</span><div><h3>Share progress with SkyView Passport</h3><p>The Passport can show verified task counts, invited-member counts and earned milestones. Its public card does not show wallet balances, recharge amounts, phone numbers or email addresses.</p></div></article>
+  <h3 style="margin-top:7mm">Getting started</h3>
+  <div class="steps">
+    <div class="step"><b>Step 1</b><span>Create an account and choose your current country.</span></div>
+    <div class="step"><b>Step 2</b><span>Review the dashboard, current offers and full terms.</span></div>
+    <div class="step"><b>Step 3</b><span>Use an available payment option and track confirmed activity.</span></div>
+    <div class="step"><b>Step 4</b><span>Choose tasks or features only when the fees and rules suit you.</span></div>
+  </div>
+  <div class="note"><strong>Before you pay:</strong> A task or WhatsApp package is an access fee, not a wallet recharge or guaranteed income. Task availability and review outcomes vary. Loan eligibility is not approval. Wallet figures are recorded in KES; non-Kenyan users may see USD conversions. For current rules or help, use the Support or Contact links on the website.</div>
+  <footer class="footer"><span>skyviewagencies.com · Support and current terms are available on the website.</span><span><strong>Sky View Agency</strong> · 03</span></footer>
+</section>
+
+<section class="page">
+  <header class="topline"><div class="brand brand-text"><strong>Sky View Agency</strong></div><span class="page-no">04 · WHATSAPP &amp; ALL-INCLUSIVE</span></header>
+  <div class="section-intro" style="margin-top:10mm"><p class="kicker">WhatsApp Earn</p><h2>Share published campaigns and submit view evidence.</h2><p>Purchase a WhatsApp tier to unlock matching campaigns. Post the company profile image and link on your WhatsApp status, then submit the view count and screenshot evidence for manual review.</p></div>
+  <table><thead><tr><th>WhatsApp tier</th><th>Price (KES)</th><th>Posting limit</th></tr></thead><tbody>
+    <tr><td><strong>Dominance</strong></td><td>7,000</td><td>Up to 7 per week · maximum 1 per day</td></tr>
+    <tr><td><strong>Compliance</strong></td><td>4,000</td><td>Up to 4 per week</td></tr>
+    <tr><td><strong>Quantum</strong></td><td>2,000</td><td>Up to 2 per week</td></tr>
+  </tbody></table>
+  <article class="feature"><span class="label">Manual review and withdrawals</span><h3>KES 100 per verified view, within the campaign budget</h3><p>Administrators review each submission. Approved views are credited at KES 100 each, up to the task’s remaining funded budget. To withdraw WhatsApp campaign earnings, you must have approved Agent access and meet the wallet recharge requirements. All-Inclusive covers the KES 5,000 Agent Program fee, but you still need to apply and receive admin approval.</p></article>
+  <article class="feature"><span class="label">All-Inclusive</span><h3>One KES 20,000 purchase for broad program access</h3><p>All-Inclusive unlocks the Starter, Growth and Pro task passes, the Dominance, Compliance and Quantum WhatsApp tiers, and covers an unpaid Agent Program fee. Previously paid fees are not refunded. Regular task and WhatsApp submissions remain subject to their normal task instructions, posting limits, funding caps and manual reviews. Agent privileges are granted only after the application is approved.</p></article>
+  <div class="note"><strong>Other terms remain in force:</strong> Task earnings require confirmed wallet recharges totaling KES 2,200 after package purchase before withdrawal; installments are allowed. All-Inclusive does not change loan wallet-recharge bands, maximum request limits or loan review. A package purchase does not guarantee earnings, a loan or approval.</div>
+  <footer class="footer"><span>Offer availability and amounts can change; your account shows current terms.</span><span><strong>Sky View Agency</strong> · 04</span></footer>
+</section>
+</body>
+</html>

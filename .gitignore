@@ -10,3 +10,4 @@ instance/
 .curl
 .marscode/
 
+.env.local

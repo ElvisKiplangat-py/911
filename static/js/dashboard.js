@@ -16,8 +16,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const withdrawalFeedToggle = document.getElementById('withdrawal-feed-toggle');
     const claimDetailsToggle = document.getElementById('claim-details-toggle');
     const claimDetails = document.getElementById('claim-details');
-    const claimAction = document.getElementById('claim-action');
-    const claimDetailMessage = document.getElementById('claim-detail-message');
     const themeToggle = document.getElementById('theme-toggle');
     const body = document.body;
     const displayCurrency = body.dataset.currencyCode === 'USD' ? 'USD' : 'KES';
@@ -164,13 +162,13 @@ const withdrawalTimes = [
             const digitCount = phone.replace(/\D/g, '').length;
 
             if (digitCount < 9 || digitCount > 15) {
-                showDepositMessage('Enter a valid phone number before depositing.', 'error');
+                showDepositMessage('Enter a valid phone number before recharging.', 'error');
                 if (phoneInput) phoneInput.focus();
                 return;
             }
 
             if (!amount || amount < minimumDeposit) {
-                showDepositMessage(`Minimum deposit is KES ${minimumDeposit.toLocaleString()}.`, 'error');
+                showDepositMessage(`Minimum wallet recharge is KES ${minimumDeposit.toLocaleString()}.`, 'error');
                 if (amountInput) amountInput.focus();
                 return;
             }
@@ -192,7 +190,7 @@ const withdrawalTimes = [
 
                 showDepositMessage(result.message || 'Check your phone and enter your M-PESA PIN.', 'pending');
                 if (result.payment && result.payment.id) {
-                    const pageUrl = depositForm.dataset.pageUrl || '/deposit';
+                    const pageUrl = depositForm.dataset.pageUrl || '/recharge';
                     pendingPaymentId = Number(result.payment.id);
                     depositForm.dataset.pendingPaymentId = String(pendingPaymentId);
                     history.replaceState(null, '', `${pageUrl}?attempt=${result.payment.id}`);
@@ -230,14 +228,14 @@ const withdrawalTimes = [
             if (!quote) return;
             const amount = Number(amountInput?.value || 0);
             if (!configured || !rate) {
-                quote.textContent = 'Setup required';
+                quote.textContent = 'Unavailable';
             } else if (!amount || amount <= 0) {
                 quote.textContent = 'USD —';
             } else {
                 const usdAmount = depositDisplayCurrency === 'USD'
                     ? (depositDisplayRate ? amount * depositDisplayRate / rate : 0)
                     : amount / rate;
-                quote.textContent = usdAmount ? `USD ${usdAmount.toFixed(2)}` : 'USD rate needed';
+                quote.textContent = usdAmount ? `USD ${usdAmount.toFixed(2)}` : 'Unavailable';
             }
         };
         amountInput?.addEventListener('input', updatePaypalQuote);
@@ -257,7 +255,7 @@ const withdrawalTimes = [
             const minimum = Number(paypalDepositForm.dataset.minimum || 500);
             if (!Number.isFinite(amount) || amount <= 0 || (depositDisplayCurrency === 'KES' && !Number.isInteger(amount)) || amount < minimum) {
                 if (message) {
-                    message.textContent = `Minimum deposit is ${depositDisplayCurrency} ${minimum.toLocaleString()}.`;
+                    message.textContent = `Minimum wallet recharge is ${depositDisplayCurrency} ${minimum.toLocaleString()}.`;
                     message.className = 'deposit-message error';
                 }
                 amountInput?.focus();
@@ -318,7 +316,7 @@ const withdrawalTimes = [
             event.preventDefault();
             if (!configured) {
                 if (message) {
-                    message.textContent = 'Paystack card checkout is not configured for this currency. Contact support.';
+                    message.textContent = 'Card checkout is temporarily unavailable for this currency. Choose PayPal or contact support.';
                     message.className = 'deposit-message error';
                 }
                 return;
@@ -337,7 +335,7 @@ const withdrawalTimes = [
                             ? 'Enter a whole KES amount.'
                             : 'Enter a USD amount with no more than two decimal places.';
                     } else {
-                        message.textContent = `Minimum deposit is ${currency} ${minimum.toLocaleString()}.`;
+                        message.textContent = `Minimum wallet recharge is ${currency} ${minimum.toLocaleString()}.`;
                     }
                     message.className = 'deposit-message error';
                 }
@@ -597,16 +595,6 @@ const withdrawalTimes = [
         });
     }
 
-    if (claimAction && claimDetailMessage) {
-        claimAction.addEventListener('click', () => {
-            if (claimAction.disabled) return;
-            claimAction.disabled = true;
-            claimAction.textContent = 'Claim Submitted';
-            claimDetailMessage.textContent = 'Your cashback claim has been submitted for review.';
-            claimDetailMessage.classList.add('success');
-        });
-    }
-
     function showDepositMessage(message, type) {
         if (!depositMessage) return;
         depositMessage.textContent = message;
@@ -640,7 +628,7 @@ const withdrawalTimes = [
 
                 if (payment.status === 'failed') {
                     showDepositMessage(payment.message || 'M-PESA payment was not completed.', 'error');
-                    history.replaceState(null, '', depositForm.dataset.pageUrl || '/deposit');
+                    history.replaceState(null, '', depositForm.dataset.pageUrl || '/recharge');
                     pendingPaymentId = 0;
                     depositForm.dataset.pendingPaymentId = '';
                     pollingPaymentId = 0;

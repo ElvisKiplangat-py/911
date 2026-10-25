@@ -3,7 +3,7 @@
 {% block title %}Packages & Tasks{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261020-daily-vouchers') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261022-whatsapp-view-earning') }}">
 {% endblock %}
 
 {% block page_title %}Packages & Tasks{% endblock %}
@@ -13,12 +13,17 @@
     <div class="growth-hero package-wallet-hero">
         <div>
             <p class="eyebrow">Task access</p>
-            <h2>Choose a task board pass</h2>
-            <p>The pass fee is deducted from your wallet. Paying does not earn money by itself; you earn only when an available task is approved.</p>
+            <h2>Choose a package to unlock its tasks</h2>
+            <p>Purchase one regular task pass before viewing and submitting matching tasks. All-Inclusive unlocks every regular task package, every WhatsApp tier, and covers the Agent Program fee. Approved task earnings still require confirmed wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }} after purchase before withdrawal; installments are allowed.</p>
         </div>
         <div class="package-wallet-balance">
-            <span>Available balance</span>
-            <strong>{{ wallet.available_balance|money }}</strong>
+            <span>Wallet balance</span>
+            <strong>{{ wallet.account_balance|money }}</strong>
+            {% if withdrawal_gate.required %}
+            <small>{{ wallet.account_balance|money }} total wallet balance. Complete the withdrawal steps shown below before requesting a payout{% if wallet.task_credits_locked %}; approved task earnings remain locked and do not reduce the pass fee{% endif %}.</small>
+            {% else %}
+            <small>{{ wallet.available_balance|money }} available to withdraw now{% if wallet.task_credits_locked %}; {{ wallet.task_credits_locked|money }} legacy task earnings locked until a matching pass or All-Inclusive is active{% endif %}.</small>
+            {% endif %}
             <a href="{{ url_for('withdrawals') }}">View wallet</a>
         </div>
     </div>
@@ -39,14 +44,15 @@
             <h3 id="task-earning-title">Task rewards, made simple</h3>
         </div>
         <ol>
-            <li>Your pass decides which tasks you can submit.</li>
-            <li>{{ packages['whatsapp-earn'].price|money }} pass: {{ packages['whatsapp-earn'].reward|money }} per approved task; {{ packages['authorized-agent'].price|money }} pass: {{ packages['authorized-agent'].reward|money }}; {{ packages['investment-plan'].price|money }} pass: {{ packages['investment-plan'].reward|money }}.</li>
-            <li>Follow the steps and send the requested proof. The displayed reward is credited when your completed work is verified against the task requirements.</li>
+            <li>Choose one regular task pass and purchase it, or choose All-Inclusive for access to all task packages and WhatsApp tiers. Each product price is shown before purchase.</li>
+            <li>Only matching tasks unlock after purchase. Complete and submit one regular task each Nairobi day; after manual approval, you receive that pass’s fixed daily reward.</li>
+            <li>Before withdrawing task earnings, make <strong>confirmed wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }}</strong> after your package purchase. You may pay in installments; earlier recharges do not count.</li>
         </ol>
-        <p class="task-earning-disclosure">Higher-priced passes unlock higher-paying tasks. A listed task’s reward is paid when your completed work meets its requirements and is verified. Tasks may be limited. The one-time pass fee is not automatically refunded. Check each task’s requirements and reward before you start.</p>
+        <p class="task-earning-disclosure">A regular task must be completed and approved to earn the pass’s fixed daily reward. The limit is one approved regular task reward per member per Nairobi day; there is no automatic or passive daily credit. WhatsApp view campaigns have separate limits. Tasks have limited spots and stay listed for up to {{ task_offer_available_days }} days. Review the task instructions, reward, pass fee, and withdrawal steps before starting. Pass fees are one-time payments.</p>
         <div class="referral-earning-note">
-            <strong>Referral rewards are separate.</strong>
-            <span>Only approved agents can share referral codes. After an invited member makes their first successful deposit, both people receive {{ 1000|money }} in wallet credit. Applying to the Agent Program costs {{ agent_program_fee|money }} and requires admin approval.</span>
+            <strong>All-Inclusive access</strong>
+            <span>All-Inclusive costs KES 20,000 and unlocks every regular task pass and WhatsApp tier while covering the Agent Program fee. Agent access and loans still require their usual application reviews, loan eligibility bands, and limits.</span>
+            <a class="task-select-link" href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>
         </div>
     </section>
 
@@ -56,8 +62,8 @@
             <p class="eyebrow">DAILY VOUCHER · EAT</p>
             <h3 id="daily-voucher-heading">A little extra for today</h3>
             {% if daily_voucher.ready %}
-            <p>Make confirmed deposits totaling {{ daily_voucher.minimum_deposit|money }} today to unlock {{ daily_voucher.discount_percent }}% off one task pass, up to {{ daily_voucher.max_discount|money }}. It expires at midnight EAT.</p>
-            <small>Package discount only. It is not cash, cannot be withdrawn, and does not count toward deposits or loan collateral. One use per member each day.</small>
+            <p>Make confirmed wallet recharges totaling {{ daily_voucher.minimum_deposit|money }} today to unlock {{ daily_voucher.discount_percent }}% off one task pass, up to {{ daily_voucher.max_discount|money }}. It expires at midnight EAT.</p>
+            <small>Package discount only. It is not cash, cannot be withdrawn, and does not count toward recharge totals or loan eligibility. One use per member each day.</small>
             {% else %}
             <p>The daily voucher offer is being prepared. It will appear here when it is ready to use.</p>
             {% endif %}
@@ -66,7 +72,7 @@
             <strong>{{ daily_voucher.message }}</strong>
             {% if daily_voucher.ready and not daily_voucher.eligible and not daily_voucher.redeemed %}
             <span>Confirmed today: {{ daily_voucher.deposit_total|money }}</span>
-            <a href="{{ url_for('deposit') }}">Make a deposit</a>
+            <a href="{{ url_for('recharge') }}">Recharge wallet</a>
             {% endif %}
         </div>
     </section>
@@ -74,25 +80,50 @@
     <div class="package-grid">
         {% for package_key, package in packages.items() %}
         {% set owned = package_key in purchased_package_keys %}
-        <article class="package-card">
-            <span>{{ 'Purchased' if owned else (package.reward|money ~ ' per approved task') }}</span>
+        <article id="pass-{{ package_key }}" class="package-card{{ ' is-selected' if selected_task_package_key == package_key else '' }}">
+            <span>{{ 'Your selected bracket' if selected_task_package_key == package_key else (package.reward|money ~ ' per approved task per day') }}</span>
             <h3>{{ package.name }}</h3>
             <strong>{{ package.price|money }}</strong>
-            <p>One-time fee. Tasks for this pass pay {{ package.reward|money }} for each approved task.</p>
+            <p>One-time purchase unlocks this task bracket. Matching tasks remain locked until this pass or All-Inclusive is active. An eligible daily voucher is a separate discount.</p>
             <ul>
-                <li>Work on tasks for this pass</li>
-                <li>Submit your work for admin review</li>
-                <li>Approved rewards are added to your wallet</li>
+                <li>{{ package.reward|money }} for one approved regular task per Nairobi day</li>
+                <li>Access tasks published for this bracket</li>
+                <li>Complete {{ task_withdrawal_wallet_activation_target|money }} in confirmed recharges after purchase before withdrawal</li>
             </ul>
-            {% if owned %}
-            <button type="button" class="select-package package-owned-button" disabled>Purchased</button>
+            {% if has_all_inclusive %}
+            <button type="button" class="select-package package-owned-button" disabled>Included in All-Inclusive</button>
+            {% elif owned %}
+            <button type="button" class="select-package package-owned-button" disabled>Active pass</button>
+            {% elif selected_task_package_key == package_key %}
+            <button type="button" class="select-package package-owned-button" disabled>Selected bracket</button>
+            {% elif package_key in selectable_task_package_keys %}
+            <form class="task-package-select-form" action="{{ url_for('packages') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="select_task_package">
+                <input type="hidden" name="package" value="{{ package_key }}">
+                <button type="submit" class="select-package">Choose this bracket</button>
+            </form>
+            {% elif task_package_selection_locked %}
+            <button type="button" class="select-package package-owned-button" disabled>Another bracket is active</button>
             {% else %}
+            <form class="task-package-select-form" action="{{ url_for('packages') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="select_task_package">
+                <input type="hidden" name="package" value="{{ package_key }}">
+                <button type="submit" class="select-package">Choose this bracket</button>
+            </form>
+            {% endif %}
+            {% if owned %}
+            <div class="task-package-status"><strong>Pass active</strong><span>Matching tasks are unlocked. Complete wallet activation with confirmed recharges totaling {{ task_withdrawal_wallet_activation_target|money }} after purchase; installments are allowed before withdrawal.</span></div>
+            {% elif selected_task_package_key == package_key %}
             <form class="package-purchase-form" action="{{ url_for('packages') }}" method="POST"
                   data-package-name="{{ package.name }}" data-package-price="{{ package.price }}" data-package-price-label="{{ package.price|money }}"
                   data-voucher-discount="{{ daily_voucher_discounts[package_key] }}" data-voucher-discount-label="{{ daily_voucher_discounts[package_key]|money }}"
                   data-voucher-price-label="{{ (package.price - daily_voucher_discounts[package_key])|money }}"
-                  data-wallet-balance="{{ wallet.available_balance }}" data-usd-display-ready="{{ 'true' if usd_display_ready else 'false' }}" data-currency-code="{{ currency_code }}">
+                  data-wallet-balance="{{ wallet.pass_purchase_balance }}" data-usd-display-ready="{{ 'true' if usd_display_ready else 'false' }}" data-currency-code="{{ currency_code }}"
+                  data-wallet-activation-target-label="{{ task_withdrawal_wallet_activation_target|money }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="buy_package">
                 <input type="hidden" name="package" value="{{ package_key }}">
                 {% if daily_voucher.eligible %}
                 <label class="daily-voucher-toggle">
@@ -100,7 +131,8 @@
                     <span>Use today’s voucher · save {{ daily_voucher_discounts[package_key]|money }}</span>
                 </label>
                 {% endif %}
-                <button type="submit" class="select-package" {% if wallet.available_balance < package.price %}disabled title="Available balance is below the package price"{% elif currency_code == 'USD' and not usd_display_ready %}disabled title="USD conversion is not configured"{% endif %}>
+                <p class="task-package-activation-note">Purchase this pass to unlock matching tasks. Pay from available wallet funds; any eligible daily voucher applies separately.</p>
+                <button type="submit" class="select-package" {% if wallet.pass_purchase_balance < package.price %}disabled title="Available wallet funds are below the full pass fee"{% elif currency_code == 'USD' and not usd_display_ready %}disabled title="Currency conversion is temporarily unavailable"{% endif %}>
                     Buy pass · {{ package.price|money }}
                 </button>
             </form>
@@ -108,6 +140,24 @@
         </article>
         {% endfor %}
     </div>
+
+    {% if withdrawal_gate.required and (withdrawal_gate.state == 'recharge' or activation_requested) %}
+    <aside class="task-withdrawal-gate" role="status">
+        {% if withdrawal_gate.state == 'activate' %}
+        <div>
+            <strong>Step one of two · Pay the full pass activation fee</strong>
+            <p>Your approved task earnings stay in your wallet but do not reduce the listed {{ withdrawal_gate.package.price|money }} pass fee. An eligible daily voucher may provide a separate discount. After pass activation, complete wallet activation with confirmed recharges totaling {{ task_withdrawal_wallet_activation_target|money }}. You can pay those recharges in installments; recharges made before pass activation do not count. WhatsApp campaign earnings also require approved Agent access before withdrawal.</p>
+        </div>
+        <a href="{{ url_for('packages', activate_for_withdrawal='1') }}#pass-{{ withdrawal_gate.package_key }}">Continue with {{ withdrawal_gate.package.name }}</a>
+        {% else %}
+        <div>
+            <strong>Step two of two · Activate your wallet</strong>
+            <p>Confirmed since activation: {{ withdrawal_gate.recharge_total|money }} of {{ withdrawal_gate.recharge_target|money }}. Add {{ withdrawal_gate.recharge_remaining|money }} more in one or more successful recharges before requesting a withdrawal. WhatsApp campaign earnings also require approved Agent access before withdrawal.</p>
+        </div>
+        <a href="{{ url_for('recharge') }}">Recharge wallet</a>
+        {% endif %}
+    </aside>
+    {% endif %}
 
     <dialog class="package-confirm-dialog" id="package-confirm-dialog" aria-labelledby="package-confirm-title" aria-describedby="package-confirm-message">
         <div class="package-confirm-content">
@@ -126,7 +176,7 @@
     {% if purchases %}
     <section class="loan-history-panel package-purchase-history">
         <div class="loan-section-heading">
-            <div><p class="eyebrow">Wallet ledger</p><h3>Task pass purchases</h3></div>
+            <div><p class="eyebrow">Wallet ledger</p><h3>Package purchases</h3></div>
             <span>{{ purchases|length }} purchased</span>
         </div>
         <div class="loan-table-wrap">
@@ -152,10 +202,10 @@
             <div>
                 <p class="eyebrow">Member task board</p>
                 <h3>Available tasks</h3>
-                <p>Submit your completion details for review. Approved task rewards are credited to your wallet.</p>
+                <p>Each task is listed for up to {{ task_offer_available_days }} days. Purchase the matching pass before submitting. All-Inclusive unlocks every regular task bracket. “Only Agents” tasks are reserved for approved Agents.</p>
             </div>
-            <span class="task-board-access {{ 'unlocked' if purchased_package_keys else 'locked' }}">
-                {{ 'Tasks unlocked for your pass' if purchased_package_keys else 'Buy a task pass to submit' }}
+            <span class="task-board-access {{ 'unlocked' if has_all_inclusive or (selected_task_package_key and selected_task_package_key in purchased_package_keys) else 'locked' }}">
+                {% if has_all_inclusive %}All-Inclusive · every task bracket unlocked{% elif selected_task_package_key and selected_task_package_key in purchased_package_keys %}{{ packages[selected_task_package_key].name }} active{% else %}Purchase a task pass to unlock tasks{% endif %}
             </span>
         </div>
 
@@ -165,11 +215,14 @@
             {% set submission = task_submissions.get(offer.id) %}
             <article class="task-offer-card">
                 <div class="task-offer-meta">
-                    <span>{{ {'sponsored_visit': 'Sponsored visit', 'survey': 'Survey', 'other': 'Task'}[offer.task_type] }} · {{ packages[offer.package_key].name }}</span>
-                    <strong>{{ offer.reward_amount|money }}</strong>
+                    <span>{{ task_types.get(offer.task_type, 'Task') }} · {{ packages[offer.package_key].name }} · {{ 'Only Agents' if offer.audience == 'agents_only' else 'Everyone' }}</span>
+                    <strong>{% if offer.task_type == 'whatsapp_views' %}{{ whatsapp_view_reward|money }} / verified view{% else %}{{ task_offer_reward_amounts[offer.id]|money }} / approved task per day{% endif %}</strong>
                 </div>
                 <h4>{{ offer.title }}</h4>
-                <span class="task-slots-remaining">{{ task_capacities[offer.id].remaining }} funded spots remaining</span>
+                {% if offer.promo_image_url %}
+                <img class="task-campaign-image" src="{{ offer.promo_image_url }}" alt="Campaign image for {{ offer.title }}" loading="lazy" referrerpolicy="no-referrer">
+                {% endif %}
+                <span class="task-slots-remaining">{{ task_capacities[offer.id].remaining }} funded {{ 'views' if offer.task_type == 'whatsapp_views' else 'spots' }} remaining · {% if task_offer_availability[offer.id] %}listed until {{ task_offer_deadlines[offer.id]|strftime('%d %b, %H:%M') }} EAT{% else %}listing period ended{% endif %}</span>
                 <p>{{ offer.description }}</p>
                 <div class="task-offer-instructions"><strong>What to do</strong><p>{{ offer.instructions }}</p></div>
                 {% if offer.destination_url %}
@@ -180,24 +233,44 @@
                 <div class="task-submission-status">
                     <span class="loan-status {{ submission.status }}">{{ submission.status|title }}</span>
                     {% if submission.status == 'approved' %}
-                    <strong>{{ submission.reward_amount|money }} credited</strong>
+                    <strong>{{ submission.reward_amount|money }} {% if submission.reward_credited_at %}{% if withdrawal_gate.required %}credited · wallet recharge step pending{% else %}credited to wallet{% endif %}{% else %}submitted · awaiting review{% endif %}</strong>
                     {% elif submission.status == 'declined' and submission.review_note %}
                     <p>{{ submission.review_note }}</p>
                     {% else %}
                     <p>Your submission is waiting for admin review.</p>
                     {% endif %}
                 </div>
+                {% elif offer.package_key not in purchased_package_keys %}
+                <div class="task-choice-panel">
+                    <p class="task-locked-note">Purchase the {{ packages[offer.package_key].name }} pass or All-Inclusive to unlock this task.</p>
+                    <a class="task-select-link" href="#pass-{{ offer.package_key }}">View package</a>
+                </div>
+                {% elif daily_regular_activity %}
+                <div class="task-choice-panel">
+                    <p class="task-locked-note">You have already submitted a regular task or received a regular task reward today{% if daily_regular_activity.status == 'pending' %}; your submission is waiting for review{% else %}; today’s reward has been approved{% endif %}. You can submit another regular task after midnight Nairobi time. WhatsApp campaign limits are separate.</p>
+                </div>
                 {% elif currency_code == 'USD' and not usd_display_ready %}
                 <p class="task-locked-note">Task submissions are paused until the USD exchange quote is configured, so you can see the reward value first.</p>
-                {% elif offer.package_key in purchased_package_keys %}
+                {% elif has_all_inclusive or selected_task_package_key == offer.package_key %}
                 <form class="task-submission-form" action="{{ url_for('submit_task', task_id=offer.id) }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    {% if offer.task_type == 'whatsapp_views' %}
+                    <label for="task-views-{{ offer.id }}">WhatsApp status views claimed</label>
+                    <input id="task-views-{{ offer.id }}" name="claimed_view_count" type="number" min="1" max="100000" step="1" required>
+                    <label for="task-proof-url-{{ offer.id }}">HTTPS link to view-count screenshot evidence</label>
+                    <input id="task-proof-url-{{ offer.id }}" name="proof_url" type="url" inputmode="url" maxlength="500" placeholder="https://..." required>
+                    <label for="task-proof-{{ offer.id }}">Additional details</label>
+                    <textarea id="task-proof-{{ offer.id }}" name="proof" rows="3" minlength="10" maxlength="3000" required placeholder="Tell us when the status was posted and any details needed to review the view count"></textarea>
+                    {% else %}
                     <label for="task-proof-{{ offer.id }}">Completion details or proof</label>
                     <textarea id="task-proof-{{ offer.id }}" name="proof" rows="3" minlength="10" maxlength="3000" required placeholder="Describe what you completed so the team can review it"></textarea>
+                    {% endif %}
                     <button type="submit" class="task-action-btn">Submit for review</button>
                 </form>
                 {% else %}
-                <p class="task-locked-note">This task pays {{ offer.reward_amount|money }} per approved completion. Buy the {{ packages[offer.package_key].name }} ({{ packages[offer.package_key].price|money }}) above to submit it.</p>
+                <div class="task-choice-panel">
+                    <p class="task-locked-note">You selected the {{ packages[selected_task_package_key].name }} bracket, so this task is not available to your account.</p>
+                </div>
                 {% endif %}
             </article>
             {% endfor %}
@@ -206,10 +279,10 @@
         <div class="task-empty-state">
             <span aria-hidden="true">✓</span>
             <strong>No tasks are available right now</strong>
-            <p>New tasks will appear here when the team publishes them.</p>
+            {% if not has_all_inclusive and (not selected_task_package_key or selected_task_package_key not in purchased_package_keys) %}<p>Purchase a regular task pass or All-Inclusive to unlock member tasks{% if selected_task_package_key %}. <a href="#pass-{{ selected_task_package_key }}">Purchase your selected pass</a>{% else %}.{% endif %}</p>{% else %}<p>New tasks will appear here when the team publishes them.</p>{% endif %}
         </div>
         {% endif %}
-        <div class="task-board-note">Task instructions and rewards are published by the Sky View team. Submissions are manually reviewed before any wallet credit is issued.</div>
+        <div class="task-board-note">Task instructions and rewards are published by Sky View Agency. Work is manually reviewed. Your pass must be purchased before submission. Approved earnings are shown in your wallet and become withdrawable after successful wallet recharges total {{ task_withdrawal_wallet_activation_target|money }} after your package purchase. Installments are allowed; earlier recharges do not count.</div>
     </section>
 </section>
 {% endblock %}
@@ -225,8 +298,6 @@
 
     let pendingForm = null;
     let confirmedForm = null;
-    const formatter = new Intl.NumberFormat('en-KE');
-
     function ensureConfirmedField(form) {
         let field = form.querySelector('[name="confirm_purchase"]');
         if (!field) {
@@ -243,26 +314,26 @@
         const voucherCheckbox = form.querySelector('[name="use_daily_voucher"]');
         const basePriceLabel = form.dataset.packagePriceLabel || '';
         const voucherPriceLabel = form.dataset.voucherPriceLabel || basePriceLabel;
-        if (purchaseButton && voucherCheckbox) {
+        if (purchaseButton) {
             const updateButtonLabel = () => {
-                const usingVoucher = voucherCheckbox.checked;
+                const usingVoucher = Boolean(voucherCheckbox && voucherCheckbox.checked);
                 const price = Number(form.dataset.packagePrice || 0);
                 const discount = usingVoucher ? Number(form.dataset.voucherDiscount || 0) : 0;
                 const priceLabel = usingVoucher ? voucherPriceLabel : basePriceLabel;
-                purchaseButton.textContent = `Buy pass · ${priceLabel}`;
+                purchaseButton.textContent = `Activate pass · ${priceLabel}`;
                 const usdUnavailable = form.dataset.currencyCode === 'USD' && form.dataset.usdDisplayReady !== 'true';
                 const affordable = Number(form.dataset.walletBalance || 0) >= price - discount;
                 purchaseButton.disabled = usdUnavailable || !affordable;
                 if (usdUnavailable) {
-                    purchaseButton.title = 'USD conversion is not configured';
+                    purchaseButton.title = 'Currency conversion is temporarily unavailable';
                 } else if (!affordable) {
-                    purchaseButton.title = 'Available balance is below the selected price';
+                    purchaseButton.title = 'Available wallet funds are below the full pass fee';
                 } else {
                     purchaseButton.removeAttribute('title');
                 }
             };
             updateButtonLabel();
-            voucherCheckbox.addEventListener('change', updateButtonLabel);
+            if (voucherCheckbox) voucherCheckbox.addEventListener('change', updateButtonLabel);
         }
 
         form.addEventListener('submit', (event) => {
@@ -279,10 +350,11 @@
             const usingVoucher = Boolean(voucherCheckbox && voucherCheckbox.checked);
             const discount = usingVoucher ? Number(form.dataset.voucherDiscount || 0) : 0;
             const priceLabel = usingVoucher
-                ? (form.dataset.voucherPriceLabel || `KES ${formatter.format(price - discount)}`)
-                : (form.dataset.packagePriceLabel || `KES ${formatter.format(price)}`);
+                ? (form.dataset.voucherPriceLabel || 'the discounted price')
+                : (form.dataset.packagePriceLabel || 'the listed price');
             const voucherNote = usingVoucher ? ` Today's voucher saves ${form.dataset.voucherDiscountLabel || ''}.` : '';
-            message.textContent = `You selected ${packageName} for ${priceLabel}.${voucherNote} This amount will be deducted from your available wallet balance. Is this the package you intended to buy?`;
+            const walletActivationTargetLabel = form.dataset.walletActivationTargetLabel || 'KES 2,200 in confirmed wallet recharges';
+            message.textContent = `You selected the ${packageName} for ${priceLabel}.${voucherNote} The pass charge will be deducted from available wallet funds. Matching tasks unlock after purchase. Before withdrawal, confirmed wallet recharges must total ${walletActivationTargetLabel}; installments are allowed, and recharges made before purchase do not count. Continue?`;
 
             if (typeof dialog.showModal === 'function') {
                 dialog.showModal();

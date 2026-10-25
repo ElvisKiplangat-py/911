@@ -500,8 +500,8 @@ body.dark-mode .profile-avatar {
 
 .page-art-strip {
     position: relative;
-    width: min(100%, 460px);
-    height: clamp(160px, 18vw, 210px);
+    width: min(100%, 430px);
+    height: clamp(112px, 15vw, 160px);
     margin: 14px clamp(22px, 3.2vw, 48px) 0 auto;
     overflow: hidden;
     border: 1px solid var(--line);
@@ -523,7 +523,17 @@ body.dark-mode .profile-avatar {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 46%;
+    object-position: center 50%;
+}
+
+.page-art-strip--loans img,
+.page-art-strip--referral-code img,
+.page-art-strip--agent-program img {
+    object-position: center 38%;
+}
+
+.page-art-strip--passport img {
+    object-position: center 54%;
 }
 
 .eyebrow {
@@ -645,6 +655,24 @@ p {
     font-size: 11px;
     font-weight: 600;
 }
+
+.wallet-grow-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    margin-top: 18px;
+    padding: 0 17px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.wallet-grow-action:hover { filter: brightness(.96); }
 
 .hero-balance {
     position: relative;
@@ -1655,7 +1683,7 @@ body.dark-mode .container-fluid .btn-primary:hover {
 
     .page-art-strip {
         width: calc(100% - 28px);
-        height: clamp(150px, 52vw, 200px);
+        height: clamp(108px, 36vw, 148px);
         margin: 10px 14px 0;
         border-radius: 12px;
     }
@@ -1766,5 +1794,127 @@ body.dark-mode .container-fluid .btn-primary:hover {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+}
+
+.package-confirm-dialog {
+    width: min(500px, calc(100% - 28px));
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 17px;
+    background: transparent;
+    color: var(--ink);
+    box-shadow: 0 24px 80px rgba(18, 20, 48, .28);
+}
+
+.package-confirm-dialog::backdrop {
+    background: rgba(18, 20, 39, .52);
+    backdrop-filter: blur(3px);
+}
+
+.package-confirm-content {
+    display: grid;
+    justify-items: start;
+    gap: 11px;
+    padding: clamp(22px, 5vw, 32px);
+    border: 1px solid var(--line);
+    border-radius: inherit;
+    background: var(--panel);
+}
+
+.package-confirm-icon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, var(--primary) 25%, var(--line));
+    border-radius: 14px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.package-confirm-content .eyebrow {
+    margin: 4px 0 0;
+    color: var(--primary);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.package-confirm-content h2 {
+    margin: -5px 0 0;
+    color: var(--ink);
+    font-size: 21px;
+    line-height: 1.25;
+}
+
+.package-confirm-content > p:not(.eyebrow) {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.package-confirm-content .package-confirm-safety {
+    font-size: 12px !important;
+}
+
+.package-confirm-actions {
+    display: flex;
+    width: 100%;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 7px;
+}
+
+.package-confirm-actions button,
+.package-confirm-actions a {
+    min-height: 42px;
+    padding: 0 15px;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.package-confirm-actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.package-confirm-cancel {
+    border: 1px solid var(--line-strong);
+    background: var(--panel);
+    color: var(--ink);
+}
+
+.package-confirm-continue {
+    border: 1px solid var(--primary);
+    background: var(--primary);
+    color: #fff;
+}
+
+.package-confirm-actions button:focus-visible,
+.package-confirm-actions a:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+    .package-confirm-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .package-confirm-actions button,
+    .package-confirm-actions a {
+        width: 100%;
     }
 }

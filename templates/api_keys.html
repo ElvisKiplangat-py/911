@@ -15,7 +15,7 @@
             <p class="eyebrow">{{ 'Agent referrals' if has_agent_role else 'Referral rewards' }}</p>
             <h2>{{ 'Grow your community together' if has_agent_role else 'Track your referral rewards' }}</h2>
             {% if has_agent_role %}
-            <p>You and the member first receive {{ referral_reward_amount|money }} after their first successful deposit. Your bonus counts toward 85% of their cumulative successful wallet deposits. Extra credits fill the gap to that target, while the member keeps their full deposit. If the bonus is already above 85% of early deposits, extra share starts when later deposits raise the target.</p>
+            <p>You and the member first receive {{ referral_reward_amount|money }} after their first successful wallet recharge. Your bonus counts toward 85% of their cumulative successful wallet recharges. Extra credits fill the gap to that target, while the member keeps their full recharge. If the bonus is already above 85% of early recharges, extra share starts when later recharges raise the target.</p>
             {% else %}
             <p>Share your SkyView Passport to invite friends and celebrate progress. Referral codes and referral credits are available to approved agents.</p>
             {% endif %}
@@ -56,7 +56,7 @@
                     {% endif %}
                 </div>
                 {% if agent_support_contact %}
-                <p class="referral-whatsapp-disclosure">Your invite link opens a WhatsApp chat with you. People who join through your link may message you about deposits, sign-in, or account questions. They choose whether to send the message. WhatsApp Business is recommended.</p>
+                <p class="referral-whatsapp-disclosure">Your invite link opens a WhatsApp chat with you. People who join through your link may message you about wallet recharges, sign-in, or account questions. They choose whether to send the message. WhatsApp Business is recommended.</p>
                 <p class="referral-whatsapp-contact">Support number: <a href="{{ agent_support_contact.url }}" target="_blank" rel="noopener noreferrer">+{{ agent_support_contact.phone }}</a></p>
                 {% else %}
                 <p class="referral-whatsapp-disclosure">Set and confirm your WhatsApp support number in the Agent Program before copying an invite link.</p>
@@ -69,23 +69,23 @@
         <article class="referral-card">
             <span>Members invited</span>
             <strong>{{ referrals|length }}</strong>
-            <p>{{ qualified_referrals }} completed a first successful deposit.</p>
+            <p>{{ qualified_referrals }} completed a first successful wallet recharge.</p>
         </article>
         {% if has_agent_role or agent_deposit_commission_balance %}
         <article class="referral-card">
-            <span>First-deposit agent bonuses</span>
+            <span>First-recharge agent bonuses</span>
             <strong>{{ agent_bonus_balance|money }}</strong>
-            <p>{{ referral_reward_amount|money }} for each referred member’s first successful deposit.</p>
+            <p>{{ referral_reward_amount|money }} for each referred member’s first successful wallet recharge.</p>
         </article>
         <article class="referral-card agent-deposit-earnings-card">
             <span>Extra 85% share credits</span>
             <strong>{{ agent_deposit_commission_balance|money }}</strong>
-            <p>Additional wallet credits from later successful deposits by your referrals.</p>
+            <p>Additional wallet credits from later successful wallet recharges by your referrals.</p>
         </article>
         <article class="referral-card">
             <span>Total agent credits</span>
             <strong>{{ total_agent_credits|money }}</strong>
-            <p>Your first-deposit bonuses plus your additional share credits.</p>
+            <p>Your first-recharge bonuses plus your additional share credits.</p>
         </article>
         {% else %}
         <article class="referral-card">
@@ -104,7 +104,7 @@
             {% if incoming_reward %}
                 <p>Your {{ referral_reward_amount|money }} referral credit was awarded on {{ incoming_reward.created_at|strftime('%d %b %Y') }}.</p>
             {% elif incoming_referral_agent %}
-                <p>Make your first successful deposit to receive your {{ referral_reward_amount|money }} credit. Your inviter receives {{ referral_reward_amount|money }} at the same time.</p>
+                <p>Make your first successful wallet recharge to receive your {{ referral_reward_amount|money }} credit. Your inviter receives {{ referral_reward_amount|money }} at the same time.</p>
             {% else %}
                 <p>You joined through a SkyView Passport invitation. Passport invitations do not include a referral credit.</p>
             {% endif %}
@@ -112,7 +112,7 @@
                 <p>Need help? The WhatsApp button on the page opens a message to your inviter.</p>
             {% endif %}
         </div>
-        <span class="referral-status {{ 'rewarded' if incoming_reward or incoming_referral.status == 'rewarded' else 'pending' }}">{{ 'Credited' if incoming_reward else ('First deposit completed' if incoming_referral.status == 'rewarded' else ('Waiting for first deposit' if incoming_referral_agent else 'Passport invite')) }}</span>
+        <span class="referral-status {{ 'rewarded' if incoming_reward or incoming_referral.status == 'rewarded' else 'pending' }}">{{ 'Credited' if incoming_reward else ('First recharge completed' if incoming_referral.status == 'rewarded' else ('Waiting for first recharge' if incoming_referral_agent else 'Passport invite')) }}</span>
     </section>
     {% endif %}
 
@@ -131,9 +131,9 @@
                         <tr>
                             <th scope="col">Member</th>
                             <th scope="col">Joined</th>
-                            <th scope="col">First deposit</th>
-                            <th scope="col">Member deposits</th>
-                            <th scope="col">First-deposit bonus</th>
+                            <th scope="col">First recharge</th>
+                            <th scope="col">Member recharges</th>
+                            <th scope="col">First-recharge bonus</th>
                             <th scope="col">Extra share credit</th>
                             <th scope="col">Total agent credits</th>
                         </tr>
@@ -160,7 +160,7 @@
         {% else %}
             <div class="referral-empty-state">
                 <strong>No invited members yet</strong>
-                <p>{{ 'Share your invite link. New signups and first deposit rewards will be tracked here.' if has_agent_role else 'Rewards from eligible referrals will appear here.' }}</p>
+                <p>{{ 'Share your invite link. New signups and first-recharge rewards will be tracked here.' if has_agent_role else 'Rewards from eligible referrals will appear here.' }}</p>
             </div>
         {% endif %}
     </section>

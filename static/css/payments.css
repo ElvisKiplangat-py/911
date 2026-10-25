@@ -843,6 +843,27 @@
     line-height: 1.5;
 }
 
+.payment-alert.package-recharge-guide {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0 0 18px;
+    border-color: color-mix(in srgb, var(--primary) 28%, var(--line));
+    background: color-mix(in srgb, var(--primary) 6%, var(--panel));
+}
+
+.package-recharge-guide a {
+    margin-top: 4px;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.package-recharge-guide a:hover {
+    text-decoration: underline;
+}
+
 .payment-pending {
     border-color: #e8e5ff;
     background: #fbfaff;

@@ -15,7 +15,9 @@ os.environ["AUTO_CREATE_TABLES"] = "true"
 os.environ["SECRET_KEY"] = "paypal-payment-test-secret"
 
 from app import (  # noqa: E402
+    APIKey,
     AgentDepositCommission,
+    PackagePurchase,
     Payment,
     Referral,
     ReferralReward,
@@ -158,16 +160,23 @@ class PayPalPaymentTests(unittest.TestCase):
 
     def test_task_board_filters_by_country_and_submit_route_enforces_target(self):
         self.user.country_code = "US"
+        self.user.selected_task_package_key = "whatsapp-earn"
+        db.session.add(PackagePurchase(
+            user_id=self.user_id,
+            package_key="whatsapp-earn",
+            package_name="Starter Task Pass",
+            amount=2000,
+        ))
         db.session.add_all([
             TaskOffer(
                 title="United States offer", task_type="other", description="A task for United States users.",
                 instructions="Complete this offer and provide proof.", package_key="whatsapp-earn",
-                target_country="US", reward_amount=450, budget_amount=900, status="active",
+                target_country="US", reward_amount=100, budget_amount=200, status="active",
             ),
             TaskOffer(
                 title="Kenya only offer", task_type="other", description="A task for Kenyan users only.",
                 instructions="Complete this offer and provide proof.", package_key="whatsapp-earn",
-                target_country="KE", reward_amount=450, budget_amount=900, status="active",
+                target_country="KE", reward_amount=100, budget_amount=200, status="active",
             ),
         ])
         db.session.commit()
@@ -175,7 +184,7 @@ class PayPalPaymentTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"United States offer", response.data)
         self.assertNotIn(b"Kenya only offer", response.data)
-        self.assertIn(b"USD 3.00", response.data)
+        self.assertIn(b"USD 0.67", response.data)
 
         kenya_offer = TaskOffer.query.filter_by(target_country="KE").one()
         response = self.client.post(
@@ -215,7 +224,14 @@ class PayPalPaymentTests(unittest.TestCase):
             "href": "https://www.sandbox.paypal.com/checkout/now?token=ORDER-TEST-1",
         }]}
         db.session.commit()
-        with patch("app.paypal_json_request") as paypal_request:
+        with patch("app.paypal_json_request", return_value={
+            "id": "ORDER-TEST-1",
+            "status": "CREATED",
+            "links": [{
+                "rel": "approve",
+                "href": "https://www.sandbox.paypal.com/checkout/now?token=ORDER-TEST-1",
+            }],
+        }) as paypal_request:
             response = self.client.post(
                 "/payments/paypal/order",
                 json={"amount": 10.00},
@@ -223,7 +239,9 @@ class PayPalPaymentTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json["payment_id"], payment.id)
-        paypal_request.assert_not_called()
+        paypal_request.assert_called_once_with(
+            "GET", "/v2/checkout/orders/ORDER-TEST-1"
+        )
 
     def test_usd_deposit_input_is_saved_as_kes_and_charged_in_usd(self):
         self.user.country_code = "US"
@@ -249,9 +267,16 @@ class PayPalPaymentTests(unittest.TestCase):
         agent = User("Referring Agent", "agent@example.test", "test-hash")
         db.session.add(agent)
         db.session.flush()
+        referral_code = APIKey(user_id=agent.id)
+        db.session.add(referral_code)
+        db.session.flush()
         db.session.add_all([
             UserRole(user_id=agent.id, role_name="agent"),
-            Referral(referrer_user_id=agent.id, referred_user_id=self.user_id),
+            Referral(
+                referrer_user_id=agent.id,
+                referred_user_id=self.user_id,
+                referral_code_id=referral_code.id,
+            ),
         ])
         db.session.commit()
         agent_id = agent.id
@@ -328,11 +353,16 @@ class PayPalPaymentTests(unittest.TestCase):
         self.assertEqual(db.session.get(Payment, payment.id).status, "paid")
         self.assertEqual(wallet_summary_for_user(self.user_id)["account_balance"], 1500)
 
-    def test_deposit_page_renders_paypal_method_and_conversion_preview(self):
-        response = self.client.get("/deposit")
+    def test_recharge_page_renders_paypal_method_and_conversion_preview(self):
+        response = self.client.get("/recharge")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"PayPal", response.data)
         self.assertIn(b"USD", response.data)
+
+    def test_legacy_deposit_url_redirects_to_recharge(self):
+        response = self.client.get("/deposit", follow_redirects=False)
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response.headers.get("Location"), "/recharge")
 
     def test_paypal_return_page_contains_confirmation_action(self):
         payment = self.create_pending_payment()

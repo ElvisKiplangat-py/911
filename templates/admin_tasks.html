@@ -3,7 +3,7 @@
 {% block title %}Task management · Control Center{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261022-whatsapp-view-earning') }}">
 {% endblock %}
 
 {% block page_title %}Task management{% endblock %}
@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">Administrator workspace</p>
             <h2>Publish and review tasks</h2>
-            <p>Choose a task pass bracket. Its payout is fixed automatically, and approved submissions credit that amount to the member’s wallet.</p>
+            <p>Offers run for five days from publication or reactivation. Regular tasks pay the selected pass’s fixed daily rate after manual approval, with one regular task reward per member per Nairobi day. WhatsApp status tasks pay {{ whatsapp_view_reward|money }} per manually verified view, limited by the funded budget, and require approved Agent access before withdrawal.</p>
         </div>
         <div class="hero-stat"><span>Waiting for review</span><strong>{{ counts.pending }}</strong></div>
     </div>
@@ -30,19 +30,29 @@
     <section class="task-admin-create">
         <div class="task-admin-heading">
             <div><p class="eyebrow">Task supply</p><h3>Publish a task</h3></div>
-            <p>Only publish rewards from a business budget already set aside for member payouts.</p>
+            <p>Only publish rewards from a business budget already set aside for member payouts. Each task listing closes after five days; pausing and reactivating starts a fresh five-day window.</p>
         </div>
         <form class="task-admin-form" action="{{ url_for('admin_tasks') }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label>Task title<input name="title" type="text" maxlength="120" minlength="4" required placeholder="For example, Visit our partner page"></label>
-            <label>Task type<select name="task_type" required>
-                {% for task_type, label in task_types.items() %}<option value="{{ task_type }}">{{ label }}</option>{% endfor %}
+            <label>Task type<select name="task_type" id="task-type" required>
+                {% for task_type, label in task_types.items() %}<option value="{{ task_type }}" data-reward="{{ whatsapp_view_reward if task_type == 'whatsapp_views' else packages['whatsapp-earn'].reward }}">{{ label }}</option>{% endfor %}
             </select></label>
+            <label>Who can see this task<select name="audience" required>
+                {% for audience, label in task_audiences.items() %}<option value="{{ audience }}">{{ label }}</option>{% endfor %}
+            </select><span>Only approved Agents can see and submit “Only Agents” tasks.</span></label>
             <label>Target package bracket<select name="package_key" id="task-package-bracket" required>
+                <optgroup label="Regular task passes">
                 {% for package_key, package in packages.items() %}
-                <option value="{{ package_key }}" data-reward="{{ package.reward }}">{{ package.name }} · KES {{ "{:,}".format(package.price) }} · KES {{ "{:,}".format(package.reward) }} per approved task</option>
+                <option value="{{ package_key }}" data-category="regular" data-reward="{{ package.reward }}">{{ package.name }} · KES {{ "{:,}".format(package.price) }} · KES {{ "{:,}".format(package.reward) }} per approved task per day</option>
                 {% endfor %}
-            </select><span>Only members who bought this pass can submit the task.</span></label>
+                </optgroup>
+                <optgroup label="WhatsApp Earn tiers">
+                {% for package_key, package in whatsapp_packages.items() %}
+                <option value="{{ package_key }}" data-category="whatsapp" data-reward="{{ whatsapp_view_reward }}">{{ package.name }} · KES {{ "{:,}".format(package.price) }} · KES {{ "{:,}".format(whatsapp_view_reward) }} per verified view</option>
+                {% endfor %}
+                </optgroup>
+            </select><span>Regular tasks need the matching pass or All-Inclusive. WhatsApp campaigns need that WhatsApp tier or All-Inclusive.</span></label>
             <div class="task-admin-country-field">
                 <label for="task-country-target">Available in</label>
                 <input id="task-country-search" class="country-search" type="search" placeholder="Search by country name or code" aria-label="Search countries by name or code" aria-controls="task-country-target" autocomplete="off">
@@ -52,11 +62,12 @@
                 </select>
                 <span>Members in other countries will not see this task.</span>
             </div>
-            <label>Reward per approved member<output id="task-reward-preview" aria-live="polite">KES {{ "{:,}".format(packages['whatsapp-earn'].reward) }}</output><span>This fixed rate is set by the selected bracket.</span></label>
-            <label>Total funded task budget (KES)<input name="budget_amount" id="task-budget-amount" type="number" min="{{ packages['whatsapp-earn'].reward }}" max="10000000" step="1" required><span>Must cover at least one reward; it limits how many approvals can be issued.</span></label>
+            <label>Reward rate<output id="task-reward-preview" aria-live="polite">KES {{ "{:,}".format(packages['whatsapp-earn'].reward) }} per approved task per day</output><span>Regular tasks are capped at one approved reward per member per Nairobi day. WhatsApp status tasks are fixed at KES {{ "{:,}".format(whatsapp_view_reward) }} per verified view.</span></label>
+            <label>Total funded task budget (KES)<input name="budget_amount" id="task-budget-amount" type="number" min="{{ whatsapp_view_reward }}" max="10000000" step="1" required><span>Must cover at least one reward or one verified WhatsApp view; it limits how many approvals can be issued.</span></label>
             <label class="task-admin-wide">Short description<textarea name="description" minlength="20" maxlength="3000" rows="3" required placeholder="Explain the task and any requirements."></textarea></label>
             <label class="task-admin-wide">Completion instructions<textarea name="instructions" minlength="10" maxlength="3000" rows="3" required placeholder="Tell members exactly what to do and what proof to submit."></textarea></label>
-            <label class="task-admin-wide">Task link (optional)<input name="destination_url" type="url" maxlength="500" placeholder="https://example.com/partner-page"><span>Use a trusted HTTP or HTTPS destination.</span></label>
+            <label class="task-admin-wide">Task link / company profile<input name="destination_url" type="url" maxlength="500" placeholder="https://example.com/partner-page"><span>Use a trusted HTTP or HTTPS destination. Required for WhatsApp status tasks.</span></label>
+            <label class="task-admin-wide">WhatsApp campaign image URL<input name="promo_image_url" type="url" maxlength="500" placeholder="https://example.com/company-profile-image.jpg"><span>Public HTTPS image shown to members to post on WhatsApp. Required for WhatsApp status tasks.</span></label>
             <div class="task-admin-submit"><button class="button-primary" type="submit">Publish task</button><span>Submissions are reviewed manually before wallet credit.</span></div>
         </form>
     </section>
@@ -68,16 +79,19 @@
             {% for task in tasks %}
             {% set capacity = task_capacities[task.id] %}
             <article class="task-admin-offer">
-                <div class="task-offer-meta"><span>{{ packages[task.package_key].name }} · {{ task_types.get(task.task_type, 'Task') }} · {{ 'All countries' if task.target_country == 'ALL' else dict(countries).get(task.target_country, task.target_country) }}</span><span class="loan-status {{ 'approved' if task.status == 'active' else 'declined' }}">{{ task.status|title }}</span></div>
+                <div class="task-offer-meta"><span>{{ task_package_catalog.get(task.package_key, {}).get('name', 'Package') }} · {{ task_types.get(task.task_type, 'Task') }} · {{ task_audiences.get(task.audience, 'Everyone') }} · {{ 'All countries' if task.target_country == 'ALL' else dict(countries).get(task.target_country, task.target_country) }}</span><span class="loan-status {{ 'approved' if task.status == 'active' else 'declined' }}">{{ task.status|title }}</span></div>
                 <h4>{{ task.title }}</h4>
                 <p>{{ task.description }}</p>
+                {% if task.task_type != 'whatsapp_views' %}<span class="task-listing-deadline">A member can receive one approved regular task reward per Nairobi day.</span>{% endif %}
+                <span class="task-listing-deadline">{% if task_offer_availability[task.id] %}Member listing ends {{ task_offer_deadlines[task.id]|strftime('%d %b %Y, %H:%M') }} EAT{% elif task.status == 'active' %}Five-day listing ended · pause and reactivate to publish another five-day window{% else %}Paused{% endif %}</span>
                 <div class="task-budget-stats">
-                    <div><span>Reward</span><strong>KES {{ "{:,}".format(task.reward_amount) }}</strong></div>
+                    <div><span>{{ 'Rate per verified view' if task.task_type == 'whatsapp_views' else 'Reward per day' }}</span><strong>KES {{ "{:,}".format(task_offer_reward_amounts[task.id]) }}{{ ' / view' if task.task_type == 'whatsapp_views' else '' }}</strong></div>
                     <div><span>Budget</span><strong>KES {{ "{:,}".format(capacity.budget) }}</strong></div>
                     <div><span>Reserved payout</span><strong>KES {{ "{:,}".format(capacity.spent) }}</strong></div>
                     <div><span>Budget remaining</span><strong>KES {{ "{:,}".format(capacity.remaining_budget) }}</strong></div>
-                    <div><span>Slots remaining</span><strong>{{ capacity.remaining }}</strong></div>
+                    <div><span>{{ 'Funded views remaining' if task.task_type == 'whatsapp_views' else 'Slots remaining' }}</span><strong>{{ capacity.remaining }}</strong></div>
                 </div>
+                {% if task.promo_image_url %}<a href="{{ task.promo_image_url }}" target="_blank" rel="noopener noreferrer">View campaign image</a>{% endif %}
                 <form action="{{ url_for('update_task_offer_status', task_id=task.id) }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="status" value="{{ 'paused' if task.status == 'active' else 'active' }}">
@@ -108,13 +122,21 @@
                 </div>
                 <div class="task-submitter-details"><strong>{{ submission.submitter.full_name }}</strong><a href="mailto:{{ submission.submitter.email }}">{{ submission.submitter.email }}</a><span>{{ dict(countries).get(submission.submitter.country_code, 'Country not selected') }}</span><span>Submitted {{ submission.submitted_at|strftime('%d %b %Y, %H:%M') }} EAT</span></div>
                 <div class="task-proof-copy"><strong>Completion details / proof</strong><p>{{ submission.proof }}</p></div>
+                {% if submission.proof_url %}<p><a href="{{ submission.proof_url }}" target="_blank" rel="noopener noreferrer">Open submitted view-count evidence ↗</a></p>{% endif %}
+                {% if submission.task.task_type == 'whatsapp_views' %}
+                <div class="task-submit-views"><strong>Claimed views</strong><span>{{ submission.claimed_view_count or 0 }} · KES {{ "{:,}".format((submission.claimed_view_count or 0) * whatsapp_view_reward) }} claimed</span>{% if submission.verified_view_count %}<span>Verified: {{ submission.verified_view_count }} views · KES {{ "{:,}".format(submission.verified_view_count * whatsapp_view_reward) }} credited</span>{% endif %}</div>
+                {% endif %}
                 {% if submission.status == 'pending' %}
                 <form class="task-review-form" action="{{ url_for('review_task_submission', submission_id=submission.id) }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <label for="task-review-note-{{ submission.id }}">Review note <span>(required for declines)</span></label>
                     <textarea id="task-review-note-{{ submission.id }}" name="review_note" rows="2" maxlength="500" placeholder="Explain the decision or decline reason"></textarea>
+                    {% if submission.task.task_type == 'whatsapp_views' %}
+                    <label for="task-verified-views-{{ submission.id }}">Verified WhatsApp status views <span>Enter the count you checked in the submitted evidence; maximum {{ submission.claimed_view_count or 0 }}.</span></label>
+                    <input id="task-verified-views-{{ submission.id }}" name="verified_view_count" type="number" min="1" max="{{ submission.claimed_view_count or 0 }}" step="1">
+                    {% endif %}
                     <div class="loan-review-actions">
-                        <button type="submit" name="decision" value="approved" class="loan-approve-button">Approve · credit KES {{ "{:,}".format(submission.reward_amount) }}</button>
+                        <button type="submit" name="decision" value="approved" class="loan-approve-button">{% if submission.task.task_type == 'whatsapp_views' %}Approve verified views · KES {{ "{:,}".format(whatsapp_view_reward) }} each{% else %}Approve · credit KES {{ "{:,}".format(task_offer_reward_amounts[submission.task.id]) }} daily reward{% endif %}</button>
                         <button type="submit" name="decision" value="declined" class="loan-decline-button">Decline submission</button>
                     </div>
                 </form>
@@ -135,23 +157,46 @@
 <script>
 (() => {
     const bracket = document.getElementById('task-package-bracket');
+    const taskType = document.getElementById('task-type');
     const rewardPreview = document.getElementById('task-reward-preview');
     const budget = document.getElementById('task-budget-amount');
-    if (!bracket || !rewardPreview || !budget) return;
+    if (!bracket || !taskType || !rewardPreview || !budget) return;
 
     const formatter = new Intl.NumberFormat('en-KE');
     const updateReward = () => {
-        const reward = Number(bracket.selectedOptions[0]?.dataset.reward || 0);
-        rewardPreview.value = `KES ${formatter.format(reward)}`;
+        const isWhatsApp = taskType.value === 'whatsapp_views';
+        const category = isWhatsApp ? 'whatsapp' : 'regular';
+        const availableOptions = [...bracket.options].filter((option) => option.dataset.category === category);
+        [...bracket.options].forEach((option) => {
+            option.hidden = option.dataset.category !== category;
+            option.disabled = option.dataset.category !== category;
+        });
+        if (!availableOptions.includes(bracket.selectedOptions[0])) {
+            bracket.value = availableOptions[0]?.value || '';
+        }
+        const reward = isWhatsApp
+            ? Number(taskType.selectedOptions[0]?.dataset.reward || 0)
+            : Number(bracket.selectedOptions[0]?.dataset.reward || 0);
+        const unit = isWhatsApp ? 'per verified view' : 'per approved task per day';
+        rewardPreview.textContent = `KES ${formatter.format(reward)} ${unit}`;
+        rewardPreview.value = rewardPreview.textContent;
         budget.min = String(reward);
     };
     bracket.addEventListener('change', updateReward);
+    taskType.addEventListener('change', updateReward);
     updateReward();
 })();
 
 document.querySelectorAll('.task-review-form').forEach((form) => {
     const note = form.querySelector('[name="review_note"]');
+    const verifiedViews = form.querySelector('[name="verified_view_count"]');
     form.addEventListener('submit', (event) => {
+        if (event.submitter?.value === 'approved' && verifiedViews && !verifiedViews.value) {
+            event.preventDefault();
+            verifiedViews.setCustomValidity('Enter the view count you verified.');
+            verifiedViews.reportValidity();
+            return;
+        }
         if (event.submitter?.value === 'declined' && note.value.trim().length < 10) {
             event.preventDefault();
             note.setCustomValidity('Add a decline reason of at least 10 characters.');
@@ -159,6 +204,7 @@ document.querySelectorAll('.task-review-form').forEach((form) => {
         }
     });
     note.addEventListener('input', () => note.setCustomValidity(''));
+    verifiedViews?.addEventListener('input', () => verifiedViews.setCustomValidity(''));
 });
 </script>
 {% endblock %}

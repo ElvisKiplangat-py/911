@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#ffffff">
-    <title>Deposit successful · Sky View Agency</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261015-business-logo-v2') }}">
+    <title>Wallet recharge confirmed · Sky View Agency</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261023-whatsapp-recharge-resume') }}">
     <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body class="payment-success-body">
@@ -26,9 +26,9 @@
                 </svg>
             </div>
 
-            <h1 id="success-title">Deposit successful</h1>
+            <h1 id="success-title">Wallet recharge confirmed</h1>
             <p class="success-summary">
-                We’ve received your deposit of
+                We’ve received your wallet recharge of
                 <strong>{{ payment.amount|money }}</strong>.
                 Your wallet activity has been updated.
             </p>
@@ -59,8 +59,14 @@
             </dl>
 
             <div class="success-actions">
+                {% if resume_all_inclusive %}
+                <a class="success-primary" href="{{ url_for('all_inclusive', resume_purchase='1') }}">Continue to All-Inclusive purchase</a>
+                {% endif %}
+                {% if resume_whatsapp_package %}
+                <a class="success-primary" href="{{ url_for('whatsapp_earn', resume_package=resume_whatsapp_package_key, _anchor='whatsapp-' ~ resume_whatsapp_package_key) }}">Continue to buy {{ resume_whatsapp_package.name }}</a>
+                {% endif %}
                 <a class="success-primary" href="{{ url_for('dashboard') }}">Back to wallet</a>
-                <a class="success-secondary" href="{{ url_for('deposit') }}">Make another deposit</a>
+                <a class="success-secondary" href="{{ url_for('recharge') }}">Recharge wallet again</a>
             </div>
 
             <p class="success-footnote">
