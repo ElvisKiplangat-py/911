@@ -284,8 +284,10 @@ app.config["COMPANY_REGISTRATION_NUMBER"] = env_first("COMPANY_REGISTRATION_NUMB
 app.config["COMPANY_ADDRESS"] = env_first("COMPANY_ADDRESS", default="P.O BOX 10-20200")
 app.config["SUPPORT_EMAIL"] = env_first(
     "SUPPORT_EMAIL",
-    default="mymail9115@proton.me",
+    default="" if is_production else "mymail9115@proton.me",
 )
+if is_production and not app.config["SUPPORT_EMAIL"]:
+    raise RuntimeError("Set SUPPORT_EMAIL to the public support mailbox before starting production.")
 app.config["SUPPORT_PHONE"] = env_first("SUPPORT_PHONE", default="Contact Referee for support")
 app.config["SUPPORT_HOURS"] = env_first("SUPPORT_HOURS", default="Monday to Friday, 9:00 AM - 5:00 PM")
 app.config["POLICY_LAST_UPDATED"] = env_first("POLICY_LAST_UPDATED", default="July 8, 2026")

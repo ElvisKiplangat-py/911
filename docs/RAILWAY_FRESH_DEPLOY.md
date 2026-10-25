@@ -17,6 +17,7 @@ SECRET_KEY=<unique random value, at least 32 characters>
 DATABASE_URL=<Postgres service's private DATABASE_URL reference>
 RATELIMIT_STORAGE_URI=<Redis service's private REDIS_URL reference>
 ADMIN_EMAILS=importmailandchill@gmail.com
+SUPPORT_EMAIL=<monitored public support mailbox>
 AUTO_CREATE_TABLES=true
 ```
 
@@ -45,7 +46,7 @@ RESEND_API_KEY=<Resend API key>
 RESEND_FROM_EMAIL=<verified sender address>
 ```
 
-Set `SUPPORT_EMAIL` after the new support mailbox is working. The current code fallback is still the previous Proton address. Set `ADMIN_NOTIFICATION_EMAIL` separately if admin alerts should go to a different inbox.
+Set `SUPPORT_EMAIL` to the monitored public support mailbox before the production service starts. Production startup stops if this is missing, so the previous personal address is never exposed by the live site. Set `ADMIN_NOTIFICATION_EMAIL` separately if admin alerts should go to a different inbox.
 
 Register `importmailandchill@gmail.com` through the site after the first deployment. The configured address receives the admin role during account creation. Confirm its email, then sign in at `/control-center` and complete authenticator setup. Do not change `SECRET_KEY` after enrolling the authenticator.
 
