@@ -34,8 +34,6 @@
             <li>Submit the view count and a link to your screenshot. Admin verifies it; accepted views are paid at {{ whatsapp_view_reward|money }} each, up to the remaining task budget.</li>
         </ol>
         <div class="referral-earning-note">
-            <strong>Before withdrawing</strong>
-            <span>WhatsApp campaign earnings require approved Agent access. All-Inclusive covers the {{ agent_program_fee|money }} Agent Program fee, but you still need to apply and be approved. Your package’s confirmed wallet-recharge requirement also applies; installments are allowed. Members outside Kenya may request a manual fee waiver when they do not have All-Inclusive.</span>
             <a class="task-select-link" href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>
         </div>
     </section>
@@ -47,11 +45,10 @@
             <span>{{ package.posts_per_week }} posts per week{% if package.posts_per_day %} · max {{ package.posts_per_day }} per day{% endif %}</span>
             <h3>{{ package.name }}</h3>
             <strong>{{ package.price|money }}</strong>
-            <p>{{ package.summary }} Campaigns are manually reviewed and limited to funded task budgets.</p>
+            <p>{{ package.summary }} Campaigns are reviewed and limited to funded task budgets.</p>
             <ul>
                 <li>Earn {{ whatsapp_view_reward|money }} per verified view</li>
                 <li>Submit view-count evidence for manual review</li>
-                <li>Approved Agent access is required before WhatsApp earnings can be withdrawn</li>
             </ul>
             {% if active %}
             <button type="button" class="select-package package-owned-button" disabled>{{ 'Included in All-Inclusive' if all_inclusive_purchase else 'Active package' }}</button>
@@ -138,7 +135,7 @@
         {% else %}
         <div class="task-empty-state"><span aria-hidden="true">✓</span><strong>{% if not active_package_keys %}WhatsApp campaigns are locked{% else %}No campaigns are available right now{% endif %}</strong><p>{% if not active_package_keys %}Purchase a WhatsApp tier or All-Inclusive to unlock published campaigns. You can browse the package options above.{% else %}New campaigns will appear here when the team publishes them for your country and package.{% endif %}</p></div>
         {% endif %}
-        <div class="task-board-note">Every claim is manually reviewed. Approved views pay {{ whatsapp_view_reward|money }} each, limited by the remaining funded campaign budget. WhatsApp rewards require Agent Program approval before withdrawal, plus any applicable post-purchase wallet recharge requirement.</div>
+        <div class="task-board-note">Every claim is reviewed. Approved views pay {{ whatsapp_view_reward|money }} each, limited by the remaining funded campaign budget.</div>
     </section>
 </section>
 {% endblock %}
