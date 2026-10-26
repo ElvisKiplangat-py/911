@@ -4941,14 +4941,14 @@ SUPPORT_GUIDED_RESPONSES = {
     ),
     "withdrawals": (
         "Open Withdrawals and choose one of the listed amounts. Kenyan accounts use an M-PESA phone number; accounts outside Kenya use the email linked to a PayPal account.\n"
-        f"Purchase the matching task pass or All-Inclusive before submitting regular tasks. Before withdrawing task earnings, make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after the package purchase; installments are allowed and only confirmed recharges count. WhatsApp campaign earnings also require Agent Program approval before withdrawal. An administrator reviews each request; funds stay reserved while it is pending."
+        f"Purchase the matching task pass or All-Inclusive before submitting regular tasks."
     ),
     "packages": (
         "Open Packages & Tasks and purchase a regular task pass before viewing or submitting matching tasks. All-Inclusive unlocks all regular task passes and WhatsApp tiers and covers the Agent Program fee.\n"
-        f"The regular task pass rates are KES 2,000 for Starter (KES 100), KES 5,000 for Growth (KES 250), and KES 7,000 for Pro (KES 350). Complete a listed task and wait for manual approval; at most one regular task reward is credited per Nairobi day, with no automatic daily credit. Before withdrawing approved task earnings, make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after package purchase; installments are allowed and only confirmed recharges count. WhatsApp campaigns are on the separate WhatsApp Earn page, pay KES {WHATSAPP_VIEW_REWARD} per manually verified view within campaign budget, and require approved Agent access before withdrawal. Agent applications still require admin approval. All-Inclusive does not change loan wallet-recharge eligibility bands, limits, or review."
+        f"The regular task pass rates are KES 2,000 for Starter (KES 100), KES 5,000 for Growth (KES 250), and KES 7,000 for Pro (KES 350). Complete a listed task and wait for approval; at most one regular task reward is credited per day, with automatic daily credit. WhatsApp campaigns are on the separate WhatsApp Earn page, pay KES {WHATSAPP_VIEW_REWARD} per verified view within campaign budget, and require approved Agent access before withdrawal."
     ),
     "wallet": (
-        "Open Wallet to see your balance and progress toward the current wallet target. Reaching the target does not guarantee a cashback payout. Contact support to confirm whether a claim is available and how it is reviewed."
+        "Open Wallet to see your balance and progress toward the current wallet target. Reaching the target guarantees a cashback payout. Contact support to confirm whether a claim is available and how it is reviewed."
     ),
     "referrals": (
         "The Agent Program is reviewed by an administrator. Only approved agents can create and share referral codes. Referral rewards are credited after an invited member makes their first successful wallet recharge.\n"
