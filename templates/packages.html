@@ -40,8 +40,7 @@
 
     <section class="task-earning-explainer" aria-labelledby="task-earning-title">
         <div>
-            <p class="eyebrow">How you earn</p>
-        </div>
+            <p class="eyebrow" id="task-earning-title">How you earn</p>
             <a class="task-select-link" href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>
         </div>
     </section>
@@ -352,7 +351,6 @@
                 ? (form.dataset.voucherPriceLabel || 'the discounted price')
                 : (form.dataset.packagePriceLabel || 'the listed price');
             const voucherNote = usingVoucher ? ` Today's voucher saves ${form.dataset.voucherDiscountLabel || ''}.` : '';
-            const walletActivationTargetLabel = form.dataset.walletActivationTargetLabel || 'KES 2,200 in confirmed wallet recharges';
             const walletBalance = Number(form.dataset.walletBalance || 0);
             const insufficientFunds = walletBalance < price - discount;
             confirmButton.textContent = insufficientFunds ? 'Continue to recharge' : 'Confirm and purchase';
