@@ -12,7 +12,7 @@
         <div>
             <p class="eyebrow">One package · full program access</p>
             <h2>All-Inclusive access</h2>
-            <p>One purchase unlocks every regular task pass and every WhatsApp Earn tier, and covers the Agent Program fee. Agent access still requires an application and admin approval. Loan eligibility and the existing amount limits do not change.</p>
+            <p>One purchase unlocks every regular task pass and every WhatsApp Earn tier, and covers the Agent Program fee.</p>
         </div>
         <div class="package-wallet-balance">
             <span>Price</span>
@@ -35,7 +35,7 @@
             <ul>
                 <li>All three regular task packages and their matching tasks</li>
                 <li>Dominance, Compliance, and Quantum WhatsApp tiers</li>
-                <li>{{ agent_program_fee|money }} Agent Program fee covered for unpaid applications; previously paid fees are not refunded</li>
+                <li>{{ agent_program_fee|money }} Agent Program fee covered for unpaid applications.</li>
                 <li>Loans remain subject to existing recharge bands, limits, and admin review</li>
             </ul>
             {% if resume_all_inclusive %}
@@ -72,10 +72,9 @@
     <section class="task-earning-explainer" aria-labelledby="included-services-title">
         <div><p class="eyebrow">What it unlocks</p><h3 id="included-services-title">All services, with their normal rules</h3></div>
         <ul>
-            <li><strong>Regular tasks:</strong> submit work from any package bracket. One approved regular task per Nairobi day earns the chosen pass’s fixed daily reward: KES 100, 250, or 350. Work is manually reviewed; there is no automatic daily credit.</li>
-            <li><strong>WhatsApp Earn:</strong> access campaigns across all tiers. Verified views pay KES 100 each up to each campaign’s remaining funded budget. Agent approval is required before withdrawing these earnings.</li>
+            <li><strong>Regular tasks:</strong> submit work from any package bracket. One approved regular task per day earns the chosen pass’s fixed daily reward: KES 100, 250, or 350. Work is reviewed and automatically credited.</li>
+            <li><strong>WhatsApp Earn:</strong> access campaigns across all tiers. Verified views pay KES 100 each up to each campaign’s remaining funded budget.</li>
             <li><strong>Agent Program:</strong> the {{ agent_program_fee|money }} fee is covered. Submit an application; All-Inclusive does not automatically grant Agent privileges.</li>
-            <li><strong>Withdrawals:</strong> after purchase, complete successful wallet recharges totaling {{ task_withdrawal_wallet_activation_target|money }}. Installments are allowed; earlier recharges do not count.</li>
             <li><strong>Loans:</strong> All-Inclusive does not remove the existing wallet-recharge eligibility bands or review. Current bands cap requests at KES 15,500, KES 20,000, or KES 30,000 based on qualifying wallet recharges and available balance.</li>
         </ul>
     </section>
