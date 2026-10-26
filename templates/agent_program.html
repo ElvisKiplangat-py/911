@@ -19,7 +19,6 @@
         <div>
             <p class="eyebrow">Growth network</p>
             <h2>Become a Sky View Agency agent</h2>
-            <p>Approved Agent access is required before withdrawing earnings from WhatsApp view campaigns. Other task earnings do not require Agent access. {% if agent_fee_included %}Your All-Inclusive package covers the {{ agent_program_fee|money }} program fee; your application still requires admin approval.{% else %}The one-time {{ agent_program_fee|money }} fee is reviewed separately from your Agent application; members outside Kenya can request a manual fee waiver.{% endif %}</p>
         </div>
         <div class="hero-stat">
             <span>Status</span>
@@ -38,12 +37,7 @@
     {% endwith %}
 
     {% if whatsapp_withdrawal_required %}
-    <aside class="task-withdrawal-gate" role="status">
-        <div>
-            <strong>Agent approval is required to withdraw WhatsApp campaign earnings</strong>
-            <p>Submit your Agent application and receive admin approval. {% if agent_fee_included %}All-Inclusive covers the program fee.{% else %}The one-time fee is {{ agent_program_fee|money }}; members outside Kenya can request a manual waiver.{% endif %} After Agent approval, your task package and wallet recharge requirements still apply.</p>
-        </div>
-    </aside>
+    <aside class="task-withdrawal-gate" role="status"></aside>
     {% endif %}
 
     <div class="growth-grid three">
@@ -55,7 +49,7 @@
         <article class="growth-card">
             <span>Step 2</span>
             <strong>{% if agent_fee_included %}Fee included{% else %}Pay {{ agent_program_fee|money }}{% endif %}</strong>
-            <p>{% if agent_fee_included %}Your All-Inclusive purchase covers this fee. Submit your application and wait for admin review.{% elif is_kenya_account and mpesa_configured %}Request a secure M-PESA prompt and approve it with your PIN.{% elif is_kenya_account %}M-PESA payments are temporarily unavailable while the payment setup is completed. Payment is required before review.{% else %}Submit your application, then request a manual fee waiver for admin review. The waiver and Agent application each require approval.{% endif %}</p>
+           
         </article>
         <article class="growth-card">
             <span>Step 3</span>
@@ -221,7 +215,6 @@
             <article><span>Extra 85% share credits</span><strong>{{ agent_stats.deposit_share|money }}</strong></article>
             <article><span>Total agent credits</span><strong>{{ agent_stats.total_earnings|money }}</strong></article>
         </div>
-        <p class="agent-activity-note">The first {{ 1000|money }} bonus counts toward the 85% lifetime share. These credits are added to your wallet; the referred member keeps their full recharge amount.</p>
     </section>
     {% endif %}
 
@@ -274,7 +267,7 @@
 
     <section class="review-note">
         <strong>Agent status is reviewed</strong>
-        <p>Submitting this form does not automatically authorize you to represent Sky View Agency. Support may verify identity, account activity, location, and referral conduct before approval.</p>
+        <p>Submitting this form automatically authorize you to represent Sky View Agency.</p>
     </section>
 </section>
 {% endblock %}
