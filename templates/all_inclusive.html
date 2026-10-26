@@ -17,7 +17,7 @@
         <div class="package-wallet-balance">
             <span>Price</span>
             <strong>{{ package.price|money }}</strong>
-            <small>Available wallet funds: {{ wallet.pass_purchase_balance|money }}. The purchase does not count as a wallet recharge.</small>
+            <small>Available wallet funds: {{ wallet.pass_purchase_balance|money }}.</small>
             <a href="{{ url_for('recharge', resume_all_inclusive='1') }}">Grow wallet</a>
         </div>
     </div>
@@ -74,7 +74,7 @@
         <ul>
             <li><strong>Regular tasks:</strong> submit work from any package bracket. One approved regular task per day earns the chosen pass’s fixed daily reward: KES 100, 250, or 350. Work is reviewed and automatically credited.</li>
             <li><strong>WhatsApp Earn:</strong> access campaigns across all tiers. Verified views pay KES 100 each up to each campaign’s remaining funded budget.</li>
-            <li><strong>Agent Program:</strong> the {{ agent_program_fee|money }} fee is covered. Submit an application; All-Inclusive does not automatically grant Agent privileges.</li>
+            <li><strong>Agent Program:</strong> the {{ agent_program_fee|money }} fee is covered. Submit an application.</li>
             <li><strong>Loans:</strong> All-Inclusive does not remove the existing wallet-recharge eligibility bands or review. Current bands cap requests at KES 15,500, KES 20,000, or KES 30,000 based on qualifying wallet recharges and available balance.</li>
         </ul>
     </section>
