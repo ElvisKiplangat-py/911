@@ -3424,7 +3424,6 @@ def dashboard():
         "pending": "Pending",
         "processing": "Processing",
         "paid": "Withdrawn successfully",
-        "declined": "Rejected",
     }
     withdrawal_activity = []
     for withdrawal in recent_withdrawals:
