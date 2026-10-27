@@ -56,7 +56,6 @@ const withdrawalTimes = [
 ];
     const withdrawalSampleStatuses = [
         { value: 'pending', label: 'Pending' },
-        { value: 'declined', label: 'Rejected' },
         { value: 'processing', label: 'Processing' },
         { value: 'paid', label: 'Withdrawn successfully' }
     ];
