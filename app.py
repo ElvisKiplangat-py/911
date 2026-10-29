@@ -251,7 +251,7 @@ if (
     raise RuntimeError("Production MPESA_CALLBACK_URL must use HTTPS.")
 app.config["MPESA_REQUEST_TIMEOUT"] = env_int("MPESA_REQUEST_TIMEOUT", default=20)
 app.config["MPESA_MAX_RETRIES"] = max(1, env_int("MPESA_MAX_RETRIES", default=3))
-app.config["PAYPAL_ENV"] = env_first("PAYPAL_ENV", default="sandbox").lower()
+app.config["PAYPAL_ENV"] = env_first("PAYPAL_ENV", default="live").lower()
 app.config["PAYPAL_CLIENT_ID"] = env_first("PAYPAL_CLIENT_ID")
 app.config["PAYPAL_CLIENT_SECRET"] = env_first("PAYPAL_CLIENT_SECRET")
 app.config["PAYPAL_WEBHOOK_ID"] = env_first("PAYPAL_WEBHOOK_ID")
