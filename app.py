@@ -5375,7 +5375,8 @@ def passport():
         or 0
     )
     total_earnings = (
-        task_earnings
+        loans_granted_total
+        + task_earnings
         + referral_reward_balance(current_user.id)
         + agent_deposit_commission_balance(current_user.id)
     )
