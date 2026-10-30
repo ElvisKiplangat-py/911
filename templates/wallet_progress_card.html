@@ -1,16 +1,19 @@
-<section class="wallet-progress-card wallet-progress-card--page-art" aria-label="Wallet recharge progress">
+<section class="wallet-progress-card wallet-progress-card--page-art" aria-label="Confirmed wallet activity">
     <div class="wallet-progress-heading">
         <div>
             <span>Confirmed wallet recharges</span>
             <strong>{{ wallet.deposit_balance|money }}</strong>
         </div>
-        <span class="balance-icon" aria-hidden="true">↗</span>
     </div>
-    <div class="meter-track" role="progressbar" aria-label="Wallet recharge target progress" aria-valuemin="0" aria-valuemax="{{ wallet.deposit_required }}" aria-valuenow="{{ [wallet.deposit_balance, wallet.deposit_required]|min }}">
-        <span style="width: {{ wallet.progress }}%;"></span>
-    </div>
-    <div class="wallet-progress-labels">
-        <span>Current balance</span>
-        <strong>{{ wallet.deposit_required|money }} target</strong>
+    <div class="wallet-confirmed-packages">
+        <div class="wallet-confirmed-packages-heading">
+            <span>Confirmed packages</span>
+            <strong>{{ confirmed_packages|length }}</strong>
+        </div>
+        {% if confirmed_packages %}
+        <p title="{% for purchase in confirmed_packages %}{{ purchase.package_name }}{% if not loop.last %}, {% endif %}{% endfor %}">{% for purchase in confirmed_packages %}{{ purchase.package_name }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+        {% else %}
+        <p>No confirmed packages yet</p>
+        {% endif %}
     </div>
 </section>

@@ -3,7 +3,7 @@
 {% block title %}Recharge Wallet{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261031-wallet-progress-top') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261031-confirmed-packages') }}">
 {% endblock %}
 
 {% block page_title %}Recharge Wallet{% endblock %}
@@ -20,7 +20,7 @@
         <div>
             <p class="eyebrow">Grow your wallet</p>
             <h2>Recharge your wallet</h2>
-            <p>A recharge is a payment you choose to add funds to your wallet. {% if resume_all_inclusive %}You’re funding an All-Inclusive purchase, so the amount starts at the full package price.{% elif resume_whatsapp_package %}You’re funding the WhatsApp {{ resume_whatsapp_package.name }} package, so the amount starts at its full listed price.{% elif resume_task_package %}You’re funding the {{ resume_task_package.name }} task pass, so the amount starts at its full listed price.{% elif resume_investment_package %}You’re funding the {{ resume_investment_package.name }} investment, so the amount starts at its full listed price.{% elif wallet.amount_needed > 0 %}The suggested amount is {{ suggested_deposit_display|money }} toward the current {{ wallet.deposit_required|money }} progress target.{% else %}Your current progress target has been reached; the suggested amount is only a starting amount if you choose to add more funds.{% endif %} A recharge is credited to your wallet after the payment provider confirms it.</p>
+            <p>A recharge adds funds to your wallet after the payment provider confirms it. If you opened this page to fund a package, its full price is prefilled as a starting amount and you can edit it before paying.</p>
             {% if current_country_code != 'KE' or mpesa_configured %}<p>{% if current_country_code == 'KE' %}Choose card or M-PESA. Wallet records are stored in KES.{% else %}Choose card or PayPal to recharge in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>{% endif %}
         </div>
         <div class="payment-method-badge" data-payment-method="">

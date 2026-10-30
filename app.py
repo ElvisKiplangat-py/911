@@ -4113,6 +4113,9 @@ def deposit():
             failure_notice = True
 
     wallet = wallet_summary_for_user(current_user.id)
+    confirmed_packages = PackagePurchase.query.filter_by(user_id=current_user.id).order_by(
+        PackagePurchase.created_at.desc(), PackagePurchase.id.desc()
+    ).all()
     suggested_deposit_amount = max(
         MINIMUM_WALLET_DEPOSIT,
         wallet["amount_needed"] if wallet["amount_needed"] > 0 else MINIMUM_WALLET_DEPOSIT,
@@ -4150,6 +4153,7 @@ def deposit():
     return render_template(
         "deposit.html",
         wallet=wallet,
+        confirmed_packages=confirmed_packages,
         pending_payment=payment_attempt,
         failure_notice=failure_notice,
         minimum_deposit=MINIMUM_WALLET_DEPOSIT,
