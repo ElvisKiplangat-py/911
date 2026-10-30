@@ -63,6 +63,12 @@
                                 <span>Referral Rewards</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="{{ url_for('agent_earnings') }}" class="nav-link {{ 'active' if request.endpoint == 'agent_earnings' else '' }}">
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 5-6"/><path d="M16 7h3v3"/></svg></span>
+                                <span>Agent Earnings</span>
+                            </a>
+                        </li>
                         {% endif %}
                         <li>
                             <a href="{{ url_for('packages') }}" class="nav-link {{ 'active' if request.endpoint in ['packages', 'tasks'] else '' }}">

@@ -12,12 +12,12 @@
         <div>
             <p class="eyebrow">WEEKLY AGENT EARNINGS · EAT (NAIROBI)</p>
             <h2>Agent earnings</h2>
-            <p>First-recharge referral bonuses and 85% recharge-share credits recorded during the selected week.</p>
+            <p>First-recharge bonuses and 85% shares of qualifying referred-client wallet spending recorded during the selected week.</p>
         </div>
         <div class="hero-stat agent-earnings-total">
-            <span>Total credited this week</span>
+            <span>Total recorded this week</span>
             <strong>KES {{ "{:,}".format(total_earned) }}</strong>
-            <span>KES {{ "{:,}".format(initial_bonus_total) }} bonuses · KES {{ "{:,}".format(deposit_share_total) }} recharge share</span>
+            <span>KES {{ "{:,}".format(initial_bonus_total) }} bonuses · KES {{ "{:,}".format(deposit_share_total) }} spend share</span>
         </div>
     </div>
 
@@ -46,7 +46,7 @@
                         <th scope="col">First-recharge bonuses</th>
                         <th scope="col">Bonus credits</th>
                         <th scope="col">Recharge transactions</th>
-                        <th scope="col">85% recharge share</th>
+                        <th scope="col">85% wallet-spend share</th>
                         <th scope="col">Total earnings</th>
                     </tr>
                 </thead>
@@ -63,7 +63,7 @@
                     </tr>
                     {% else %}
                     <tr class="active-members-empty">
-                        <td colspan="7">No agent earnings were credited during this week.</td>
+                        <td colspan="7">No qualifying agent earnings were recorded during this week.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -81,7 +81,7 @@
                 {% endif %}
             </table>
         </div>
-        <p class="active-members-footnote">The KES 1,000 first-recharge bonus counts toward the agent’s 85% share of each referred member’s lifetime successful wallet recharges. The extra recharge-share credit fills the gap up to that target. Each paid recharge is recorded once. The referred member still receives 100% of their recharge in their own wallet, so the agent credit is an additional wallet obligation.</p>
+        <p class="active-members-footnote">First-recharge bonuses remain separate wallet credits. The 85% wallet-spend share is a commission-reporting figure based on the amount referred clients spend on package and investment purchases after buying a package or applying for a loan or the Agent Program; it does not add an extra credit to the agent’s wallet. Loan amounts requested and fees paid outside the wallet are not treated as wallet spending.</p>
     </section>
 </section>
 {% endblock %}

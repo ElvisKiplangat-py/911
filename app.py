@@ -2640,6 +2640,22 @@ def agent_deposit_commission_balance(user_id):
     return int(total or 0)
 
 
+def qualifying_agent_referrals_query(agent_user_id=None):
+    has_qualifying_client_activity = db.or_(
+        db.exists().where(PackagePurchase.user_id == Referral.referred_user_id),
+        db.exists().where(Investment.user_id == Referral.referred_user_id),
+        db.exists().where(LoanRequest.user_id == Referral.referred_user_id),
+        db.exists().where(AgentApplication.user_id == Referral.referred_user_id),
+    )
+    query = Referral.query.filter(
+        Referral.referral_code_id.isnot(None),
+        has_qualifying_client_activity,
+    )
+    if agent_user_id is not None:
+        query = query.filter(Referral.referrer_user_id == agent_user_id)
+    return query
+
+
 def get_verified_google_profile(client):
     token = client.authorize_access_token()
     profile = token.get("userinfo") or client.get("userinfo").json()
@@ -5437,6 +5453,118 @@ def referral_code():
     )
 
 
+@app.route("/agent-earnings")
+@login_required
+@limiter.limit("120 per hour", key_func=get_client_ip)
+def agent_earnings():
+    if not user_has_role(current_user, "agent"):
+        flash("Agent earnings are available to approved agents.", "warning")
+        return redirect(url_for("agent_program"))
+
+    today_in_nairobi = datetime.now(NAIROBI_TIMEZONE).date()
+    current_week_start = today_in_nairobi - timedelta(days=today_in_nairobi.weekday())
+    requested_week = request.args.get("week", "")
+    try:
+        requested_date = datetime.strptime(requested_week, "%Y-%m-%d").date()
+        selected_week_start = requested_date - timedelta(days=requested_date.weekday())
+    except ValueError:
+        selected_week_start = current_week_start
+    if selected_week_start > current_week_start:
+        selected_week_start = current_week_start
+
+    selected_week_end = selected_week_start + timedelta(days=7)
+    start_local = datetime.combine(selected_week_start, datetime.min.time()).replace(
+        tzinfo=NAIROBI_TIMEZONE
+    )
+    end_local = datetime.combine(selected_week_end, datetime.min.time()).replace(
+        tzinfo=NAIROBI_TIMEZONE
+    )
+    start_utc = start_local.astimezone(timezone.utc).replace(tzinfo=None)
+    end_utc = end_local.astimezone(timezone.utc).replace(tzinfo=None)
+
+    qualified_referrals = (
+        qualifying_agent_referrals_query(current_user.id)
+        .with_entities(Referral.id, Referral.referred_user_id)
+        .all()
+    )
+    qualified_referral_ids = [row.id for row in qualified_referrals]
+    qualified_referred_user_ids = [row.referred_user_id for row in qualified_referrals]
+
+    bonus_count, bonus_amount = (
+        db.session.query(
+            db.func.count(ReferralReward.id),
+            db.func.coalesce(db.func.sum(ReferralReward.amount), 0),
+        )
+        .filter(
+            ReferralReward.referral_id.in_(qualified_referral_ids or [-1]),
+            ReferralReward.recipient_role == "referrer",
+            ReferralReward.created_at >= start_utc,
+            ReferralReward.created_at < end_utc,
+        )
+        .one()
+    )
+
+    recharge_transaction_count = (
+        db.session.query(db.func.count(Payment.id))
+        .filter(
+            Payment.user_id.in_(qualified_referred_user_ids or [-1]),
+            Payment.payment_type == "wallet_deposit",
+            Payment.status == "paid",
+            db.func.coalesce(Payment.updated_at, Payment.created_at) >= start_utc,
+            db.func.coalesce(Payment.updated_at, Payment.created_at) < end_utc,
+        )
+        .scalar()
+        or 0
+    )
+    package_spend = (
+        db.session.query(db.func.coalesce(db.func.sum(PackagePurchase.amount), 0))
+        .filter(
+            PackagePurchase.user_id.in_(qualified_referred_user_ids or [-1]),
+            PackagePurchase.created_at >= start_utc,
+            PackagePurchase.created_at < end_utc,
+        )
+        .scalar()
+        or 0
+    )
+    investment_spend = (
+        db.session.query(db.func.coalesce(db.func.sum(Investment.principal_amount), 0))
+        .filter(
+            Investment.user_id.in_(qualified_referred_user_ids or [-1]),
+            Investment.created_at >= start_utc,
+            Investment.created_at < end_utc,
+        )
+        .scalar()
+        or 0
+    )
+
+    bonus_count = int(bonus_count or 0)
+    bonus_amount = int(bonus_amount or 0)
+    wallet_spend_amount = int(package_spend) + int(investment_spend)
+    spend_share_amount = (
+        wallet_spend_amount * AGENT_DEPOSIT_SHARE_BPS
+    ) // 10_000
+    total_earnings = bonus_amount + spend_share_amount
+    week_label = (
+        f"{start_local.strftime('%d %b')} – "
+        f"{(end_local - timedelta(days=1)).strftime('%d %b %Y')} EAT"
+    )
+
+    return render_template(
+        "agent_earnings.html",
+        has_qualifying_client_activity=bool(qualified_referrals),
+        bonus_count=bonus_count,
+        bonus_amount=bonus_amount,
+        recharge_transaction_count=int(recharge_transaction_count),
+        spend_share_amount=spend_share_amount,
+        total_earnings=total_earnings,
+        selected_week_start=selected_week_start.isoformat(),
+        previous_week_start=(selected_week_start - timedelta(days=7)).isoformat(),
+        next_week_start=(selected_week_start + timedelta(days=7)).isoformat(),
+        has_next_week=selected_week_start < current_week_start,
+        week_label=week_label,
+    )
+
+
 @app.route("/referral-code/<int:key_id>/delete", methods=["POST"])
 @login_required
 def delete_referral_code(key_id):
@@ -7806,63 +7934,113 @@ def admin_agent_earnings():
     start_utc = start_local.astimezone(timezone.utc).replace(tzinfo=None)
     end_utc = end_local.astimezone(timezone.utc).replace(tzinfo=None)
 
-    bonus_rows = (
+    qualified_referral_ids = qualifying_agent_referrals_query().with_entities(
+        Referral.id
+    ).subquery()
+    agent_rows = (
         db.session.query(
             User.id,
             User.full_name,
             User.email,
-            db.func.count(ReferralReward.id).label("bonus_count"),
-            db.func.coalesce(db.func.sum(ReferralReward.amount), 0).label("bonus_amount"),
         )
-        .join(ReferralReward, ReferralReward.recipient_user_id == User.id)
-        .filter(
-            ReferralReward.recipient_role == "referrer",
-            ReferralReward.created_at >= start_utc,
-            ReferralReward.created_at < end_utc,
-        )
-        .group_by(User.id, User.full_name, User.email)
+        .join(Referral, Referral.referrer_user_id == User.id)
+        .filter(Referral.id.in_(qualified_referral_ids))
+        .distinct()
         .all()
     )
-    earnings_by_agent = {}
-    for row in bonus_rows:
-        earnings_by_agent[row.id] = {
-            "user_id": row.id,
-            "name": row.full_name,
-            "email": row.email,
-            "bonus_count": int(row.bonus_count),
-            "bonus_amount": int(row.bonus_amount),
-            "deposit_count": 0,
-            "deposit_share": 0,
-        }
-
-    commission_rows = (
-        db.session.query(
-            User.id,
-            User.full_name,
-            User.email,
-            db.func.count(AgentDepositCommission.id).label("deposit_count"),
-            db.func.coalesce(db.func.sum(AgentDepositCommission.commission_amount), 0).label("deposit_share"),
-        )
-        .join(AgentDepositCommission, AgentDepositCommission.recipient_user_id == User.id)
-        .filter(
-            AgentDepositCommission.created_at >= start_utc,
-            AgentDepositCommission.created_at < end_utc,
-        )
-        .group_by(User.id, User.full_name, User.email)
-        .all()
-    )
-    for row in commission_rows:
-        agent = earnings_by_agent.setdefault(row.id, {
+    earnings_by_agent = {
+        row.id: {
             "user_id": row.id,
             "name": row.full_name,
             "email": row.email,
             "bonus_count": 0,
             "bonus_amount": 0,
             "deposit_count": 0,
+            "wallet_spend": 0,
             "deposit_share": 0,
-        })
+        }
+        for row in agent_rows
+    }
+
+    bonus_rows = (
+        db.session.query(
+            Referral.referrer_user_id.label("agent_id"),
+            db.func.count(ReferralReward.id).label("bonus_count"),
+            db.func.coalesce(db.func.sum(ReferralReward.amount), 0).label("bonus_amount"),
+        )
+        .join(ReferralReward, ReferralReward.referral_id == Referral.id)
+        .filter(
+            Referral.id.in_(qualified_referral_ids),
+            ReferralReward.recipient_role == "referrer",
+            ReferralReward.created_at >= start_utc,
+            ReferralReward.created_at < end_utc,
+        )
+        .group_by(Referral.referrer_user_id)
+        .all()
+    )
+    for row in bonus_rows:
+        agent = earnings_by_agent[row.agent_id]
+        agent["bonus_count"] = int(row.bonus_count)
+        agent["bonus_amount"] = int(row.bonus_amount)
+
+    recharge_rows = (
+        db.session.query(
+            Referral.referrer_user_id.label("agent_id"),
+            db.func.count(Payment.id).label("deposit_count"),
+        )
+        .join(Referral, Referral.referred_user_id == Payment.user_id)
+        .filter(
+            Referral.id.in_(qualified_referral_ids),
+            Payment.payment_type == "wallet_deposit",
+            Payment.status == "paid",
+            db.func.coalesce(Payment.updated_at, Payment.created_at) >= start_utc,
+            db.func.coalesce(Payment.updated_at, Payment.created_at) < end_utc,
+        )
+        .group_by(Referral.referrer_user_id)
+        .all()
+    )
+    for row in recharge_rows:
+        agent = earnings_by_agent[row.agent_id]
         agent["deposit_count"] = int(row.deposit_count)
-        agent["deposit_share"] = int(row.deposit_share)
+
+    package_spend_rows = (
+        db.session.query(
+            Referral.referrer_user_id.label("agent_id"),
+            db.func.coalesce(db.func.sum(PackagePurchase.amount), 0).label("spend"),
+        )
+        .join(Referral, Referral.referred_user_id == PackagePurchase.user_id)
+        .filter(
+            Referral.id.in_(qualified_referral_ids),
+            PackagePurchase.created_at >= start_utc,
+            PackagePurchase.created_at < end_utc,
+        )
+        .group_by(Referral.referrer_user_id)
+        .all()
+    )
+    for row in package_spend_rows:
+        earnings_by_agent[row.agent_id]["wallet_spend"] += int(row.spend)
+
+    investment_spend_rows = (
+        db.session.query(
+            Referral.referrer_user_id.label("agent_id"),
+            db.func.coalesce(db.func.sum(Investment.principal_amount), 0).label("spend"),
+        )
+        .join(Referral, Referral.referred_user_id == Investment.user_id)
+        .filter(
+            Referral.id.in_(qualified_referral_ids),
+            Investment.created_at >= start_utc,
+            Investment.created_at < end_utc,
+        )
+        .group_by(Referral.referrer_user_id)
+        .all()
+    )
+    for row in investment_spend_rows:
+        earnings_by_agent[row.agent_id]["wallet_spend"] += int(row.spend)
+
+    for agent in earnings_by_agent.values():
+        agent["deposit_share"] = (
+            agent["wallet_spend"] * AGENT_DEPOSIT_SHARE_BPS
+        ) // 10_000
 
     agent_earnings = sorted(
         earnings_by_agent.values(),

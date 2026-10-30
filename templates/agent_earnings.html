@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Agent Earnings{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261031-agent-earnings') }}">
+{% endblock %}
+{% block page_title %}Agent Earnings{% endblock %}
+
+{% block content %}
+<section class="agent-earnings-page">
+    <div class="growth-hero compact-hero agent-earnings-hero">
+        <div>
+            <p class="eyebrow">WEEKLY REFERRAL IMPACT · EAT (NAIROBI)</p>
+            <h2>Your agent earnings</h2>
+            <p>First-recharge bonuses and an 85% share of qualifying wallet spending by your referred clients.</p>
+        </div>
+        {% if has_qualifying_client_activity %}
+        <div class="hero-stat agent-earnings-total">
+            <span>Total earnings this week</span>
+            <strong>KES {{ "{:,}".format(total_earnings) }}</strong>
+            <span>KES {{ "{:,}".format(bonus_amount) }} bonuses · KES {{ "{:,}".format(spend_share_amount) }} spend share</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <section class="agent-earnings-table-card" aria-labelledby="agent-earnings-table-title">
+        <div class="agent-earnings-table-heading">
+            <div>
+                <p class="eyebrow">WEEKLY REPORT</p>
+                <h3 id="agent-earnings-table-title">{{ week_label }}</h3>
+            </div>
+            <nav class="agent-earnings-week-nav" aria-label="Choose report week">
+                <a href="{{ url_for('agent_earnings', week=previous_week_start) }}" aria-label="Previous week">← Previous</a>
+                {% if has_next_week %}
+                <a href="{{ url_for('agent_earnings', week=next_week_start) }}" aria-label="Next week">Next →</a>
+                {% else %}
+                <span aria-current="date">This week</span>
+                {% endif %}
+            </nav>
+        </div>
+
+        {% if has_qualifying_client_activity %}
+        <div class="active-members-table-scroll">
+            <table class="active-members-table agent-earnings-table personal-agent-earnings-table">
+                <caption class="agent-earnings-caption">Your agent earnings for {{ week_label }}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">First-recharge bonuses</th>
+                        <th scope="col">Bonus credits</th>
+                        <th scope="col">Recharge transactions</th>
+                        <th scope="col">85% recharge share</th>
+                        <th scope="col">Total earnings</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ bonus_count }}</td>
+                        <td>KES {{ "{:,}".format(bonus_amount) }}</td>
+                        <td>{{ recharge_transaction_count }}</td>
+                        <td class="agent-earnings-amount">KES {{ "{:,}".format(spend_share_amount) }}</td>
+                        <td class="agent-earnings-amount">KES {{ "{:,}".format(total_earnings) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="active-members-footnote agent-earnings-report-note">A referred client qualifies after buying a package or applying for a loan or the Agent Program. The 85% share is calculated from wallet spending on package and investment purchases. These figures are for commission reporting; the spend share is not added to your wallet. Loan requests and Agent Program fees are not counted as wallet spending unless money is actually deducted from the wallet.</p>
+        {% else %}
+        <div class="agent-earnings-empty" role="status">
+            <strong>No qualifying referral earnings to show yet.</strong>
+            <p>This report appears after a referred client buys a package or applies for a loan or the Agent Program.</p>
+        </div>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}
