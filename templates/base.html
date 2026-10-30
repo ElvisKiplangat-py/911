@@ -6,7 +6,7 @@
     <title>{% block title %}Sky View Agency{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Manage your Sky View Agency wallet, recharges, rewards, applications, and account settings.{% endblock %}">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261031-dashboard-scroll-wallet-progress') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261031-dashboard-overview') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">
     {% block head_extra %}{% endblock %}
@@ -122,6 +122,7 @@
                 </div>
             </div>
 
+            {% if request.endpoint in ['support', 'account_settings'] %}
             <div class="sidebar-profile">
                 <div class="profile-avatar">{{ current_user.full_name[:1]|upper }}</div>
                 <div>
@@ -130,6 +131,7 @@
                     {% if has_agent_role %}<span class="agent-role-pill">Agent access</span>{% endif %}
                 </div>
             </div>
+            {% endif %}
         </nav>
         <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" tabindex="-1"></button>
         {% endif %}
@@ -250,7 +252,7 @@
         </div>
     </dialog>
     <script src="{{ url_for('static', filename='js/country-picker.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261031-dashboard-auto-scroll') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261031-dashboard-mixed-activity') }}"></script>
     <script src="{{ url_for('static', filename='js/confirm-dialog.js', v='20261023-confirm-dialog') }}"></script>
     {% if current_user.is_authenticated %}
     <script src="{{ url_for('static', filename='js/presence.js') }}" data-heartbeat-url="{{ url_for('presence_heartbeat') }}" data-csrf-token="{{ csrf_token }}"></script>

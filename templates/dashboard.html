@@ -1,43 +1,78 @@
 {% extends "base.html" %}
 
 {% block title %}Dashboard | Sky View Agency{% endblock %}
-{% block meta_description %}View your recent withdrawal activity and account updates.{% endblock %}
+{% block meta_description %}View your recent wallet deposits, withdrawals, and account activity.{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
 
 {% block content %}
 <section class="dashboard-home">
     <div class="dashboard-welcome">
-        <p class="eyebrow">Member dashboard</p>
-        <h2>Welcome, {{ current_user.full_name }}</h2>
+        <div>
+            <p class="eyebrow">Your Sky View account</p>
+            <h2>Welcome, {{ current_user.full_name }}</h2>
+            <p>Here’s your program access and the latest account activity.</p>
+        </div>
+        <a class="dashboard-welcome-action" href="{{ url_for('packages') }}">Explore tasks <span aria-hidden="true">→</span></a>
     </div>
 
-    <section class="withdrawal-ticker" aria-labelledby="withdrawal-activity-title">
+    <section class="withdrawal-ticker" aria-labelledby="dashboard-activity-title">
         <div class="withdrawal-ticker-heading">
             <div>
-                <p class="eyebrow" id="withdrawal-activity-title">Withdrawal activity</p>
-                <span>Your recent payout requests</span>
+                <p class="eyebrow" id="dashboard-activity-title">Recent account activity</p>
+                <span>Deposits and withdrawals · sample entries are examples only</span>
             </div>
-            {% if withdrawal_activity|length > 3 %}
-            <button type="button" id="withdrawal-feed-toggle" aria-pressed="false">Pause</button>
+            {% if dashboard_activity|length > 3 %}
+            <button type="button" id="dashboard-activity-toggle" aria-pressed="false">Pause</button>
             {% endif %}
         </div>
-        <div class="withdrawal-feed-window" aria-live="off">
-            <div class="withdrawal-feed-track" id="withdrawal-feed-track">
-                {% for withdrawal in withdrawal_activity %}
-                <div class="withdrawal-activity-row">
+        <div class="withdrawal-feed-window" id="dashboard-activity-window" aria-live="off">
+            <div class="withdrawal-feed-track" id="dashboard-activity-track">
+                {% for activity in dashboard_activity %}
+                <div class="withdrawal-activity-row" data-activity-kind="{{ activity.kind|lower }}">
                     <div class="withdrawal-activity-person">
-                        <strong class="withdrawal-activity-destination">{{ withdrawal.destination }}</strong>
+                        <span class="dashboard-activity-kind">{{ activity.kind }}{% if activity.is_sample %}<span class="dashboard-activity-sample">Sample</span>{% endif %}</span>
+                        <strong class="withdrawal-activity-destination">{% if activity.is_sample %}{{ activity.email if currency_code == 'USD' else activity.phone }}{% else %}{{ activity.destination }}{% endif %}</strong>
                     </div>
                     <div class="withdrawal-activity-details">
-                        <strong class="withdrawal-activity-amount">{% if withdrawal.payout_currency == 'USD' %}USD {{ "{:,.2f}".format(withdrawal.payout_amount) }}{% else %}KES {{ "{:,}".format(withdrawal.amount) }}{% endif %}</strong>
-                        <span><span class="withdrawal-activity-status {{ withdrawal.status }}">{{ withdrawal.status_label }}</span><time>{{ withdrawal.created_at|strftime('%d %b, %H:%M') }} EAT</time></span>
+                        <strong class="withdrawal-activity-amount">{% if activity.payout_currency == 'USD' and activity.payout_amount is not none %}USD {{ "{:,.2f}".format(activity.payout_amount) }}{% else %}{{ activity.amount|money }}{% endif %}</strong>
+                        <span><span class="withdrawal-activity-status {{ activity.status }}">{{ activity.status_label }}</span><time>{% if activity.time_label %}{{ activity.time_label }}{% else %}{{ activity.created_at|strftime('%d %b, %H:%M') }} EAT{% endif %}</time></span>
                     </div>
                 </div>
                 {% else %}
-                <p class="withdrawal-activity-empty">No withdrawal activity yet.</p>
+                <p class="withdrawal-activity-empty">No account activity yet.</p>
                 {% endfor %}
             </div>
         </div>
+    </section>
+
+    <section class="dashboard-overview" aria-label="Your program overview">
+        <article class="dashboard-overview-card dashboard-packages-card">
+            <div class="dashboard-overview-card-top">
+                <span class="dashboard-overview-icon" aria-hidden="true">✦</span>
+                <span class="dashboard-overview-kicker">Your packages</span>
+            </div>
+            <strong class="dashboard-overview-value">{{ purchased_packages|length }} package{{ '' if purchased_packages|length == 1 else 's' }} purchased</strong>
+            {% if purchased_packages %}
+            <div class="dashboard-package-list" aria-label="Purchased packages">
+                {% for package in purchased_packages %}
+                <span class="dashboard-package-chip"><small>{{ package.type }}</small>{{ package.name }}</span>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="dashboard-overview-description">Choose a task pass or WhatsApp package to get started.</p>
+            {% endif %}
+            <a class="dashboard-overview-action" href="{{ url_for('packages') }}">Open Packages &amp; Tasks <span aria-hidden="true">→</span></a>
+        </article>
+
+        <article class="dashboard-overview-card dashboard-agent-card">
+            <div class="dashboard-overview-card-top">
+                <span class="dashboard-overview-icon" aria-hidden="true">◎</span>
+                <span class="dashboard-overview-kicker">Agent Program</span>
+            </div>
+            <strong class="dashboard-overview-value">{{ agent_status }}</strong>
+            <p class="dashboard-overview-description">{{ agent_status_detail }}</p>
+            <a class="dashboard-overview-action" href="{{ url_for('agent_program') }}">Open Agent Program <span aria-hidden="true">→</span></a>
+        </article>
     </section>
 
     <section class="activity-grid dashboard-recharge-activity" aria-label="Recent account activity">

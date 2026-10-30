@@ -3450,7 +3450,7 @@ def dashboard():
         "processing": "Processing",
         "paid": "Withdrawn successfully",
     }
-    withdrawal_activity = []
+    dashboard_activity = []
     for withdrawal in recent_withdrawals:
         if withdrawal.payout_method == "paypal":
             payout_email = withdrawal.payout_details or ""
@@ -3466,7 +3466,8 @@ def dashboard():
                 f"{phone_digits[:3]} **** {phone_digits[-3:]}"
                 if len(phone_digits) >= 7 else "Phone hidden"
             )
-        withdrawal_activity.append({
+        dashboard_activity.append({
+            "kind": "Withdrawal",
             "destination": masked_destination,
             "amount": withdrawal.amount,
             "payout_amount": withdrawal.payout_amount,
@@ -3474,12 +3475,119 @@ def dashboard():
             "status": withdrawal.status,
             "status_label": withdrawal_status_labels.get(withdrawal.status, withdrawal.status.title()),
             "created_at": withdrawal.created_at,
+            "time_label": None,
+            "is_sample": False,
         })
+    payment_status_labels = {
+        "paid": "Deposit confirmed",
+        "pending": "Deposit pending",
+        "failed": "Deposit failed",
+    }
+    for payment in recent_payments:
+        phone_digits = "".join(character for character in (payment.phone or "") if character.isdigit())
+        if payment.payment_method == "mpesa":
+            destination = (
+                f"{phone_digits[:3]} **** {phone_digits[-3:]}"
+                if len(phone_digits) >= 7 else "M-PESA"
+            )
+        else:
+            destination = {
+                "paypal": "PayPal",
+                "paystack": "Card payment",
+            }.get(payment.payment_method, "Payment")
+        dashboard_activity.append({
+            "kind": "Deposit",
+            "destination": destination,
+            "amount": payment.amount,
+            "payout_amount": None,
+            "payout_currency": "KES",
+            "status": payment.status if payment.status in payment_status_labels else "other",
+            "status_label": payment_status_labels.get(
+                payment.status,
+                f"Deposit {str(payment.status or 'status updated').replace('_', ' ')}",
+            ),
+            "created_at": payment.created_at,
+            "time_label": None,
+            "is_sample": False,
+        })
+    dashboard_activity.sort(key=lambda activity: activity["created_at"] or datetime.min, reverse=True)
+
+    sample_dashboard_activity = [
+        {"kind": "Withdrawal", "phone": "071 **** 248", "email": "j***@gmail.com", "amount": WITHDRAWAL_PACKAGES[0], "status": "pending", "status_label": "Pending", "time_label": "Just now"},
+        {"kind": "Withdrawal", "phone": "072 **** 631", "email": "a***@outlook.com", "amount": WITHDRAWAL_PACKAGES[1], "status": "paid", "status_label": "Withdrawn successfully", "time_label": "2 min ago"},
+        {"kind": "Withdrawal", "phone": "074 **** 905", "email": "m***@gmail.com", "amount": WITHDRAWAL_PACKAGES[2], "status": "paid", "status_label": "Withdrawn successfully", "time_label": "4 min ago"},
+        {"kind": "Withdrawal", "phone": "075 **** 117", "email": "s***@yahoo.com", "amount": WITHDRAWAL_PACKAGES[3], "status": "processing", "status_label": "Processing", "time_label": "6 min ago"},
+        {"kind": "Withdrawal", "phone": "079 **** 482", "email": "k***@gmail.com", "amount": WITHDRAWAL_PACKAGES[4], "status": "pending", "status_label": "Pending", "time_label": "8 min ago"},
+        {"kind": "Deposit", "phone": "071 **** 316", "email": "j***@gmail.com", "amount": 500, "status": "paid", "status_label": "Deposit confirmed", "time_label": "1 min ago"},
+        {"kind": "Deposit", "phone": "072 **** 804", "email": "a***@outlook.com", "amount": 1000, "status": "paid", "status_label": "Deposit confirmed", "time_label": "3 min ago"},
+        {"kind": "Deposit", "phone": "074 **** 029", "email": "m***@gmail.com", "amount": 2200, "status": "paid", "status_label": "Deposit confirmed", "time_label": "5 min ago"},
+        {"kind": "Deposit", "phone": "075 **** 671", "email": "s***@yahoo.com", "amount": 5000, "status": "pending", "status_label": "Deposit pending", "time_label": "7 min ago"},
+        {"kind": "Deposit", "phone": "079 **** 435", "email": "k***@gmail.com", "amount": 2000, "status": "paid", "status_label": "Deposit confirmed", "time_label": "9 min ago"},
+    ]
+    dashboard_activity.extend({**activity, "is_sample": True, "created_at": None, "payout_amount": None, "payout_currency": "KES"} for activity in sample_dashboard_activity)
+
+    package_catalog = {
+        **PACKAGE_OPTIONS,
+        **WHATSAPP_EARN_PACKAGES,
+        ALL_INCLUSIVE_PACKAGE_KEY: ALL_INCLUSIVE_PACKAGE,
+    }
+    package_purchases = sorted(
+        package_purchases_for_user(current_user.id),
+        key=lambda purchase: purchase.created_at or datetime.min,
+        reverse=True,
+    )
+    has_all_inclusive_purchase = any(
+        purchase.package_key == ALL_INCLUSIVE_PACKAGE_KEY
+        for purchase in package_purchases
+    )
+    purchased_packages = []
+    for purchase in package_purchases:
+        package = package_catalog.get(purchase.package_key, {})
+        if purchase.package_key == ALL_INCLUSIVE_PACKAGE_KEY:
+            package_type = "Full access"
+        elif purchase.package_key in WHATSAPP_EARN_PACKAGES:
+            package_type = "WhatsApp"
+        else:
+            package_type = "Task pass"
+        purchased_packages.append({
+            "name": package.get("name") or purchase.package_name,
+            "type": package_type,
+        })
+
+    agent_application = AgentApplication.query.filter_by(user_id=current_user.id).first()
+    agent_access = user_has_role(current_user, "agent")
+    if agent_access:
+        agent_status = "Agent access active"
+        agent_status_detail = "Your agent features are ready to use."
+    elif not agent_application:
+        agent_status = "Not applied yet"
+        agent_status_detail = "Review the program requirements and application steps."
+    elif (
+        agent_application.status == "awaiting_payment"
+        and has_all_inclusive_purchase
+    ):
+        agent_status = "Application under review"
+        agent_status_detail = "All-Inclusive covers the program fee; administrator approval is still required."
+    else:
+        agent_application_status = {
+            "awaiting_payment": ("Activation needed", "Continue your application to complete its activation step."),
+            "pending": ("Under review", "Your application is waiting for an administrator’s decision."),
+            "declined": ("Application declined", "Open the program page to review the available next steps."),
+            "revoked": ("Access paused", "Open the program page for information about your access."),
+        }
+        agent_status, agent_status_detail = agent_application_status.get(
+            agent_application.status,
+            ("Application in progress", "Open the program page to see your current application details."),
+        )
+
     return render_template(
         "dashboard.html",
         current_user=current_user,
         recent_payments=recent_payments,
-        withdrawal_activity=withdrawal_activity,
+        dashboard_activity=dashboard_activity,
+        purchased_packages=purchased_packages,
+        agent_status=agent_status,
+        agent_status_detail=agent_status_detail,
     )
 
 
