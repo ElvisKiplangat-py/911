@@ -2356,7 +2356,17 @@ def find_referral_key(code):
 
 
 def make_passport_invite_token(user_id):
-    return passport_serializer.dumps({"user_id": int(user_id)})
+    return passport_serializer.dumps({"user_id": int(user_id), "disclosure_version": 2})
+
+
+def passport_disclosure_version(token):
+    if not token:
+        return 1
+    try:
+        payload = passport_serializer.loads(token)
+        return max(1, int(payload.get("disclosure_version", 1)))
+    except (BadSignature, TypeError, ValueError, AttributeError):
+        return 1
 
 
 def passport_inviter_id_from_token(token):
@@ -3678,9 +3688,17 @@ def investment_task_package_access_for_user(user_id):
     ).first() is not None
 
 
+def investment_agent_program_access_for_user(user_id):
+    user = db.session.get(User, user_id)
+    return user_has_role(user, "agent")
+
+
 def investment_withdrawable_balance_for_user(user_id):
     """Return the unspent matured-investment amount available for cash withdrawal."""
-    if not investment_task_package_access_for_user(user_id):
+    if (
+        not investment_task_package_access_for_user(user_id)
+        or not investment_agent_program_access_for_user(user_id)
+    ):
         return 0
 
     events = []
@@ -3744,13 +3762,21 @@ def investment_claim_resume_redirect(user_id):
     if not investment:
         session.pop("investment_withdrawal_resume_id", None)
         return None
-    if (
-        investment.matures_at <= utc_now_naive()
-        and investment_task_package_access_for_user(user_id)
-    ):
+    if investment.matures_at <= utc_now_naive():
+        if not investment_task_package_access_for_user(user_id):
+            return redirect(url_for(
+                "packages",
+                investment_withdrawal=investment.id,
+                _anchor="task-center",
+            ))
+        if not investment_agent_program_access_for_user(user_id):
+            return redirect(url_for(
+                "agent_program",
+                investment_withdrawal=investment.id,
+            ))
         session.pop("investment_withdrawal_resume_id", None)
         flash(
-            "Your task package is active. The matured investment is ready for release from Investments.",
+            "Your task package and Agent Program are active. The matured investment is ready for release from Investments.",
             "success",
         )
         return redirect(url_for("investments", claim_investment=investment.id))
@@ -3861,13 +3887,23 @@ def investments():
             if not investment_task_package_access_for_user(locked_user.id):
                 session["investment_withdrawal_resume_id"] = investment.id
                 flash(
-                    "Your investment has matured. Purchase a regular task package or All-Inclusive to unlock its release to your wallet.",
+                    "Your investment has matured. First buy a regular task package or All-Inclusive, then activate the Agent Program to unlock release to your wallet.",
                     "warning",
                 )
                 return redirect(url_for(
                     "packages",
                     investment_withdrawal=investment.id,
                     _anchor="task-center",
+                ))
+            if not investment_agent_program_access_for_user(locked_user.id):
+                session["investment_withdrawal_resume_id"] = investment.id
+                flash(
+                    "Your task package is already purchased. Activate the Agent Program and receive approval before releasing this matured investment.",
+                    "warning",
+                )
+                return redirect(url_for(
+                    "agent_program",
+                    investment_withdrawal=investment.id,
                 ))
 
             investment.status = "paid"
@@ -3942,6 +3978,7 @@ def investments():
         for item in member_investments
     ]
     has_task_package_access = investment_task_package_access_for_user(current_user.id)
+    has_agent_program_access = investment_agent_program_access_for_user(current_user.id)
     claim_dialog_investment = None
     requested_claim_id = request.args.get("claim_investment", type=int)
     if requested_claim_id:
@@ -3951,16 +3988,23 @@ def investments():
             status="locked",
         ).first()
         if requested_claim and requested_claim.matures_at <= now:
-            if has_task_package_access:
-                claim_dialog_investment = requested_claim
-            else:
+            if not has_task_package_access:
                 session["investment_withdrawal_resume_id"] = requested_claim.id
-                flash("Purchase a task package first to release your matured investment.", "warning")
+                flash("Buy a task package first, then activate the Agent Program before releasing your matured investment.", "warning")
                 return redirect(url_for(
                     "packages",
                     investment_withdrawal=requested_claim.id,
                     _anchor="task-center",
                 ))
+            if not has_agent_program_access:
+                session["investment_withdrawal_resume_id"] = requested_claim.id
+                flash("Your task package is active. Activate the Agent Program and receive approval before releasing your matured investment.", "warning")
+                return redirect(url_for(
+                    "agent_program",
+                    investment_withdrawal=requested_claim.id,
+                ))
+            if has_task_package_access and has_agent_program_access:
+                claim_dialog_investment = requested_claim
 
     return render_template(
         "investments.html",
@@ -3969,6 +4013,7 @@ def investments():
         investment_now=now,
         wallet=wallet_summary_for_user(current_user.id),
         has_task_package_access=has_task_package_access,
+        has_agent_program_access=has_agent_program_access,
         investment_purchase_resume=investment_purchase_resume,
         claim_dialog_investment=claim_dialog_investment,
     )
@@ -5265,6 +5310,36 @@ def passport():
         return redirect(url_for("passport", share=token))
 
     stats = passport_stats_for_user(current_user)
+    agent_application = AgentApplication.query.filter_by(user_id=current_user.id).first()
+    agent_program_active = user_has_role(current_user, "agent")
+    if agent_program_active:
+        agent_program_detail = "Your Agent Program access is active."
+    elif not agent_application:
+        agent_program_detail = "You have not applied to the Agent Program yet."
+    else:
+        agent_program_detail = {
+            "awaiting_payment": "Complete the activation step to submit your application for review.",
+            "pending": "Your application is waiting for an administrator’s decision.",
+            "declined": "Your application was not approved.",
+            "revoked": "Your Agent Program access is currently paused.",
+            "approved": "Your application is approved, but Agent Program access is not currently active.",
+        }.get(agent_application.status, "Your application is in progress.")
+    credited_loans = LoanRequest.query.filter(
+        LoanRequest.user_id == current_user.id,
+        LoanRequest.status == "approved",
+        LoanRequest.credit_awarded_at.isnot(None),
+    )
+    loans_granted_total = int(
+        db.session.query(db.func.coalesce(db.func.sum(LoanRequest.amount), 0))
+        .filter(
+            LoanRequest.user_id == current_user.id,
+            LoanRequest.status == "approved",
+            LoanRequest.credit_awarded_at.isnot(None),
+        )
+        .scalar()
+        or 0
+    )
+    loans_granted_count = credited_loans.count()
     task_earnings = int(
         db.session.query(db.func.coalesce(db.func.sum(TaskSubmission.reward_amount), 0))
         .filter(
@@ -5282,8 +5357,12 @@ def passport():
     )
     share_token = request.args.get("share", "").strip()
     share_url = None
+    legacy_share_needs_consent = False
     if share_token and passport_inviter_id_from_token(share_token) == current_user.id:
-        share_url = f"{base_url}{url_for('passport_share', token=share_token)}"
+        if passport_disclosure_version(share_token) >= 2:
+            share_url = f"{base_url}{url_for('passport_share', token=share_token)}"
+        else:
+            legacy_share_needs_consent = True
     country_count = int(
         db.session.query(db.func.count(db.distinct(User.country_code)))
         .filter(User.country_code.isnot(None), User.country_code != "")
@@ -5296,7 +5375,12 @@ def passport():
     return render_template(
         "passport.html",
         passport=stats,
+        agent_program_active=agent_program_active,
+        agent_program_detail=agent_program_detail,
+        loans_granted_total=loans_granted_total,
+        loans_granted_count=loans_granted_count,
         total_earnings=total_earnings,
+        legacy_share_needs_consent=legacy_share_needs_consent,
         share_url=share_url,
         whatsapp_share_url=f"https://wa.me/?{share_text}" if share_url else None,
         country_count=country_count,
@@ -5313,6 +5397,27 @@ def passport_share(token):
     if not inviter:
         abort(404)
     stats = passport_stats_for_user(inviter)
+    disclosure_version = passport_disclosure_version(token)
+    agent_program_active = user_has_role(inviter, "agent") if disclosure_version >= 2 else None
+    loans_granted_total = 0
+    loans_granted_count = 0
+    if disclosure_version >= 2:
+        credited_loans = LoanRequest.query.filter(
+            LoanRequest.user_id == inviter.id,
+            LoanRequest.status == "approved",
+            LoanRequest.credit_awarded_at.isnot(None),
+        )
+        loans_granted_total = int(
+            db.session.query(db.func.coalesce(db.func.sum(LoanRequest.amount), 0))
+            .filter(
+                LoanRequest.user_id == inviter.id,
+                LoanRequest.status == "approved",
+                LoanRequest.credit_awarded_at.isnot(None),
+            )
+            .scalar()
+            or 0
+        )
+        loans_granted_count = credited_loans.count()
     invite_url = f"{base_url}{url_for('form2', passport_invite=token, next='register')}"
     country_count = int(
         db.session.query(db.func.count(db.distinct(User.country_code)))
@@ -5323,6 +5428,11 @@ def passport_share(token):
     response = make_response(render_template(
         "passport_public.html",
         passport=stats,
+        disclosure_version=disclosure_version,
+        agent_program_active=agent_program_active,
+        loans_granted_total=loans_granted_total,
+        loans_granted_count=loans_granted_count,
+        loans_granted_display=f"KES {loans_granted_total:,}",
         invite_url=invite_url,
         country_count=country_count,
     ))
@@ -5726,6 +5836,8 @@ SUPPORT_GEMINI_SYSTEM_INSTRUCTION = """
 You are the Sky View Agency website support assistant. Answer only questions about using this website and its services. You cannot access a member’s account, transactions, application status, or payment provider records. Never claim that you checked a user’s account or a specific payment, loan, task, referral, or withdrawal status.
 
 Website facts: members use Grow Wallet to make optional wallet recharges through a payment method shown for their country; wallets are credited after provider confirmation. The current dashboard target is a progress indicator and does not guarantee a cashback payout; direct members to Contact Support to confirm any claim process. Loan request limits use successful wallet recharges, capped by the available wallet balance: KES 7,000 supports up to KES 15,500; KES 10,000 supports up to KES 20,000; and KES 15,000 or more supports up to KES 30,000. Other wallet credits do not count toward the qualifying balance. When answering loan questions, direct members to the Loans page for the maximum displayed in their account currency; do not invent or calculate a USD equivalent. Loan requests are reviewed in the Control Center and their status appears on the Loans page. All-Inclusive costs KES 20,000 and unlocks all three regular task passes and all WhatsApp tiers, and covers the Agent Program fee. It does not change loan eligibility bands, limits, or review. Withdrawal instructions depend on the member’s country and the options shown on the Withdrawals page; an administrator reviews requests and pending funds are reserved. Task listings are available for five days from publication or reactivation. Members must purchase the matching regular task pass or All-Inclusive before viewing and submitting regular tasks. Current regular pass fees and daily rewards are Starter KES 2,000/KES 100, Growth KES 5,000/KES 250, and Pro KES 7,000/KES 350. A member must complete and submit listed work for manual review; at most one regular task reward is credited for each Nairobi day, and there is no automatic daily credit. WhatsApp campaigns appear on the separate WhatsApp Earn page and require a WhatsApp tier or All-Inclusive purchase. WhatsApp status campaigns pay KES 100 per manually verified view, subject to campaign funding and tier cadence limits. Withdrawing approved WhatsApp campaign earnings requires approved Agent access. Before withdrawing regular task earnings, successful wallet recharges totaling KES 2,200 are required after package purchase; members may recharge in installments, only confirmed recharges count, and recharges made before purchase do not count. All-Inclusive covers the Agent Program fee, but the member still applies and requires admin approval. Without All-Inclusive, members outside Kenya may request a manual fee waiver; waiver approval only advances the Agent application and does not grant Agent access. Other task earnings do not require Agent access or referrals. Task pass prices and all withdrawal requirements must be shown before members pay. Only approved agents can share referral codes; referral rewards require the invited member’s first successful wallet recharge. Password reset starts from the login page; profile options are in Account Settings.
+
+For investment withdrawals, explain that maturity alone does not release the funds: the member must first purchase a regular task pass or All-Inclusive, then complete the Agent Program fee/application requirements and receive admin approval. All-Inclusive covers the Agent Program fee but does not replace the application or approval.
 
 Keep answers brief and practical, with numbered steps when useful. If the question is unrelated or asks for private account/payment status, explain the limitation and direct the user to the menu or Contact details. Never request or repeat passwords, reset links, authenticator codes, one-time codes, M-PESA PINs, card numbers, or CVVs. Do not claim to have verified an application or promise a specific processing time.
 """.strip()
@@ -6738,7 +6850,13 @@ def packages():
         ).first()
         if gate_investment and gate_investment.matures_at <= task_offer_now:
             if investment_task_package_access_for_user(current_user.id):
-                return redirect(url_for("investments", claim_investment=gate_investment.id))
+                session["investment_withdrawal_resume_id"] = gate_investment.id
+                if investment_agent_program_access_for_user(current_user.id):
+                    return redirect(url_for("investments", claim_investment=gate_investment.id))
+                return redirect(url_for(
+                    "agent_program",
+                    investment_withdrawal=gate_investment.id,
+                ))
             session["investment_withdrawal_resume_id"] = gate_investment.id
             investment_package_gate = gate_investment
     return render_template(
@@ -7056,6 +7174,52 @@ def agent_program():
         agent_application.fee_waiver_note = "Included in All-Inclusive package purchase."
         agent_application.status = "pending"
         db.session.commit()
+    has_agent_role = user_has_role(current_user, "agent")
+    investment_withdrawal_gate = None
+    if request.method == "GET":
+        requested_investment_id = request.args.get("investment_withdrawal", type=int)
+        if requested_investment_id:
+            requested_investment = Investment.query.filter_by(
+                id=requested_investment_id,
+                user_id=current_user.id,
+                status="locked",
+            ).first()
+            if requested_investment and requested_investment.matures_at <= utc_now_naive():
+                session["investment_withdrawal_resume_id"] = requested_investment.id
+
+        resume_investment_id = session.get("investment_withdrawal_resume_id")
+        try:
+            resume_investment_id = int(resume_investment_id)
+        except (TypeError, ValueError):
+            resume_investment_id = None
+            session.pop("investment_withdrawal_resume_id", None)
+        resume_investment = (
+            Investment.query.filter_by(
+                id=resume_investment_id,
+                user_id=current_user.id,
+                status="locked",
+            ).first()
+            if resume_investment_id
+            else None
+        )
+        if not resume_investment or resume_investment.matures_at > utc_now_naive():
+            session.pop("investment_withdrawal_resume_id", None)
+        elif not investment_task_package_access_for_user(current_user.id):
+            return redirect(url_for(
+                "packages",
+                investment_withdrawal=resume_investment.id,
+                _anchor="task-center",
+            ))
+        elif has_agent_role:
+            session.pop("investment_withdrawal_resume_id", None)
+            flash(
+                "Your task package and Agent Program are active. The matured investment is ready for release.",
+                "success",
+            )
+            return redirect(url_for("investments", claim_investment=resume_investment.id))
+        else:
+            investment_withdrawal_gate = resume_investment
+
     confirmed_payment_id = request.args.get("fee_payment", type=int)
     if (
         request.method == "GET"
@@ -7249,7 +7413,6 @@ def agent_program():
 
     appeals = []
     pending_appeal = None
-    has_agent_role = user_has_role(current_user, "agent")
     agent_stats = None
     if agent_application:
         appeals = AgentAppeal.query.filter_by(application_id=agent_application.id).order_by(
@@ -7297,6 +7460,7 @@ def agent_program():
         latest_fee_payment=latest_fee_payment,
         mpesa_configured=is_mpesa_configured(),
         whatsapp_withdrawal_required=request.args.get("whatsapp_withdrawal") == "1",
+        investment_withdrawal_gate=investment_withdrawal_gate,
     )
 
 

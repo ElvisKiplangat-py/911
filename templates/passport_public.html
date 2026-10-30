@@ -18,7 +18,7 @@
     <meta name="twitter:title" content="{{ passport.display_name }}’s SkyView Passport">
     <meta name="twitter:description" content="A few verified milestones from the SkyView community. Explore Sky View Agency.">
     <meta name="twitter:image" content="{{ canonical_base_url }}{{ url_for('static', filename='img/pages/passport.webp', v='20261024-passport-card') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261020-passport-card-art') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261031-passport-public-disclosures') }}">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body class="passport-public-body">
@@ -47,6 +47,17 @@
                 <article><span>Approved tasks completed</span><strong>{{ passport.completed_tasks }}</strong></article>
                 <article><span>Friends invited</span><strong>{{ passport.invited_members }}</strong></article>
                 <article><span>Invited friends with a successful first wallet recharge</span><strong>{{ passport.qualified_invites }}</strong></article>
+                {% if disclosure_version >= 2 %}
+                <article class="passport-public-program-status">
+                    <span>Agent Program</span>
+                    <strong class="{{ 'is-active' if agent_program_active else 'is-inactive' }}">{{ 'Active' if agent_program_active else 'Not active' }}</strong>
+                </article>
+                <article class="passport-public-loans">
+                    <span>Loans granted</span>
+                    <strong>{{ loans_granted_display }}</strong>
+                    <small>{{ loans_granted_count }} {{ 'loan' if loans_granted_count == 1 else 'loans' }} credited</small>
+                </article>
+                {% endif %}
             </div>
 
             <div class="passport-public-milestones">
@@ -60,7 +71,11 @@
                 {% endif %}
             </div>
 
+            {% if disclosure_version >= 2 %}
+            <p class="passport-public-privacy">This card shows a first name, activity counts, earned milestones, Agent Program status, and the total amount of loans credited. It does not show wallet balances, recharge amounts, contact details, or email.</p>
+            {% else %}
             <p class="passport-public-privacy">This card shows a first name, activity counts, and earned milestones only. It does not show account balances, payment amounts, contact details, or loan information.</p>
+            {% endif %}
             <a class="passport-primary-action passport-public-cta" href="{{ invite_url }}">Explore Sky View Agency</a>
             <p class="passport-public-community">SkyView members currently represent {{ country_count }} {{ 'country' if country_count == 1 else 'countries' }}.</p>
         </section>

@@ -175,10 +175,10 @@
     <dialog class="package-confirm-dialog investment-package-gate-dialog" id="investment-package-gate-dialog" aria-labelledby="investment-package-gate-title" aria-describedby="investment-package-gate-message">
         <div class="package-confirm-content">
             <span class="package-confirm-icon" aria-hidden="true">✓</span>
-            <p class="eyebrow">Investment matured</p>
-            <h2 id="investment-package-gate-title">Activate a task package to release your funds</h2>
-            <p id="investment-package-gate-message">Your {{ investment_package_gate.package_name }} investment has matured. Purchase any regular task pass or All-Inclusive to unlock {{ investment_package_gate.maturity_amount|money }} for release to your wallet.</p>
-            <p class="package-confirm-safety">After the package is active, you can return to Investments and release the matured amount to your wallet.</p>
+            <p class="eyebrow">Investment matured · Program 1 of 2</p>
+            <h2 id="investment-package-gate-title">Buy a task package to continue</h2>
+            <p id="investment-package-gate-message">Your {{ investment_package_gate.package_name }} investment has matured. Buy a regular task pass or All-Inclusive to continue toward releasing {{ investment_package_gate.maturity_amount|money }} to your wallet.</p>
+            <p class="package-confirm-safety">After purchase, activate the Agent Program and receive admin approval. Both programs are required before release.</p>
             <div class="package-confirm-actions investment-gate-actions">
                 <a class="package-confirm-cancel" href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>
                 <a class="package-confirm-continue" href="{{ ('#pass-' ~ selected_task_package_key) if selected_task_package_key else '#pass-whatsapp-earn' }}">Choose a task pass</a>

@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">Investment packages</p>
             <h2>Choose an amount and lock period</h2>
-            <p>Choose a package, then select how long to lock its principal. The listed return is added to the principal at maturity. Your wallet balance shows the principal as unavailable while it is locked.</p>
+            <p>Choose a package, then select how long to lock its principal. The listed return is added to the principal at maturity. To release matured funds to your wallet, you must have purchased a task package or All-Inclusive and have approved Agent Program access. Your wallet balance shows the principal as unavailable while it is locked.</p>
         </div>
         <aside class="investment-wallet-card">
             <span>Available wallet funds</span>
@@ -112,8 +112,24 @@
                 {% if item.status == 'paid' %}
                 <p class="investment-history-message">Released to your wallet on {{ item.withdrawn_at|strftime('%d %b %Y, %H:%M') if item.withdrawn_at else 'maturity' }}.</p>
                 {% elif row.matured %}
-                    {% if has_task_package_access %}
-                    <p class="investment-history-message">Your investment has matured and a qualifying task package is active. Release the amount to your wallet when ready.</p>
+                    {% if not has_task_package_access %}
+                    <p class="investment-history-message">Your investment has matured. Buy a regular task package or All-Inclusive first; then activate the Agent Program before releasing funds.</p>
+                    <form action="{{ url_for('investments') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="action" value="claim_investment">
+                        <input type="hidden" name="investment_id" value="{{ item.id }}">
+                        <button class="investment-release-button" type="submit">Continue to Packages &amp; Tasks</button>
+                    </form>
+                    {% elif not has_agent_program_access %}
+                    <p class="investment-history-message">Your task package is already purchased. Activate the Agent Program and receive approval to release this investment.</p>
+                    <form action="{{ url_for('investments') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="action" value="claim_investment">
+                        <input type="hidden" name="investment_id" value="{{ item.id }}">
+                        <button class="investment-release-button" type="submit">Continue to Agent Program</button>
+                    </form>
+                    {% else %}
+                    <p class="investment-history-message">Your task package and Agent Program access are active. Release the matured amount to your wallet when ready.</p>
                     <form action="{{ url_for('investments') }}" method="POST" data-sva-confirm
                           data-confirm-eyebrow="Matured investment"
                           data-confirm-title="Release funds to your wallet?"
@@ -124,14 +140,6 @@
                         <input type="hidden" name="action" value="claim_investment">
                         <input type="hidden" name="investment_id" value="{{ item.id }}">
                         <button class="investment-release-button" type="submit">Release {{ item.maturity_amount|money }} to wallet</button>
-                    </form>
-                    {% else %}
-                    <p class="investment-history-message">Your investment has matured. Buy any regular task pass or All-Inclusive to unlock release to your wallet.</p>
-                    <form action="{{ url_for('investments') }}" method="POST">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <input type="hidden" name="action" value="claim_investment">
-                        <input type="hidden" name="investment_id" value="{{ item.id }}">
-                        <button class="investment-release-button" type="submit">Continue to Packages &amp; Tasks</button>
                     </form>
                     {% endif %}
                 {% else %}

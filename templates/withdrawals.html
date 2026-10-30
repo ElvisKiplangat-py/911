@@ -69,14 +69,14 @@
         <div>
             <strong>Step one of two · Purchase the matching task package</strong>
             <p>Your approved task earnings are included in your wallet total but remain locked from withdrawal until the matching {{ withdrawal_gate.package.name }} package is active. The package costs {{ withdrawal_gate.package.price|money }}; locked task earnings do not reduce its price. Step two is wallet activation: confirmed recharges totaling {{ task_withdrawal_wallet_activation_target|money }} after package purchase. Installments count.</p>
-            {% if investment_withdrawable_balance >= withdrawal_packages[0] %}<p>A task package is active and {{ investment_withdrawable_balance|money }} from matured investments can be requested in listed withdrawal amounts without the task-earnings recharge step.</p>{% endif %}
+            {% if investment_withdrawable_balance >= withdrawal_packages[0] %}<p>A task package and approved Agent access are active. {{ investment_withdrawable_balance|money }} from matured investments can be requested in listed withdrawal amounts without the task-earnings recharge step.</p>{% endif %}
         </div>
         {% if withdrawal_gate.package_key in ['whatsapp-dominance', 'whatsapp-compliance', 'whatsapp-quantum'] %}<a href="{{ url_for('whatsapp_earn') }}">View WhatsApp package</a>{% elif withdrawal_gate.package_key == 'all-inclusive' %}<a href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>{% else %}<a href="{{ url_for('packages', activate_for_withdrawal='1') }}#pass-{{ withdrawal_gate.package_key }}">Purchase task pass</a>{% endif %}
         {% else %}
         <div>
             <strong>Step two of two · Activate your wallet</strong>
             <p>Your {{ withdrawal_gate.package.name }} package is active. Confirmed recharges since purchase: {{ withdrawal_gate.recharge_total|money }} of {{ withdrawal_gate.recharge_target|money }}. Add {{ withdrawal_gate.recharge_remaining|money }} more; you can pay in installments, and only successful wallet recharges count. Your available balance must also cover a listed withdrawal amount.</p>
-            {% if investment_withdrawable_balance >= withdrawal_packages[0] %}<p>A task package is active and {{ investment_withdrawable_balance|money }} from matured investments can be requested in listed withdrawal amounts without this task-earnings recharge step.</p>{% endif %}
+            {% if investment_withdrawable_balance >= withdrawal_packages[0] %}<p>A task package and approved Agent access are active. {{ investment_withdrawable_balance|money }} from matured investments can be requested in listed withdrawal amounts without this task-earnings recharge step.</p>{% endif %}
         </div>
         <a href="{{ url_for('recharge') }}">Grow wallet</a>
         {% endif %}
@@ -92,7 +92,7 @@
         <article class="growth-card ready">
             <span>Available to withdraw</span>
             <strong>{% if investment_withdrawable_balance >= withdrawal_packages[0] %}{{ investment_withdrawable_balance|money }}{% elif withdrawal_gate.required or whatsapp_agent_gate.required %}{{ 0|money }}{% else %}{{ wallet.available_balance|money }}{% endif %}</strong>
-            <p>{% if investment_withdrawable_balance >= withdrawal_packages[0] %}Matured investment funds can be requested up to this amount. Task earnings retain their separate withdrawal steps.{% elif whatsapp_agent_gate.required %}Complete Agent Program review first, then the task pass and wallet activation steps.{% elif withdrawal_gate.required %}Complete the task withdrawal steps above before requesting a payout.{% else %}Pending requests reserve funds until they are paid or declined.{% endif %}</p>
+            <p>{% if investment_withdrawable_balance >= withdrawal_packages[0] %}Matured investment funds can be requested up to this amount after task-package purchase and Agent Program approval. Task earnings retain their separate withdrawal steps.{% elif whatsapp_agent_gate.required %}Complete Agent Program review first, then the task pass and wallet activation steps.{% elif withdrawal_gate.required %}Complete the task withdrawal steps above before requesting a payout.{% else %}Pending requests reserve funds until they are paid or declined.{% endif %}</p>
         </article>
         <article class="growth-card">
             <span>Reserved for requests</span>

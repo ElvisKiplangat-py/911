@@ -4,7 +4,7 @@
 {% block page_title %}Progress Overview{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261022-passport-earnings') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/passport.css', v='20261031-passport-account-status') }}">
 {% endblock %}
 
 {% block content %}
@@ -67,6 +67,36 @@
         </div>
     </section>
 
+    <section class="passport-overview passport-account-overview" aria-labelledby="passport-account-heading">
+        <div class="passport-section-heading">
+            <div>
+                <p class="eyebrow">YOUR ACCOUNT</p>
+                <h3 id="passport-account-heading">Programs and loan history</h3>
+            </div>
+            <span class="passport-country-count">Private to your account</span>
+        </div>
+        <div class="passport-account-grid">
+            <article class="passport-account-card">
+                <div class="passport-account-card-heading">
+                    <span class="passport-stat-icon agent" aria-hidden="true">♙</span>
+                    <span>Agent Program</span>
+                </div>
+                <strong class="passport-account-value {{ 'is-active' if agent_program_active else 'is-inactive' }}">
+                    {{ 'Active' if agent_program_active else 'Not active' }}
+                </strong>
+                <small>{{ agent_program_detail }}</small>
+            </article>
+            <article class="passport-account-card">
+                <div class="passport-account-card-heading">
+                    <span class="passport-stat-icon loans" aria-hidden="true">▤</span>
+                    <span>Loans granted</span>
+                </div>
+                <strong class="passport-account-value">{{ loans_granted_total|money }}</strong>
+                <small>{{ loans_granted_count }} {{ 'loan' if loans_granted_count == 1 else 'loans' }} credited to your wallet</small>
+            </article>
+        </div>
+    </section>
+
     <section class="passport-lower-grid">
         <article class="passport-panel passport-milestones">
             <div class="passport-section-heading compact">
@@ -95,7 +125,7 @@
         <article class="passport-panel passport-sharing-panel">
             <p class="eyebrow">SHARE YOUR PASSPORT</p>
             <h3>Let your progress travel.</h3>
-            <p>Your public card shows your first name, verified activity counts, and earned milestone names. It never shows wallet balances, recharge amounts, phone numbers, or email.</p>
+            <p>Your public card shows your first name, verified activity counts, earned milestones, Agent Program status, and total loans credited. It never shows your wallet balance, recharge amounts, phone number, or email.</p>
             {% if share_url %}
             <div class="passport-share-ready" role="status">
                 <label for="passport-share-link">Your share link</label>
@@ -109,11 +139,14 @@
                 </div>
             </div>
             {% else %}
+            {% if legacy_share_needs_consent %}
+            <p class="passport-share-update-note" role="status">Your existing link uses the previous disclosure. Create a new link below if you agree to include Agent Program status and total loans credited.</p>
+            {% endif %}
             <form class="passport-consent-form" action="{{ url_for('passport') }}" method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <label class="passport-consent">
                     <input type="checkbox" name="share_consent" value="yes" required>
-                    <span>I agree that anyone with my link can see my first name, verified activity counts, and the earned milestones shown above.</span>
+                    <span>I agree that anyone with my link can see my first name, verified activity counts and milestones, whether my Agent Program access is active, and the total amount of loans credited to my wallet.</span>
                 </label>
                 <button type="submit" class="passport-primary-action">Create my share link</button>
             </form>
