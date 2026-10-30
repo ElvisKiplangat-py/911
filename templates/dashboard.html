@@ -1,117 +1,46 @@
 {% extends "base.html" %}
 
-{% block title %}Sky View Agency Wallet{% endblock %}
-
-{% block page_title %}Wallet Overview{% endblock %}
+{% block title %}Dashboard | Sky View Agency{% endblock %}
+{% block meta_description %}View your recent withdrawal activity and account updates.{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
 
 {% block content %}
-<section class="wallet-dashboard">
-    <div class="dashboard-livebar">
-        <span class="live-indicator"></span>
-        <strong>LIVE WALLET</strong>
-        <span>Secure wallet recharges and balance tracking</span>
-        <span class="livebar-meta">Protected transactions</span>
-    </div>
-    <div class="wallet-hero">
-        <div class="hero-copy">
-            <p class="eyebrow">Welcome, {{ current_user.full_name }}</p>
-            <h2>Grow your wallet.</h2>
-            <p>See your current wallet target and balance. Recharging adds funds to your wallet.</p>
-            <div class="hero-chips" aria-label="Wallet features">
-                <span>Secure wallet</span>
-                <span>Instant tracking</span>
-            </div>
-            <a class="wallet-grow-action" href="{{ url_for('recharge') }}">Grow your wallet</a>
-        </div>
-        <div class="hero-balance">
-            <div class="balance-icon" aria-hidden="true">↗</div>
-            <span>Account Balance</span>
-            <strong>{{ wallet.account_balance|money }}</strong>
-            <small>Includes approved task earnings. {{ wallet.available_balance|money }} is available now{% if wallet.task_credits_locked %}; {{ wallet.task_credits_locked|money }} in legacy task earnings is locked until a matching pass or All-Inclusive is active{% endif %}.</small>
-        </div>
+<section class="dashboard-home">
+    <div class="dashboard-welcome">
+        <p class="eyebrow">Member dashboard</p>
+        <h2>Welcome, {{ current_user.full_name }}</h2>
     </div>
 
-    <div class="wallet-grid{{ ' wallet-grid-agent' if wallet.agent_deposit_commission_credits else '' }}">
-        <article class="wallet-card">
-            <span class="metric-icon cashback" aria-hidden="true">↗</span>
-            <span>Displayed Cashback Figure</span>
-            <strong>{{ wallet.cashback|money }}</strong>
-            <p>Current dashboard figure; confirm eligibility and the claim process with support.</p>
-        </article>
-        <article class="wallet-card">
-            <span class="metric-icon required" aria-hidden="true">↓</span>
-            <span>Current Wallet Target</span>
-            <strong>{{ wallet.deposit_required|money }}</strong>
-            <p>Current successful-recharge target shown for claim progress.</p>
-        </article>
-        <article class="wallet-card">
-            <span class="metric-icon balance" aria-hidden="true">≋</span>
-            <span>Loan Credits</span>
-            <strong>{{ wallet.loan_credits|money }}</strong>
-            <p>Approved awards included in your account balance.</p>
-        </article>
-        <article class="wallet-card {{ 'ready' if wallet.claim_ready else 'urgent' }}">
-            <span class="metric-icon status" aria-hidden="true">{{ '✓' if wallet.claim_ready else '!' }}</span>
-            <span>{{ 'Target Reached' if wallet.claim_ready else 'Amount to Target' }}</span>
-            <strong>{{ wallet.amount_needed|money }}</strong>
-            <p>{{ 'The displayed target is reached. Confirm current claim terms with support.' if wallet.claim_ready else 'Recharge this amount to reach the displayed target.' }}</p>
-        </article>
-        {% if wallet.agent_deposit_commission_credits %}
-        <article class="wallet-card agent-deposit-share-card">
-            <span class="metric-icon balance" aria-hidden="true">↗</span>
-            <span>Agent Recharge Share</span>
-            <strong>{{ wallet.agent_deposit_commission_credits|money }}</strong>
-            <p>Additional credits from successful wallet recharges made by members you referred.</p>
-        </article>
-        {% endif %}
-    </div>
-
-    <section class="withdrawal-ticker" aria-label="Withdrawal activity">
+    <section class="withdrawal-ticker" aria-labelledby="withdrawal-activity-title">
         <div class="withdrawal-ticker-heading">
             <div>
-                <p class="eyebrow">Withdrawal activity</p>
-                <span>Payout destinations and request status</span>
+                <p class="eyebrow" id="withdrawal-activity-title">Withdrawal activity</p>
+                <span>Your recent payout requests</span>
             </div>
-            <button type="button" id="withdrawal-feed-toggle" aria-pressed="false">Pause</button>
         </div>
-        <div class="withdrawal-feed-window" aria-hidden="true">
-            <div class="withdrawal-feed-track" id="withdrawal-feed-track" data-withdrawal-packages="{{ withdrawal_packages|join(',') }}">
+        <div class="withdrawal-feed-window">
+            <div class="withdrawal-feed-track" id="withdrawal-feed-track">
                 {% for withdrawal in withdrawal_activity %}
-                <div class="withdrawal-sample-row withdrawal-request-row" data-withdrawal-kind="request">
-                    <div class="withdrawal-sample-person">
-                        <strong class="withdrawal-sample-destination">{{ withdrawal.destination }}</strong>
+                <div class="withdrawal-activity-row">
+                    <div class="withdrawal-activity-person">
+                        <strong class="withdrawal-activity-destination">{{ withdrawal.destination }}</strong>
                     </div>
-                    <div class="withdrawal-sample-details">
-                        <strong class="withdrawal-sample-amount">{% if withdrawal.payout_currency == 'USD' %}USD {{ "{:,.2f}".format(withdrawal.payout_amount) }}{% else %}KES {{ "{:,}".format(withdrawal.amount) }}{% endif %}</strong>
-                        <span><span class="withdrawal-sample-status {{ withdrawal.status }}">{{ withdrawal.status_label }}</span><time>{{ withdrawal.created_at|strftime('%d %b, %H:%M') }} EAT</time></span>
-                    </div>
-                </div>
-                {% endfor %}
-                {% for sample in [
-                    {'phone': '071 **** 248', 'email': 'j***@gmail.com', 'amount': withdrawal_packages[0], 'status': 'pending', 'status_label': 'Pending', 'time': 'Just now'},
-                    {'phone': '072 **** 631', 'email': 'a***@outlook.com', 'amount': withdrawal_packages[1], 'status': 'paid', 'status_label': 'Withdrawn successfully', 'time': '2 min ago'},
-                    {'phone': '074 **** 905', 'email': 'm***@gmail.com', 'amount': withdrawal_packages[2], 'status': 'paid', 'status_label': 'Withdrawn succesfully', 'time': '4 min ago'},
-                    {'phone': '075 **** 117', 'email': 's***@yahoo.com', 'amount': withdrawal_packages[3], 'status': 'processing', 'status_label': 'Processing', 'time': '6 min ago'},
-                    {'phone': '079 **** 482', 'email': 'k***@gmail.com', 'amount': withdrawal_packages[4], 'status': 'pending', 'status_label': 'Pending', 'time': '8 min ago'}
-                ] %}
-                <div class="withdrawal-sample-row" data-withdrawal-kind="sample">
-                    <div class="withdrawal-sample-person">
-                        <strong class="withdrawal-sample-destination">{{ sample.email if currency_code == 'USD' else sample.phone }}</strong>
-                    </div>
-                    <div class="withdrawal-sample-details">
-                        <strong class="withdrawal-sample-amount">{{ sample.amount|money }}</strong>
-                        <span><span class="withdrawal-sample-status {{ sample.status }}">{{ sample.status_label }}</span><time>{{ sample.time }}</time></span>
+                    <div class="withdrawal-activity-details">
+                        <strong class="withdrawal-activity-amount">{% if withdrawal.payout_currency == 'USD' %}USD {{ "{:,.2f}".format(withdrawal.payout_amount) }}{% else %}KES {{ "{:,}".format(withdrawal.amount) }}{% endif %}</strong>
+                        <span><span class="withdrawal-activity-status {{ withdrawal.status }}">{{ withdrawal.status_label }}</span><time>{{ withdrawal.created_at|strftime('%d %b, %H:%M') }} EAT</time></span>
                     </div>
                 </div>
+                {% else %}
+                <p class="withdrawal-activity-empty">No withdrawal activity yet.</p>
                 {% endfor %}
             </div>
         </div>
     </section>
 
-    <div class="activity-grid">
-        <section class="activity-panel">
+    <section class="activity-grid dashboard-recharge-activity" aria-label="Recent account activity">
+        <div class="activity-panel">
             <div class="panel-heading">
-                <h3>Recent Activity</h3>
+                <h3>Recent recharges</h3>
                 <span>{{ recent_payments|length }} recharge{{ '' if recent_payments|length == 1 else 's' }}</span>
             </div>
             <div class="activity-table-wrap">
@@ -125,8 +54,8 @@
                         </tr>
                     </thead>
                     <tbody>
-                {% if recent_payments %}
-                    {% for payment in recent_payments %}
+                    {% if recent_payments %}
+                        {% for payment in recent_payments %}
                         <tr>
                             <td>
                                 <span class="activity-name">
@@ -138,65 +67,16 @@
                             <td><time datetime="{{ payment.created_at.isoformat() }}Z">{{ payment.created_at|strftime('%Y-%m-%d %H:%M') }}</time></td>
                             <td class="activity-phone">{{ 'PayPal' if payment.payment_method == 'paypal' else ('Paystack card' if payment.payment_method == 'paystack' else payment.phone) }}</td>
                         </tr>
-                    {% endfor %}
-                {% else %}
+                        {% endfor %}
+                    {% else %}
                         <tr>
-                            <td class="activity-empty" colspan="4">No wallet recharges recorded yet.</td>
+                            <td class="activity-empty" colspan="4">No recent recharges.</td>
                         </tr>
-                {% endif %}
+                    {% endif %}
                     </tbody>
                 </table>
             </div>
-        </section>
-
-        <section class="activity-panel" id="claim-status">
-            <div class="panel-heading">
-                <h3>Wallet Target Progress</h3>
-                <span>{{ 'Target reached' if wallet.claim_ready else 'In progress' }}</span>
-            </div>
-            <div class="claim-meter">
-            <div class="meter-track">
-                    <span style="--progress: {{ wallet.progress }}%; width: {{ wallet.progress }}%;"></span>
-                </div>
-                <div class="meter-labels">
-                    <span>{{ wallet.deposit_balance|money }} recharged</span>
-                    <strong>{{ wallet.deposit_required|money }} target</strong>
-                </div>
-            </div>
-            <button type="button" class="secondary-action" id="claim-details-toggle" aria-expanded="false" aria-controls="claim-details">
-                View Claim Details
-            </button>
-            <div class="claim-details" id="claim-details" hidden>
-                <div class="claim-detail-row">
-                    <span>Displayed Cashback Figure</span>
-                    <strong>{{ wallet.cashback|money }}</strong>
-                </div>
-                <div class="claim-detail-row">
-                    <span>Current Wallet Target</span>
-                    <strong>{{ wallet.deposit_required|money }}</strong>
-                </div>
-                <div class="claim-detail-row">
-                    <span>Successful Recharges</span>
-                    <strong>{{ wallet.deposit_balance|money }}</strong>
-                </div>
-                <div class="claim-detail-row">
-                    <span>Amount Needed</span>
-                    <strong>{{ wallet.amount_needed|money }}</strong>
-                </div>
-                <p class="claim-detail-message" id="claim-detail-message">
-                    {% if wallet.claim_ready %}
-                        The displayed wallet target is reached. Contact support to confirm whether a claim is available and how it is reviewed.
-                    {% else %}
-                        Recharge {{ wallet.amount_needed|money }} to reach the current target.
-                    {% endif %}
-                </p>
-                {% if wallet.claim_ready %}
-                <a class="claim-action" href="{{ url_for('contact') }}">Contact support about a claim</a>
-                {% else %}
-                <a class="claim-action" href="{{ url_for('recharge') }}">Grow your wallet</a>
-                {% endif %}
-            </div>
-        </section>
-    </div>
+        </div>
+    </section>
 </section>
 {% endblock %}

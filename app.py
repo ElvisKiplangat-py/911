@@ -3416,6 +3416,7 @@ def dashboard():
     )
     recent_withdrawals = (
         WithdrawalRequest.query.filter_by(user_id=current_user.id)
+        .filter(WithdrawalRequest.status.in_(("pending", "processing", "paid")))
         .order_by(WithdrawalRequest.created_at.desc())
         .limit(5)
         .all()
@@ -3450,14 +3451,10 @@ def dashboard():
             "status_label": withdrawal_status_labels.get(withdrawal.status, withdrawal.status.title()),
             "created_at": withdrawal.created_at,
         })
-    dashboard_art = "img/pages/market-activity.jpg"
     return render_template(
         "dashboard.html",
         current_user=current_user,
-        dashboard_art=dashboard_art,
         recent_payments=recent_payments,
-        wallet=wallet_summary_for_user(current_user.id),
-        withdrawal_packages=WITHDRAWAL_PACKAGES,
         withdrawal_activity=withdrawal_activity,
     )
 
@@ -4751,12 +4748,12 @@ def passport_share(token):
 @login_required
 def referral_code():
     has_agent_role = user_has_role(current_user, "agent")
+    if not has_agent_role:
+        flash("Referral Rewards are available to approved agents.", "warning")
+        return redirect(url_for("agent_program"))
     if request.method == "POST":
         if not valid_csrf_request():
             abort(400)
-        if not has_agent_role:
-            flash("Referral codes are available to approved Agent Program members.", "warning")
-            return redirect(url_for("referral_code"))
         new_key = APIKey.query.filter_by(user_id=current_user.id).order_by(APIKey.created_at.desc()).first()
         if new_key:
             flash("Your referral code is already active. Share it with a new member.", "info")
@@ -4767,10 +4764,7 @@ def referral_code():
             flash(f"Referral code generated: {new_key.key[:10].upper()}", "success")
         return redirect(url_for("referral_code"))
 
-    keys = (
-        APIKey.query.filter_by(user_id=current_user.id).order_by(APIKey.created_at.desc()).all()
-        if has_agent_role else []
-    )
+    keys = APIKey.query.filter_by(user_id=current_user.id).order_by(APIKey.created_at.desc()).all()
     referrals = (
         Referral.query.filter_by(referrer_user_id=current_user.id)
         .order_by(Referral.created_at.desc())
@@ -4882,8 +4876,8 @@ def delete_referral_code(key_id):
     if not valid_csrf_request():
         abort(400)
     if not user_has_role(current_user, "agent"):
-        flash("Only approved agents can manage referral codes.", "warning")
-        return redirect(url_for("referral_code"))
+        flash("Referral Rewards are available to approved agents.", "warning")
+        return redirect(url_for("agent_program"))
     key_to_delete = APIKey.query.get_or_404(key_id)
     if key_to_delete.user_id != current_user.id:
         flash("You do not have permission to remove this referral code.", "danger")
@@ -4947,11 +4941,11 @@ SUPPORT_GUIDED_RESPONSES = {
         f"The regular task pass rates are KES 2,000 for Starter (KES 100), KES 5,000 for Growth (KES 250), and KES 7,000 for Pro (KES 350). Complete a listed task and wait for approval; at most one regular task reward is credited per day, with automatic daily credit. WhatsApp campaigns are on the separate WhatsApp Earn page, pay KES {WHATSAPP_VIEW_REWARD} per verified view within campaign budget, and require approved Agent access before withdrawal."
     ),
     "wallet": (
-        "Open Wallet to see your balance and progress toward the current wallet target. Reaching the target guarantees a cashback payout. Contact support to confirm whether a claim is available and how it is reviewed."
+        "Open Dashboard to see your recent withdrawal activity and account updates. Use Grow Wallet to make a recharge when you choose."
     ),
     "referrals": (
         "The Agent Program is reviewed by an administrator. Only approved agents can create and share referral codes. Referral rewards are credited after an invited member makes their first successful wallet recharge.\n"
-        "Open Agent Program to check your application, and Referral Code if you already have agent access."
+        "Open Agent Program to check your application, and Referral Rewards if you already have agent access."
     ),
     "loans": (
         "Open Loans to see your current request cap. The KES wallet recharge bands are: KES 7,000 supports requests up to KES 15,500; KES 10,000 supports up to KES 20,000; and KES 15,000 or more supports up to KES 30,000. USD accounts see converted amounts using the configured exchange rate.\n"
@@ -4977,7 +4971,7 @@ SUPPORT_TOPIC_ACTIONS = {
     "deposits": ("recharge", "Open Recharge Wallet"),
     "withdrawals": ("withdrawals", "Open Withdrawals"),
     "packages": ("packages", "Open Packages & Tasks"),
-    "wallet": ("dashboard", "Open Wallet"),
+    "wallet": ("dashboard", "Open Dashboard"),
     "referrals": ("agent_program", "Open Agent Program"),
     "loans": ("loans", "Open Loans"),
     "account": ("account_settings", "Open Account Settings"),

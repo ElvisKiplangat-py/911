@@ -68,7 +68,7 @@
                 {% if resume_task_package %}
                 <a class="success-primary" href="{{ url_for('packages', resume_package=resume_task_package_key, _anchor='pass-' ~ resume_task_package_key) }}">Continue to activate {{ resume_task_package.name }} pass</a>
                 {% endif %}
-                <a class="success-primary" href="{{ url_for('dashboard') }}">Back to wallet</a>
+                <a class="success-primary" href="{{ url_for('dashboard') }}">Back to dashboard</a>
                 <a class="success-secondary" href="{{ url_for('recharge') }}">Recharge wallet again</a>
             </div>
 

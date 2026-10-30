@@ -6,7 +6,7 @@
     <title>{% block title %}Sky View Agency{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Manage your Sky View Agency wallet, recharges, rewards, applications, and account settings.{% endblock %}">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261024-page-art-layout') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261031-dashboard-refresh') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">
     {% block head_extra %}{% endblock %}
@@ -29,7 +29,7 @@
                         <li>
                             <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if request.endpoint == 'dashboard' else '' }}">
                                 <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h.01"/></svg></span>
-                                <span>Wallet</span>
+                                <span>Dashboard</span>
                             </a>
                         </li>
                         <li>
@@ -44,12 +44,6 @@
                                 <span>Withdrawals</span>
                             </a>
                         </li>
-                        <li>
-                            <a href="{{ url_for('grok_models') }}" class="nav-link {{ 'active' if request.endpoint == 'grok_models' else '' }}">
-                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v12H4zM2.5 5h19v3h-19zM12 5v15M12 5H8.5a2 2 0 1 1 2-2c0 1.2 1.5 2 1.5 2Zm0 0h3.5a2 2 0 1 0-2-2c0 1.2-1.5 2-1.5 2Z"/></svg></span>
-                                <span>Rewards</span>
-                            </a>
-                        </li>
                     </ul>
                 </div>
 
@@ -59,15 +53,17 @@
                         <li>
                             <a href="{{ url_for('passport') }}" class="nav-link {{ 'active' if request.endpoint == 'passport' else '' }}">
                                 <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><circle cx="10" cy="10" r="2.5"/><path d="M7 16c.6-1.7 1.6-2.5 3-2.5s2.4.8 3 2.5m2-7h2m-2 4h2"/></svg></span>
-                                <span>My Passport</span>
+                                <span>Progress Overview</span>
                             </a>
                         </li>
+                        {% if has_agent_role %}
                         <li>
                             <a href="{{ url_for('referral_code') }}" class="nav-link {{ 'active' if request.endpoint == 'referral_code' else '' }}">
                                 <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg></span>
-                                <span>{{ 'Referral Code' if has_agent_role else 'Referral Rewards' }}</span>
+                                <span>Referral Rewards</span>
                             </a>
                         </li>
+                        {% endif %}
                         <li>
                             <a href="{{ url_for('packages') }}" class="nav-link {{ 'active' if request.endpoint in ['packages', 'tasks'] else '' }}">
                                 <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></svg></span>
@@ -170,7 +166,7 @@
                     </button>
                     {% endif %}
                     <div>
-                        <span class="page-kicker">{{ 'Control Center' if is_control_center_page else 'Dashboard' }}</span>
+                        <span class="page-kicker">{{ 'Control Center' if is_control_center_page else ('Overview' if request.endpoint == 'dashboard' else 'Dashboard') }}</span>
                         <h1>{% block page_title %}{% endblock %}</h1>
                     </div>
                 </div>
@@ -213,12 +209,8 @@
                 'api_keys': 'img/pages/market-activity.jpg',
                 'country_selection': 'img/pages/passport.webp'
             } %}
-            {% if not is_control_center_page and (request.endpoint == 'dashboard' or page_art_files.get(request.endpoint)) %}
-            {% if request.endpoint == 'dashboard' and dashboard_art is defined %}
-            {% set page_art_url = url_for('static', filename=dashboard_art, v='20261024-wallet-market-art') %}
-            {% else %}
+            {% if not is_control_center_page and page_art_files.get(request.endpoint) %}
             {% set page_art_url = url_for('static', filename=page_art_files.get(request.endpoint), v='20261024-page-art') %}
-            {% endif %}
             <div class="page-art-strip page-art-strip--{{ request.endpoint|replace('_', '-') }}" aria-hidden="true">
                 <img src="{{ page_art_url }}" alt="" loading="lazy" decoding="async">
             </div>
@@ -249,7 +241,7 @@
         </div>
     </dialog>
     <script src="{{ url_for('static', filename='js/country-picker.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261023-clean-payment-notices') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261031-real-withdrawal-feed') }}"></script>
     <script src="{{ url_for('static', filename='js/confirm-dialog.js', v='20261023-confirm-dialog') }}"></script>
     {% if current_user.is_authenticated %}
     <script src="{{ url_for('static', filename='js/presence.js') }}" data-heartbeat-url="{{ url_for('presence_heartbeat') }}" data-csrf-token="{{ csrf_token }}"></script>

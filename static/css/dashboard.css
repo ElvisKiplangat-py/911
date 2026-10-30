@@ -582,6 +582,33 @@ p {
     font-size: 12px;
 }
 
+.dashboard-home {
+    display: grid;
+    gap: 18px;
+}
+
+.dashboard-home .withdrawal-ticker {
+    margin: 0;
+}
+
+.dashboard-welcome {
+    padding: 2px 1px 0;
+}
+
+.dashboard-welcome .eyebrow {
+    margin-bottom: 5px;
+}
+
+.dashboard-welcome h2 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: clamp(23px, 2.5vw, 30px);
+    font-weight: 750;
+    letter-spacing: -0.045em;
+    line-height: 1.2;
+}
+
 .dashboard-livebar strong {
     color: var(--green);
     font-size: 10px;
@@ -1065,37 +1092,42 @@ textarea::placeholder {
 }
 
 .withdrawal-feed-window {
-    height: 196px;
-    overflow: hidden;
+    max-height: 280px;
+    overflow: auto;
     border-radius: 9px;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 89%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 89%, transparent 100%);
 }
 
 .withdrawal-feed-track {
-    will-change: transform;
+    display: grid;
 }
 
-.withdrawal-sample-row {
+.withdrawal-activity-empty {
+    margin: 0;
+    padding: 17px 11px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.withdrawal-activity-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
     gap: 14px;
-    height: 56px;
+    min-height: 56px;
     padding: 7px 11px;
     border-bottom: 1px solid var(--line);
 }
 
-.withdrawal-sample-person,
-.withdrawal-sample-details,
-.withdrawal-sample-details > span {
+.withdrawal-activity-person,
+.withdrawal-activity-details,
+.withdrawal-activity-details > span {
     display: flex;
     min-width: 0;
     flex-direction: column;
 }
 
-.withdrawal-sample-destination,
-.withdrawal-sample-amount {
+.withdrawal-activity-destination,
+.withdrawal-activity-amount {
     overflow: hidden;
     color: var(--ink);
     font-size: 12px;
@@ -1104,39 +1136,39 @@ textarea::placeholder {
     white-space: nowrap;
 }
 
-.withdrawal-sample-details > span {
+.withdrawal-activity-details > span {
     color: var(--muted);
     font-size: 10px;
     line-height: 1.45;
 }
 
-.withdrawal-sample-details > span {
+.withdrawal-activity-details > span {
     flex-direction: row;
     flex-wrap: wrap;
     gap: 0 6px;
 }
 
-.withdrawal-sample-status {
+.withdrawal-activity-status {
     font-weight: 700;
 }
 
-.withdrawal-sample-status.paid {
+.withdrawal-activity-status.paid {
     color: var(--green);
 }
 
-.withdrawal-sample-status.pending {
+.withdrawal-activity-status.pending {
     color: #98651b;
 }
 
-.withdrawal-sample-status.processing {
+.withdrawal-activity-status.processing {
     color: var(--primary-deep);
 }
 
-.withdrawal-sample-status.declined {
+.withdrawal-activity-status.declined {
     color: var(--red);
 }
 
-.withdrawal-sample-details time {
+.withdrawal-activity-details time {
     color: var(--soft-muted);
 }
 
@@ -1144,6 +1176,10 @@ textarea::placeholder {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
     gap: 14px;
+}
+
+.dashboard-recharge-activity {
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .activity-panel {
@@ -1768,20 +1804,20 @@ body.dark-mode .container-fluid .btn-primary:hover {
     }
 
     .withdrawal-feed-window {
-        height: 196px;
+        max-height: 280px;
     }
 
-    .withdrawal-sample-row {
+    .withdrawal-activity-row {
         gap: 8px;
         padding: 7px 8px;
     }
 
-    .withdrawal-sample-destination,
-    .withdrawal-sample-amount {
+    .withdrawal-activity-destination,
+    .withdrawal-activity-amount {
         font-size: 11px;
     }
 
-    .withdrawal-sample-details > span {
+    .withdrawal-activity-details > span {
         font-size: 9px;
     }
 }

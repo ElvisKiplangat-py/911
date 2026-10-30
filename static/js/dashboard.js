@@ -12,54 +12,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const selectedPaymentMethodName = document.getElementById('selected-payment-method-name');
     const selectedPaymentMethodDescription = document.getElementById('selected-payment-method-description');
     const paymentSelectionPrompt = document.getElementById('payment-selection-prompt');
-    const withdrawalFeed = document.getElementById('withdrawal-feed-track');
-    const withdrawalFeedToggle = document.getElementById('withdrawal-feed-toggle');
-    const claimDetailsToggle = document.getElementById('claim-details-toggle');
-    const claimDetails = document.getElementById('claim-details');
     const themeToggle = document.getElementById('theme-toggle');
     const body = document.body;
-    const displayCurrency = body.dataset.currencyCode === 'USD' ? 'USD' : 'KES';
-    const displayKesPerUsd = Number(body.dataset.kesPerUsd || 0);
-    const formatWalletAmount = (amountKes) => {
-        if (displayCurrency === 'USD') {
-            if (!displayKesPerUsd) return 'USD —';
-            return `USD ${(Number(amountKes || 0) / displayKesPerUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        }
-        return `KES ${Number(amountKes || 0).toLocaleString('en-KE')}`;
-    };
     const menuButton = document.getElementById('menu-button');
     const sidebar = document.getElementById('sidebar');
     const sidebarClose = document.getElementById('sidebar-close');
     const sidebarBackdrop = document.getElementById('sidebar-backdrop');
     let pendingPaymentId = 0;
     let pollingPaymentId = 0;
-    const sampleMaskedEmails = [
-        'j***@gmail.com', 'a***@outlook.com', 'm***@gmail.com',
-        's***@yahoo.com', 'k***@gmail.com', 'r***@outlook.com'
-    ];
-    const withdrawalPackageAmounts = withdrawalFeed
-        ? (withdrawalFeed.dataset.withdrawalPackages || '')
-            .split(',')
-            .map((amount) => Number.parseInt(amount, 10))
-            .filter((amount) => Number.isInteger(amount) && amount > 0)
-        : [];
-
-const withdrawalTimes = [
-    "Just now",
-    "10 seconds ago",
-    "25 seconds ago",
-    "40 seconds ago",
-    "1 minute ago",
-    "2 minutes ago",
-    "3 minutes ago",
-    "5 minutes ago"
-];
-    const withdrawalSampleStatuses = [
-        { value: 'pending', label: 'Pending' },
-        { value: 'processing', label: 'Processing' },
-        { value: 'paid', label: 'Withdrawn successfully' }
-    ];
-
     const applyTheme = () => {
         const savedTheme = localStorage.getItem('theme');
         if (savedTheme === 'dark') {
@@ -505,93 +465,6 @@ const withdrawalTimes = [
             showAgentFeeMessage('An M-PESA prompt is awaiting confirmation on your phone.', 'pending');
             pollAgentFeePayment(pendingPaymentId);
         }
-    }
-
-    if (withdrawalFeed) {
-        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        let scrollingPaused = prefersReducedMotion;
-        let scrollTimer = null;
-        let transitionTimer = null;
-
-        const populateWithdrawalRow = (row) => {
-            if (row.dataset.withdrawalKind === 'request') return;
-            if (!withdrawalPackageAmounts.length) return;
-            const phoneNumber = `07${String(Math.floor(Math.random() * 100000000)).padStart(8, '0')}`;
-            const amount = withdrawalPackageAmounts[Math.floor(Math.random() * withdrawalPackageAmounts.length)];
-            const status = withdrawalSampleStatuses[Math.floor(Math.random() * withdrawalSampleStatuses.length)];
-            const destination = displayCurrency === 'USD'
-                ? sampleMaskedEmails[Math.floor(Math.random() * sampleMaskedEmails.length)]
-                : `${phoneNumber.slice(0, 3)} **** ${phoneNumber.slice(-3)}`;
-            row.querySelector('.withdrawal-sample-destination').textContent = destination;
-            row.querySelector('.withdrawal-sample-amount').textContent = formatWalletAmount(amount);
-            const statusElement = row.querySelector('.withdrawal-sample-status');
-            statusElement.className = `withdrawal-sample-status ${status.value}`;
-            statusElement.textContent = status.label;
-            row.querySelector('time').textContent = withdrawalTimes[Math.floor(Math.random() * withdrawalTimes.length)];
-        };
-
-        Array.from(withdrawalFeed.children).forEach(populateWithdrawalRow);
-
-        const updateToggle = () => {
-            if (!withdrawalFeedToggle) return;
-            withdrawalFeedToggle.textContent = scrollingPaused ? 'Resume scrolling' : 'Pause scrolling';
-            withdrawalFeedToggle.setAttribute('aria-pressed', String(scrollingPaused));
-        };
-
-        const scheduleNextScroll = () => {
-            window.clearTimeout(scrollTimer);
-            if (scrollingPaused || document.hidden) return;
-            scrollTimer = window.setTimeout(scrollNextWithdrawal, 2600);
-        };
-
-        const scrollNextWithdrawal = () => {
-            if (scrollingPaused || !withdrawalFeed.firstElementChild) return;
-            const firstRow = withdrawalFeed.firstElementChild;
-            const nextRow = firstRow.cloneNode(true);
-            populateWithdrawalRow(nextRow);
-            withdrawalFeed.appendChild(nextRow);
-
-            const rowHeight = firstRow.getBoundingClientRect().height;
-            withdrawalFeed.style.transition = 'transform 620ms cubic-bezier(0.22, 0.75, 0.25, 1)';
-            window.requestAnimationFrame(() => {
-                withdrawalFeed.style.transform = `translateY(-${rowHeight}px)`;
-            });
-
-            window.clearTimeout(transitionTimer);
-            transitionTimer = window.setTimeout(() => {
-                firstRow.remove();
-                withdrawalFeed.style.transition = 'none';
-                withdrawalFeed.style.transform = 'translateY(0)';
-                scheduleNextScroll();
-            }, 660);
-        };
-
-        withdrawalFeedToggle?.addEventListener('click', () => {
-            scrollingPaused = !scrollingPaused;
-            updateToggle();
-            if (scrollingPaused) {
-                window.clearTimeout(scrollTimer);
-            } else {
-                scheduleNextScroll();
-            }
-        });
-
-        document.addEventListener('visibilitychange', scheduleNextScroll);
-        updateToggle();
-        scheduleNextScroll();
-    }
-
-    if (claimDetailsToggle && claimDetails) {
-        claimDetailsToggle.addEventListener('click', () => {
-            const isOpen = !claimDetails.hidden;
-            claimDetails.hidden = isOpen;
-            claimDetailsToggle.setAttribute('aria-expanded', String(!isOpen));
-            claimDetailsToggle.textContent = isOpen ? 'View Claim Details' : 'Hide Claim Details';
-
-            if (!isOpen) {
-                claimDetails.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-        });
     }
 
     function showDepositMessage(message, type) {
