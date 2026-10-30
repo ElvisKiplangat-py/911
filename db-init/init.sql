@@ -108,6 +108,11 @@ CREATE TABLE IF NOT EXISTS loan_requests (
     status VARCHAR(24) NOT NULL DEFAULT 'pending',
     admin_note VARCHAR(500),
     credit_awarded_at DATETIME,
+    loan_term_months INT,
+    terms_accepted_at DATETIME,
+    repayment_due_at DATETIME,
+    repaid_at DATETIME,
+    repayment_note VARCHAR(500),
     reviewed_by INT,
     reviewed_at DATETIME,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -115,6 +120,7 @@ CREATE TABLE IF NOT EXISTS loan_requests (
     INDEX idx_loan_requests_user_id (user_id),
     INDEX idx_loan_requests_status (status),
     INDEX idx_loan_requests_status_created_at (status, created_at),
+    INDEX idx_loan_requests_repayment_due (status, repayment_due_at, repaid_at),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
 );

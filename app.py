@@ -1,6 +1,7 @@
 import os
 import json
 import base64
+import calendar
 import time
 import hashlib
 import hmac
@@ -2012,6 +2013,11 @@ class LoanRequest(db.Model):
     status = db.Column(db.String(24), nullable=False, default="pending", index=True)
     admin_note = db.Column(db.String(500), nullable=True)
     credit_awarded_at = db.Column(db.DateTime, nullable=True)
+    loan_term_months = db.Column(db.Integer, nullable=True)
+    terms_accepted_at = db.Column(db.DateTime, nullable=True)
+    repayment_due_at = db.Column(db.DateTime, nullable=True)
+    repaid_at = db.Column(db.DateTime, nullable=True)
+    repayment_note = db.Column(db.String(500), nullable=True)
     reviewed_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
@@ -2021,6 +2027,7 @@ class LoanRequest(db.Model):
     reviewer = db.relationship("User", foreign_keys=[reviewed_by])
     __table_args__ = (
         db.Index("idx_loan_requests_status_created_at", "status", "created_at"),
+        db.Index("idx_loan_requests_repayment_due", "status", "repayment_due_at", "repaid_at"),
     )
 
 
@@ -3357,9 +3364,9 @@ TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET = 2200
 TASK_OFFER_AVAILABLE_DAYS = 5
 WHATSAPP_VIEW_REWARD = 100
 LOAN_DEPOSIT_BANDS = (
-    {"deposit_minimum": 7000, "maximum_loan": 15500},
-    {"deposit_minimum": 10000, "maximum_loan": 20000},
-    {"deposit_minimum": 15000, "maximum_loan": 30000},
+    {"deposit_minimum": 7000, "maximum_loan": 15500, "repayment_months": 2},
+    {"deposit_minimum": 10000, "maximum_loan": 20000, "repayment_months": 3},
+    {"deposit_minimum": 15000, "maximum_loan": 30000, "repayment_months": 5},
 )
 MINIMUM_LOAN_DEPOSIT = LOAN_DEPOSIT_BANDS[0]["deposit_minimum"]
 AGENT_PROGRAM_FEE = 5000
@@ -3378,6 +3385,23 @@ def maximum_loan_for_deposit_balance(deposit_balance):
         if deposit_balance >= band["deposit_minimum"]:
             return band["maximum_loan"]
     return 0
+
+
+def loan_repayment_term_months(deposit_balance):
+    """Return the repayment term for the qualifying wallet-recharge band."""
+    for band in reversed(LOAN_DEPOSIT_BANDS):
+        if deposit_balance >= band["deposit_minimum"]:
+            return band["repayment_months"]
+    return None
+
+
+def add_calendar_months(value, months):
+    """Add calendar months while clamping month-end dates (for example Jan 31)."""
+    month_index = value.month - 1 + int(months)
+    year = value.year + month_index // 12
+    month = month_index % 12 + 1
+    day = min(value.day, calendar.monthrange(year, month)[1])
+    return value.replace(year=year, month=month, day=day)
 
 
 def wallet_summary_for_user(user_id):
@@ -5754,7 +5778,7 @@ SUPPORT_GUIDED_RESPONSES = {
     ),
     "loans": (
         "Open Loans to see your current request cap. The KES wallet recharge bands are: KES 7,000 supports requests up to KES 15,500; KES 10,000 supports up to KES 20,000; and KES 15,000 or more supports up to KES 30,000. USD accounts see converted amounts using the configured exchange rate.\n"
-        "Only successful wallet recharges, limited by your available wallet balance, count toward a band. Other wallet credits do not count. Your application status and any review note appear on the Loans page."
+        "Repayment is due within 2 months for the KES 7,000 band, 3 months for the KES 10,000 band, or 5 months for the KES 15,000+ band, starting when the loan credit is issued. Late repayment may lead to a review and restrictions on company services or future financial options; another loan request is blocked while a credited loan is overdue. Only successful wallet recharges, limited by your available wallet balance, count toward a band. Other wallet credits do not count. Your application status and any review note appear on the Loans page."
     ),
     "account": (
         "Use the login page’s Forgot password link to request a reset email. Check your inbox and spam folder. Use Account Settings to manage the profile options available to you.\n"
@@ -5810,7 +5834,7 @@ def support_guided_responses_for_country(country_code):
         responses["loans"] = (
             "Open Loans to see your wallet recharge band and maximum request in USD. The USD conversion is "
             "currently unavailable, so loan amounts cannot be displayed until the exchange rate is restored. "
-            "Only successful wallet recharges, limited by your available wallet balance, count toward a band."
+            "Repayment is due within 2 months for the KES 7,000 band, 3 months for the KES 10,000 band, or 5 months for the KES 15,000+ band, starting when the loan credit is issued. Late repayment may lead to a review and restrictions on company services or future financial options; another loan request is blocked while a credited loan is overdue. Only successful wallet recharges, limited by your available wallet balance, count toward a band."
         )
     else:
         responses["loans"] = (
@@ -5820,6 +5844,7 @@ def support_guided_responses_for_country(country_code):
             f"{format_loan_deposit_threshold(10000)} to below {format_loan_deposit_threshold(15000)} "
             f"supports up to {format_loan_limit(20000)}; and from "
             f"{format_loan_deposit_threshold(15000)} or more supports up to {format_loan_limit(30000)}. "
+            "Repayment is due within 2 months for the KES 7,000 band, 3 months for the KES 10,000 band, or 5 months for the KES 15,000+ band, starting when the loan credit is issued. Late repayment may lead to a review and restrictions on company services or future financial options; another loan request is blocked while a credited loan is overdue. "
             "Only successful wallet recharges, limited by your available wallet balance, count toward a band. "
             "Other wallet credits do not count. Your status and review note appear on the Loans page."
         )
@@ -5836,6 +5861,8 @@ SUPPORT_GEMINI_SYSTEM_INSTRUCTION = """
 You are the Sky View Agency website support assistant. Answer only questions about using this website and its services. You cannot access a member’s account, transactions, application status, or payment provider records. Never claim that you checked a user’s account or a specific payment, loan, task, referral, or withdrawal status.
 
 Website facts: members use Grow Wallet to make optional wallet recharges through a payment method shown for their country; wallets are credited after provider confirmation. The current dashboard target is a progress indicator and does not guarantee a cashback payout; direct members to Contact Support to confirm any claim process. Loan request limits use successful wallet recharges, capped by the available wallet balance: KES 7,000 supports up to KES 15,500; KES 10,000 supports up to KES 20,000; and KES 15,000 or more supports up to KES 30,000. Other wallet credits do not count toward the qualifying balance. When answering loan questions, direct members to the Loans page for the maximum displayed in their account currency; do not invent or calculate a USD equivalent. Loan requests are reviewed in the Control Center and their status appears on the Loans page. All-Inclusive costs KES 20,000 and unlocks all three regular task passes and all WhatsApp tiers, and covers the Agent Program fee. It does not change loan eligibility bands, limits, or review. Withdrawal instructions depend on the member’s country and the options shown on the Withdrawals page; an administrator reviews requests and pending funds are reserved. Task listings are available for five days from publication or reactivation. Members must purchase the matching regular task pass or All-Inclusive before viewing and submitting regular tasks. Current regular pass fees and daily rewards are Starter KES 2,000/KES 100, Growth KES 5,000/KES 250, and Pro KES 7,000/KES 350. A member must complete and submit listed work for manual review; at most one regular task reward is credited for each Nairobi day, and there is no automatic daily credit. WhatsApp campaigns appear on the separate WhatsApp Earn page and require a WhatsApp tier or All-Inclusive purchase. WhatsApp status campaigns pay KES 100 per manually verified view, subject to campaign funding and tier cadence limits. Withdrawing approved WhatsApp campaign earnings requires approved Agent access. Before withdrawing regular task earnings, successful wallet recharges totaling KES 2,200 are required after package purchase; members may recharge in installments, only confirmed recharges count, and recharges made before purchase do not count. All-Inclusive covers the Agent Program fee, but the member still applies and requires admin approval. Without All-Inclusive, members outside Kenya may request a manual fee waiver; waiver approval only advances the Agent application and does not grant Agent access. Other task earnings do not require Agent access or referrals. Task pass prices and all withdrawal requirements must be shown before members pay. Only approved agents can share referral codes; referral rewards require the invited member’s first successful wallet recharge. Password reset starts from the login page; profile options are in Account Settings.
+
+Loan repayment terms: the KES 7,000 qualifying recharge band has a 2-month term, the KES 10,000 band has a 3-month term, and the KES 15,000-or-more band has a 5-month term. The deadline starts when the approved loan credit is issued. Late repayment may lead to an account review and restrictions on company services or future financial options. A new loan application is blocked while a credited loan is overdue. Existing requests made before these terms were introduced have no retroactive deadline.
 
 For investment withdrawals, explain that maturity alone does not release the funds: the member must first purchase a regular task pass or All-Inclusive, then complete the Agent Program fee/application requirements and receive admin approval. All-Inclusive covers the Agent Program fee but does not replace the application or approval.
 
@@ -7538,6 +7565,16 @@ def loans():
         .order_by(LoanRequest.created_at.desc())
         .first()
     )
+    loan_now = utc_now_naive()
+    overdue_loan = LoanRequest.query.filter(
+        LoanRequest.user_id == current_user.id,
+        LoanRequest.status == "approved",
+        LoanRequest.credit_awarded_at.isnot(None),
+        LoanRequest.repayment_due_at.isnot(None),
+        LoanRequest.repayment_due_at <= loan_now,
+        LoanRequest.repaid_at.is_(None),
+    ).order_by(LoanRequest.repayment_due_at.asc()).first()
+    repayment_months = loan_repayment_term_months(qualifying_loan_deposit_balance)
 
     if request.method == "POST":
         if not valid_csrf_request():
@@ -7574,10 +7611,21 @@ def loans():
             .with_for_update()
             .first()
         )
+        loan_now = utc_now_naive()
+        overdue_loan = LoanRequest.query.filter(
+            LoanRequest.user_id == locked_user.id,
+            LoanRequest.status == "approved",
+            LoanRequest.credit_awarded_at.isnot(None),
+            LoanRequest.repayment_due_at.isnot(None),
+            LoanRequest.repayment_due_at <= loan_now,
+            LoanRequest.repaid_at.is_(None),
+        ).order_by(LoanRequest.repayment_due_at.asc()).with_for_update().first()
+        repayment_months = loan_repayment_term_months(qualifying_loan_deposit_balance)
 
         raw_amount = request.form.get("amount", "").strip()
         purpose = request.form.get("purpose", "").strip()
         phone = request.form.get("phone", "").strip()
+        repayment_terms_accepted = request.form.get("repayment_terms_accepted") == "yes"
         try:
             amount = parse_user_amount_to_kes(raw_amount, allow_decimals=True)
             normalized_phone = normalize_loan_contact_phone(phone, current_user.country_code)
@@ -7588,7 +7636,13 @@ def loans():
         else:
             phone_error = ""
 
-        if active_request:
+        if overdue_loan:
+            flash(
+                f"Loan #{overdue_loan.id} is overdue. Record repayment and contact support before requesting another loan. "
+                "Late repayment may also lead to restrictions on company services and future financial options.",
+                "warning",
+            )
+        elif active_request:
             flash("You already have a request waiting for review. You can apply again after it is decided.", "warning")
         elif not loan_deposit_eligible:
             flash(
@@ -7610,12 +7664,19 @@ def loans():
             )
         elif phone_error:
             flash(phone_error, "danger")
+        elif not repayment_terms_accepted:
+            flash("Review and accept the repayment deadline and late-payment terms before submitting your request.", "warning")
+        elif not repayment_months:
+            flash("Your qualifying wallet-recharge band does not have an available repayment term. Contact support.", "warning")
         else:
+            accepted_at = utc_now_naive()
             loan_request = LoanRequest(
                 user_id=current_user.id,
                 amount=amount,
                 purpose=purpose,
                 phone=normalized_phone,
+                loan_term_months=repayment_months,
+                terms_accepted_at=accepted_at,
             )
             db.session.add(loan_request)
             db.session.commit()
@@ -7636,6 +7697,9 @@ def loans():
         minimum_loan_deposit=MINIMUM_LOAN_DEPOSIT,
         loan_deposit_bands=LOAN_DEPOSIT_BANDS,
         loan_deposit_eligible=loan_deposit_eligible,
+        overdue_loan=overdue_loan,
+        loan_now=loan_now,
+        repayment_months=repayment_months,
         qualifying_loan_deposit_balance=qualifying_loan_deposit_balance,
         current_loan_limit=current_loan_limit,
         current_loan_limit_display=user_currency_amount(current_loan_limit, rounding=ROUND_DOWN),
@@ -8243,12 +8307,20 @@ def admin_agent_earnings():
 @admin_required
 def admin_loans():
     selected_status = request.args.get("status", "all").lower()
-    valid_statuses = {"all", "pending", "approved", "declined", "revoked"}
+    valid_statuses = {"all", "pending", "approved", "overdue", "declined", "revoked"}
     if selected_status not in valid_statuses:
         selected_status = "all"
 
     query = LoanRequest.query
-    if selected_status != "all":
+    if selected_status == "overdue":
+        query = query.filter(
+            LoanRequest.status == "approved",
+            LoanRequest.credit_awarded_at.isnot(None),
+            LoanRequest.repayment_due_at.isnot(None),
+            LoanRequest.repayment_due_at <= utc_now_naive(),
+            LoanRequest.repaid_at.is_(None),
+        )
+    elif selected_status != "all":
         query = query.filter_by(status=selected_status)
 
     requests_for_review = query.order_by(
@@ -8259,6 +8331,13 @@ def admin_loans():
         "all": LoanRequest.query.count(),
         "pending": LoanRequest.query.filter_by(status="pending").count(),
         "approved": LoanRequest.query.filter_by(status="approved").count(),
+        "overdue": LoanRequest.query.filter(
+            LoanRequest.status == "approved",
+            LoanRequest.credit_awarded_at.isnot(None),
+            LoanRequest.repayment_due_at.isnot(None),
+            LoanRequest.repayment_due_at <= utc_now_naive(),
+            LoanRequest.repaid_at.is_(None),
+        ).count(),
         "declined": LoanRequest.query.filter_by(status="declined").count(),
         "revoked": LoanRequest.query.filter_by(status="revoked").count(),
     }
@@ -8267,6 +8346,7 @@ def admin_loans():
         loan_requests=requests_for_review,
         selected_status=selected_status,
         counts=counts,
+        loan_now=utc_now_naive(),
     )
 
 
@@ -9069,6 +9149,8 @@ def review_loan_request(loan_id):
         flash("Only pending or approved loan requests can be revoked.", "warning")
     elif decision == "revoked" and not admin_note:
         flash("Enter a reason before revoking this loan request.", "danger")
+    elif decision == "revoked" and loan_request.repaid_at is not None:
+        flash("A repaid loan cannot be revoked or have its credit removed.", "warning")
     elif decision == "credit" and (loan_request.status != "approved" or loan_request.credit_awarded_at is not None):
         flash("Only approved loan requests without an account credit can be credited.", "warning")
     elif decision in {"approved", "credit"} and loan_user is None:
@@ -9090,7 +9172,14 @@ def review_loan_request(loan_id):
         if decision in {"approved", "declined", "revoked"}:
             loan_request.status = decision
         if decision in {"approved", "credit"}:
-            loan_request.credit_awarded_at = utc_now_naive()
+            credit_time = utc_now_naive()
+            if not was_credited:
+                loan_request.credit_awarded_at = credit_time
+                if loan_request.loan_term_months:
+                    loan_request.repayment_due_at = add_calendar_months(
+                        credit_time,
+                        loan_request.loan_term_months,
+                    )
         loan_request.admin_note = admin_note or None
         loan_request.reviewed_by = current_user.id
         loan_request.reviewed_at = utc_now_naive()
@@ -9113,6 +9202,37 @@ def review_loan_request(loan_id):
             flash(f"Loan request #{loan_request.id} marked {decision}.", "success")
 
     return redirect(url_for("admin_loans", status=request.args.get("status", "pending")))
+
+
+@app.route("/control-center/loans/<int:loan_id>/repayment", methods=["POST"])
+@limiter.limit("30 per minute", key_func=get_client_ip)
+@admin_required
+def record_loan_repayment(loan_id):
+    if not valid_csrf_request():
+        abort(400)
+
+    loan_request = LoanRequest.query.filter_by(id=loan_id).with_for_update().first_or_404()
+    repayment_note = request.form.get("repayment_note", "").strip()
+    selected_status = request.args.get("status", "all")
+    if loan_request.status != "approved" or loan_request.credit_awarded_at is None:
+        flash("Only approved and credited loans can be marked as repaid.", "warning")
+    elif loan_request.repaid_at is not None:
+        flash("Repayment has already been recorded for this loan.", "warning")
+    elif not repayment_note or len(repayment_note) > 500:
+        flash("Enter the repayment receipt or a short note confirming how it was received.", "danger")
+    else:
+        loan_request.repaid_at = utc_now_naive()
+        loan_request.repayment_note = repayment_note
+        db.session.commit()
+        app.logger.info(
+            "loan_repayment_recorded loan_id=%s reviewer_id=%s member_id=%s",
+            loan_request.id,
+            current_user.id,
+            loan_request.user_id,
+        )
+        flash(f"Repayment recorded for loan #{loan_request.id}.", "success")
+
+    return redirect(url_for("admin_loans", status=selected_status))
 
 @app.route("/support")
 @login_required
@@ -9595,6 +9715,35 @@ def upgrade_local_sqlite_loan_credit_column():
         app.logger.info("Applied local SQLite loan-credit schema update")
 
 
+def upgrade_local_sqlite_loan_repayment_columns():
+    if is_production or db.engine.dialect.name != "sqlite":
+        return
+
+    inspector = sqlalchemy_inspect(db.engine)
+    if not inspector.has_table("loan_requests"):
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("loan_requests")}
+    definitions = {
+        "loan_term_months": "INTEGER",
+        "terms_accepted_at": "DATETIME",
+        "repayment_due_at": "DATETIME",
+        "repaid_at": "DATETIME",
+        "repayment_note": "VARCHAR(500)",
+    }
+    with db.engine.begin() as connection:
+        for column_name, sql_type in definitions.items():
+            if column_name not in columns:
+                connection.execute(sqlalchemy_text(
+                    f"ALTER TABLE loan_requests ADD COLUMN {column_name} {sql_type}"
+                ))
+        connection.execute(sqlalchemy_text(
+            "CREATE INDEX IF NOT EXISTS idx_loan_requests_repayment_due "
+            "ON loan_requests (status, repayment_due_at, repaid_at)"
+        ))
+    app.logger.info("Applied local SQLite loan-repayment schema update")
+
+
 def upgrade_local_sqlite_agent_program_fee_columns():
     if is_production or db.engine.dialect.name != "sqlite":
         return
@@ -10013,6 +10162,7 @@ def initialize_database():
             if auto_create_tables:
                 db.create_all()
                 upgrade_local_sqlite_loan_credit_column()
+                upgrade_local_sqlite_loan_repayment_columns()
                 upgrade_local_sqlite_agent_program_fee_columns()
                 upgrade_local_sqlite_agent_fee_waiver_columns()
                 upgrade_local_sqlite_agent_whatsapp_columns()

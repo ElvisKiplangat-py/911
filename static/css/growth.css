@@ -593,6 +593,71 @@
     line-height: 1.5;
 }
 
+.loan-band-term {
+    margin-top: 11px !important;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--ink) !important;
+    font-weight: 750;
+}
+
+.loan-repayment-terms {
+    display: grid;
+    gap: 9px;
+    margin-top: 6px;
+    padding: 14px;
+    border: 1px solid rgba(217, 163, 62, .35);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--amber) 7%, var(--panel));
+}
+
+.loan-repayment-terms > strong {
+    color: var(--ink);
+    font-size: 13px;
+}
+
+.loan-repayment-terms > p,
+.loan-overdue-alert p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.loan-repayment-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.loan-repayment-consent input {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+    margin: 1px 0 0;
+    accent-color: var(--primary);
+}
+
+.loan-overdue-alert {
+    display: grid;
+    gap: 7px;
+    border-color: rgba(178, 50, 57, .3);
+    background: color-mix(in srgb, #b23239 5%, var(--panel));
+}
+
+.loan-overdue-alert > strong,
+.loan-overdue-copy,
+.loan-credit-note.overdue {
+    color: #a3232a !important;
+}
+
+.loan-overdue-alert > strong { font-size: 14px; }
+.loan-credit-note.overdue { font-weight: 750; }
+.loan-repayment-record-form { margin-top: 10px; }
+
 .loan-status {
     display: inline-flex;
     align-items: center;
@@ -2712,6 +2777,12 @@ body.dark-mode .loan-review-note.approved,
 body.dark-mode .task-review-result.approved,
 body.dark-mode .task-submission-status strong {
     color: #4ade80;
+}
+
+body.dark-mode .loan-overdue-alert > strong,
+body.dark-mode .loan-overdue-copy,
+body.dark-mode .loan-credit-note.overdue {
+    color: #fca5a5 !important;
 }
 
 body.dark-mode .task-action-btn.completed {

@@ -27,6 +27,8 @@ For a fresh production database, `AUTO_CREATE_TABLES=true` creates the current S
 
 For an existing PostgreSQL database that is not being bootstrapped from empty, apply the migration in `db-init/upgrade-investments.postgresql.sql` before deploying the Investments feature.
 
+Before deploying the loan repayment deadline feature to an existing PostgreSQL database, apply `db-init/upgrade-loan-repayment.postgresql.sql`. Existing loan requests are left without a retroactive repayment date; deadlines apply to new applications that accept the displayed terms.
+
 ### How to use variables from the old deployment
 
 The variable-name list is an inventory, not a backup: it does not contain any of the old values. Do not paste old database, Redis, or secret values into the new project.

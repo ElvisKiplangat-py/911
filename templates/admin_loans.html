@@ -3,7 +3,7 @@
 {% block title %}Loan review · Admin{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261031-loan-repayment') }}">
 {% endblock %}
 
 {% block page_title %}Loan review{% endblock %}
@@ -32,7 +32,7 @@
         {% endif %}
     {% endwith %}
 
-    <div class="loan-admin-metrics loan-admin-metrics-five">
+    <div class="loan-admin-metrics loan-admin-metrics-six">
         <a class="loan-admin-metric {{ 'selected' if selected_status == 'all' else '' }}" href="{{ url_for('admin_loans', status='all') }}">
             <span>All requests</span><strong>{{ counts.all }}</strong>
         </a>
@@ -41,6 +41,9 @@
         </a>
         <a class="loan-admin-metric {{ 'selected' if selected_status == 'approved' else '' }}" href="{{ url_for('admin_loans', status='approved') }}">
             <span>Approved</span><strong>{{ counts.approved }}</strong>
+        </a>
+        <a class="loan-admin-metric {{ 'selected' if selected_status == 'overdue' else '' }}" href="{{ url_for('admin_loans', status='overdue') }}">
+            <span>Overdue</span><strong>{{ counts.overdue }}</strong>
         </a>
         <a class="loan-admin-metric {{ 'selected' if selected_status == 'declined' else '' }}" href="{{ url_for('admin_loans', status='declined') }}">
             <span>Declined</span><strong>{{ counts.declined }}</strong>
@@ -84,6 +87,15 @@
                     <div><span>Purpose</span><strong>{{ loan.purpose|replace('-', ' ')|title }}</strong></div>
                     <div><span>Contact</span><a href="tel:{{ loan.phone if loan.phone.startswith('+') else '+' ~ loan.phone }}">{{ loan.phone if loan.phone.startswith('+') else '+' ~ loan.phone }}</a></div>
                     <div><span>Submitted (EAT)</span><strong>{{ loan.created_at|strftime('%d %b %Y, %H:%M') }}</strong></div>
+                    {% if loan.credit_awarded_at %}
+                    <div><span>Repayment deadline</span><strong>{% if loan.repayment_due_at %}{{ loan.repayment_due_at|strftime('%d %b %Y') }} EAT{% else %}No deadline (earlier request){% endif %}</strong></div>
+                    <div><span>Repayment status</span><strong>{% if loan.repaid_at %}Received {{ loan.repaid_at|strftime('%d %b %Y') }} EAT{% elif loan.repayment_due_at and loan.repayment_due_at <= loan_now %}OVERDUE{% elif loan.repayment_due_at %}Due in time{% else %}No term recorded{% endif %}</strong></div>
+                    {% elif loan.loan_term_months %}
+                    <div><span>Accepted repayment term</span><strong>{{ loan.loan_term_months }} months from credit</strong></div>
+                    <div><span>Terms accepted (EAT)</span><strong>{{ loan.terms_accepted_at|strftime('%d %b %Y, %H:%M') if loan.terms_accepted_at else 'Not recorded' }}</strong></div>
+                    {% else %}
+                    <div><span>Repayment terms</span><strong>Earlier request · no deadline</strong></div>
+                    {% endif %}
                 </div>
 
                 {% if not loan_user %}
@@ -112,10 +124,19 @@
                     <div class="admin-loan-decision">
                         {% if loan.credit_awarded_at %}
                             <span>KES {{ "{:,}".format(loan.amount) }} credited {{ loan.credit_awarded_at|strftime('%d %b %Y, %H:%M') }} EAT.</span>
+                            {% if loan.repaid_at %}<p>Repayment recorded {{ loan.repaid_at|strftime('%d %b %Y, %H:%M') }} EAT. {{ loan.repayment_note }}</p>{% elif loan.repayment_due_at and loan.repayment_due_at <= loan_now %}<p class="loan-overdue-copy">Late payment may lead to restrictions on the member’s service access and future financial options. Review the account as needed.</p>{% endif %}
                         {% else %}
                             <span>Approved, but no account credit has been issued yet.</span>
                         {% endif %}
                     </div>
+                    {% if loan.credit_awarded_at and not loan.repaid_at %}
+                    <form class="loan-review-form loan-repayment-record-form" action="{{ url_for('record_loan_repayment', loan_id=loan.id, status=selected_status) }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <label for="loan-repayment-note-{{ loan.id }}">Repayment receipt or confirmation</label>
+                        <input id="loan-repayment-note-{{ loan.id }}" name="repayment_note" type="text" maxlength="500" placeholder="Receipt number or how repayment was received" required>
+                        <div class="loan-review-actions"><button type="submit" class="loan-approve-button">Record repayment received</button></div>
+                    </form>
+                    {% endif %}
                 {% endif %}
                 {% else %}
                 <div class="admin-loan-decision">

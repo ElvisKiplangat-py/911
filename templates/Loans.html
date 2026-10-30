@@ -3,7 +3,7 @@
 {% block title %}Loans{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261014-dark-green-approval') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261031-loan-repayment') }}">
 {% endblock %}
 
 {% block page_title %}Loans{% endblock %}
@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">Wallet-recharge-based eligibility</p>
             <h2>Apply for a loan</h2>
-            <p>Your maximum request depends on successful wallet recharges and your available wallet balance. USD amounts use the configured exchange rate.</p>
+            <p>Your maximum request and repayment deadline depend on your successful wallet-recharge band. The deadline starts when a loan is credited. USD amounts use the configured exchange rate.</p>
         </div>
         <div class="hero-stat">
             <span>Current request cap</span>
@@ -70,11 +70,19 @@
                 <strong>{{ band.deposit_minimum|loan_deposit_threshold }}+</strong>
                 <p>At this balance or above, maximum request: {{ band.maximum_loan|loan_limit }}</p>
                 {% endif %}
+                <p class="loan-band-term">Repay within {{ band.repayment_months }} {{ 'month' if band.repayment_months == 1 else 'months' }} after credit.</p>
             </article>
             {% endfor %}
         </div>
         <p class="loan-form-hint">Your qualifying balance is the lower of your confirmed successful wallet recharges and available wallet balance. It sets your application limit; it is not placed in a separate locked reserve. We check the balance again before approval.</p>
     </section>
+
+    {% if overdue_loan %}
+    <section class="review-note loan-overdue-alert" role="alert">
+        <strong>Loan #{{ overdue_loan.id }} is overdue</strong>
+        <p>Repayment was due {{ overdue_loan.repayment_due_at|strftime('%d %b %Y') }} EAT. <a href="{{ url_for('support') }}">Contact support</a> for repayment instructions and have the payment recorded. You cannot submit another loan request while this one remains overdue. Late repayment may also lead to a review and restrictions on company services or future financial options.</p>
+    </section>
+    {% endif %}
 
     <section class="action-panel loan-application-panel">
         <div>
@@ -82,7 +90,11 @@
             {% if active_request %}
                 <h3>Your request is in review</h3>
                 <p>We have your application for {{ active_request.amount|money }}. We aim to review it within 24 hours.</p>
+                {% if active_request.loan_term_months %}<p>If approved, repayment will be due within {{ active_request.loan_term_months }} months from the date the loan is credited.</p>{% else %}<p>This request was submitted before repayment deadlines were introduced, so no repayment term is recorded for it.</p>{% endif %}
                 <span class="loan-status pending">Pending review</span>
+            {% elif overdue_loan %}
+                <h3>Repayment is needed before another loan request</h3>
+                <p>Loan #{{ overdue_loan.id }} is overdue. Contact support for repayment instructions. Once the repayment is received and recorded, you can apply again if you still meet the eligibility requirements.</p>
             {% elif not loan_deposit_eligible %}
                 <h3>Build your qualifying wallet balance to apply</h3>
                 <p>Your qualifying amount is {{ qualifying_loan_deposit_balance|money }}. Confirmed wallet recharges: {{ wallet.deposit_balance|money }}; available wallet balance: {{ wallet.available_balance|money }}.</p>
@@ -96,12 +108,12 @@
             {% endif %}
         </div>
 
-        {% if not active_request and not loan_deposit_eligible %}
+        {% if not active_request and not overdue_loan and not loan_deposit_eligible %}
         <div class="loan-eligibility-action">
             <span>Make successful wallet recharges to meet the loan requirement.</span>
             <a class="button-primary" href="{{ url_for('recharge') }}">Grow your wallet</a>
         </div>
-        {% elif not active_request %}
+        {% elif not active_request and not overdue_loan %}
         <form class="growth-form loan-form" action="{{ url_for('loans') }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label for="loan-amount">Amount requested</label>
@@ -119,6 +131,11 @@
             <label for="loan-phone">Contact phone</label>
             <input id="loan-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{ '07XX XXX XXX' if currency_code == 'KES' else '+ country code and phone number' }}" required>
             <p class="loan-form-hint">{% if currency_code == 'KES' %}Enter your mobile number, for example 0712 345 678.{% else %}Include + and your country calling code. Your request is shown in USD and converted to KES for review.{% endif %}</p>
+            <div class="loan-repayment-terms">
+                <strong>Repayment term: {{ repayment_months }} months after the loan is credited</strong>
+                <p>The exact due date will be shown after credit. <a href="{{ url_for('support') }}">Contact support</a> for repayment instructions. If you pay late, the company may review your account and restrict access to its services or future financial options. Another loan application is blocked while a credited loan is overdue.</p>
+                <label class="loan-repayment-consent"><input type="checkbox" name="repayment_terms_accepted" value="yes" required><span>I have read and accept this repayment deadline and the possible consequences of late payment.</span></label>
+            </div>
             <button type="submit" {% if currency_code == 'USD' and not usd_display_ready %}disabled{% endif %}>Submit loan request</button>
         </form>
         {% endif %}
@@ -140,6 +157,7 @@
                         <th scope="col">Request</th>
                         <th scope="col">Amount</th>
                         <th scope="col">Submitted (EAT)</th>
+                        <th scope="col">Repayment</th>
                         <th scope="col">Status</th>
                         <th scope="col">Review update</th>
                     </tr>
@@ -153,6 +171,18 @@
                         </td>
                         <td class="loan-amount-cell">{{ loan.amount|money }}</td>
                         <td>{{ loan.created_at|strftime('%d %b %Y, %H:%M') }}</td>
+                        <td>
+                            {% if loan.repaid_at %}
+                                <span class="loan-credit-note">Repaid {{ loan.repaid_at|strftime('%d %b %Y') }} EAT</span>
+                            {% elif loan.status == 'approved' and loan.credit_awarded_at and loan.repayment_due_at %}
+                                <strong>{{ loan.repayment_due_at|strftime('%d %b %Y') }} EAT</strong>
+                                {% if loan.repayment_due_at <= loan_now %}<span class="loan-credit-note overdue">Overdue · contact support</span>{% else %}<span class="loan-credit-note">{{ loan.loan_term_months }}-month term from credit</span>{% endif %}
+                            {% elif loan.status in ['pending', 'approved'] and loan.loan_term_months %}
+                                <span class="loan-credit-note">{{ loan.loan_term_months }} months from credit, if approved</span>
+                            {% else %}
+                                <span class="loan-credit-note">No repayment deadline</span>
+                            {% endif %}
+                        </td>
                         <td>
                             <span class="loan-status {{ loan.status }}">{{ loan.status|title }}{% if loan.status == 'pending' %} review{% endif %}</span>
                             {% if loan.status == 'approved' and loan.credit_awarded_at %}<span class="loan-credit-note">Credited to account</span>{% elif loan.status == 'approved' %}<span class="loan-credit-note">Awaiting account credit</span>{% elif loan.status == 'revoked' and loan.credit_awarded_at %}<span class="loan-credit-note reversed">Credit removed</span>{% elif loan.status == 'revoked' %}<span class="loan-credit-note reversed">Revoked before credit</span>{% endif %}
@@ -187,8 +217,8 @@
     </section>
 
     <section class="review-note loan-disclaimer">
-        <strong>Application and credit status</strong>
-        <p>Loan applications are reviewed by the agency. An approved amount is added to your in-app account balance; withdrawing it follows the separate withdrawal process.</p>
+        <strong>Repayment and account status</strong>
+        <p>Loan applications are reviewed by the agency. An approved amount is added to your in-app account balance; withdrawing it follows the separate withdrawal process. Repayment instructions are available from support. Late repayment may lead to a review and possible restrictions on company services and future financial options.</p>
     </section>
 </section>
 {% endblock %}
