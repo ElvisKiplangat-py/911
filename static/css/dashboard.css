@@ -1,8 +1,8 @@
 :root {
     color-scheme: light;
     --ink: #26263a;
-    --muted: #77788c;
-    --soft-muted: #9293a5;
+    --muted: #6d6e80;
+    --soft-muted: #828395;
     --page: #f7f8fc;
     --panel: #ffffff;
     --panel-soft: #fbfbfe;
@@ -824,7 +824,7 @@ body.dark-mode .dashboard-overview-action {
 .hero-copy > p:not(.eyebrow) {
     max-width: 560px;
     margin: 12px 0 0;
-    color: #7f8093;
+    color: #6d6e80;
     font-size: 14px;
     line-height: 1.65;
 }
@@ -841,7 +841,7 @@ body.dark-mode .dashboard-overview-action {
     border: 1px solid #e8e7f7;
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.75);
-    color: #77768e;
+    color: #6d6e80;
     font-size: 11px;
     font-weight: 600;
 }

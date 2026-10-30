@@ -1,6 +1,6 @@
 :root {
     --ink: #26263a;
-    --muted: #828398;
+    --muted: #77788c;
     --line: #e8e9f0;
     --page: #f7f8fc;
     --panel: #fff;
@@ -212,7 +212,7 @@ body {
 
 .public-footer {
     margin-top: 15px;
-    color: #9899a8;
+    color: #858697;
     font-size: 10px;
     line-height: 1.6;
     text-align: center;

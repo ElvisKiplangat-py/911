@@ -1,6 +1,6 @@
 :root {
     --ink: #26263a;
-    --muted: #828398;
+    --muted: #77788c;
     --line: #e8e9f0;
     --page: #f7f8fc;
     --panel: #fff;
@@ -341,7 +341,7 @@ input {
 .input-box small {
     display: block;
     margin-top: 6px;
-    color: #85869a;
+    color: #77788c;
     font-size: 10px;
     line-height: 1.45;
 }
@@ -413,7 +413,7 @@ input {
     border: 0;
     border-radius: 5px;
     background: #f3f3f8;
-    color: #74758a;
+    color: #696a7d;
     cursor: pointer;
     font-size: 10px;
     font-weight: 700;

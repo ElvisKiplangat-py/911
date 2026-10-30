@@ -6,11 +6,11 @@
     <title>{% block title %}Sky View Agency{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Manage your Sky View Agency wallet, recharges, rewards, applications, and account settings.{% endblock %}">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261031-dashboard-infinite-loop') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261031-text-contrast') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css', v='20261031-whatsapp-toggle') }}">
     {% block head_extra %}{% endblock %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css', v='20261031-text-contrast') }}">
     <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
 <body data-currency-code="{{ currency_code }}" data-kes-per-usd="{{ kes_per_usd_display }}">

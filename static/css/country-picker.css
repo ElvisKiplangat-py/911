@@ -34,7 +34,7 @@ input.country-search {
     border: 1px solid #dedfea;
     border-radius: 8px;
     background: #fff;
-    color: #9293a5;
+    color: #828395;
     cursor: pointer;
     font: inherit;
     font-size: 12px;
@@ -59,7 +59,7 @@ input.country-search {
 }
 
 .country-picker-chevron {
-    color: #85869a;
+    color: #77788c;
     font-size: 18px;
     line-height: 1;
     transition: transform 150ms ease;
@@ -149,7 +149,7 @@ input.country-search {
 }
 
 .country-picker-option-code {
-    color: var(--muted, #828398);
+    color: var(--muted, #77788c);
     font-size: 10px;
     text-transform: uppercase;
 }
@@ -174,14 +174,14 @@ input.country-search:focus {
 }
 
 input.country-search::placeholder {
-    color: var(--soft-muted, #9293a5);
+    color: var(--soft-muted, #828395);
 }
 
 .country-search-status {
     display: block;
     min-height: 0;
     margin: -3px 0 8px;
-    color: var(--muted, #77788c);
+    color: var(--muted, #6d6e80);
     font-size: 11px;
     line-height: 1.4;
 }
