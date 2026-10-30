@@ -13,7 +13,8 @@
         <a class="success-brand" href="{{ url_for('dashboard') }}" aria-label="Sky View Agency home">
             <img class="success-brand-image" src="{{ url_for('static', filename='logo.jpeg', v='20261020') }}" alt="Sky View Agency">
         </a>
-        <section class="success-card paypal-confirm-card" aria-labelledby="paypal-confirm-title">
+        <section class="success-card paypal-confirm-card" id="paypal-confirmation" aria-labelledby="paypal-confirm-title"
+            data-expires-at="{{ payment_timeout_at }}">
             <div class="success-status"><span></span>Secure payment check</div>
             <div class="paypal-confirm-icon" aria-hidden="true"><img src="{{ url_for('static', filename='img/payments/paypal-logo.jpeg') }}" alt=""></div>
             <h1 id="paypal-confirm-title">Confirming your payment</h1>
@@ -34,11 +35,22 @@
         (() => {
             const message = document.getElementById('paypal-confirm-message');
             const button = document.getElementById('paypal-check-button');
+            const card = document.getElementById('paypal-confirmation');
+            const expiresAt = Date.parse(card.dataset.expiresAt);
             const captureUrl = {{ capture_url|tojson }};
             const csrfToken = {{ csrf_token|tojson }};
             const paymentId = {{ payment.id|tojson }};
             const orderId = {{ payment.checkout_request_id|tojson }};
             let checking = false;
+            let expiryTimer = null;
+
+            const scheduleExpiryCheck = () => {
+                if (expiryTimer || !Number.isFinite(expiresAt)) return;
+                expiryTimer = setTimeout(() => {
+                    expiryTimer = null;
+                    checkPayment();
+                }, Math.max(1000, expiresAt - Date.now() + 250));
+            };
 
             const checkPayment = async () => {
                 if (checking) return;
@@ -60,15 +72,16 @@
                         return;
                     }
                     if (result.status === 'failed') {
-                        message.textContent = result.message || 'This payment was not confirmed within 20 minutes. If PayPal charged you, do not pay again; contact support with the transaction reference.';
-                        message.className = 'success-summary error';
+                        window.location.assign(`/recharge?attempt=${encodeURIComponent(paymentId)}`);
                         return;
                     }
                     message.textContent = result.message || result.error || 'PayPal has not confirmed this payment yet. You can check again shortly.';
                     message.className = 'success-summary payment-check-note';
+                    scheduleExpiryCheck();
                 } catch {
                     message.textContent = 'We could not reach PayPal right now. Your wallet has not been credited; check again in a moment.';
                     message.className = 'success-summary payment-check-note';
+                    scheduleExpiryCheck();
                 } finally {
                     checking = false;
                     button.disabled = false;

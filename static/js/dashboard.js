@@ -525,7 +525,8 @@ document.addEventListener('DOMContentLoaded', () => {
         pollingPaymentId = paymentId;
         const statusUrl = `/payments/${paymentId}/status`;
         let attempts = 0;
-        const maxAttempts = 60;
+        const maxAttempts = 100;
+        const pollIntervalMs = 10000;
 
         const checkStatus = async () => {
             attempts += 1;
@@ -546,24 +547,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 if (payment.status === 'failed') {
-                    showDepositMessage(payment.message || 'M-PESA payment was not completed.', 'error');
-                    history.replaceState(null, '', depositForm.dataset.pageUrl || '/recharge');
                     pendingPaymentId = 0;
                     depositForm.dataset.pendingPaymentId = '';
                     pollingPaymentId = 0;
-                    setDepositLoading(button, false);
+                    const pageUrl = depositForm.dataset.pageUrl || '/recharge';
+                    window.location.assign(`${pageUrl}?attempt=${encodeURIComponent(payment.id || paymentId)}`);
                     return;
                 }
 
                 if (attempts >= maxAttempts) {
                     pollingPaymentId = 0;
-                    showDepositMessage('The 4-minute M-PESA confirmation window has ended. Check the request status; if you were charged, contact support with your receipt. This will not send another prompt.', 'pending');
+                    showDepositMessage('We could not retrieve a confirmation within 15 minutes. Check the payment status before trying again; if you were charged, contact support with your payment reference.', 'error');
                     setDepositLoading(button, false, 'Check payment status');
                     return;
                 }
 
                 if (button) button.disabled = true;
-                setTimeout(checkStatus, 4000);
+                setTimeout(checkStatus, pollIntervalMs);
             } catch {
                 if (attempts >= maxAttempts) {
                     pollingPaymentId = 0;
@@ -572,7 +572,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 showDepositMessage('We temporarily could not check payment status. Retrying shortly.', 'error');
-                setTimeout(checkStatus, 4000);
+                setTimeout(checkStatus, pollIntervalMs);
             }
         };
 

@@ -17,6 +17,7 @@
             data-payment-id="{{ payment.id }}"
             data-reference="{{ reference }}"
             data-verify-url="{{ verify_url }}"
+            data-expires-at="{{ payment_timeout_at }}"
             data-csrf-token="{{ csrf_token }}">
             <div class="success-status"><span></span><strong id="paystack-confirm-status">Secure payment check</strong></div>
             <div class="pending-spinner" aria-hidden="true" style="width:42px;height:42px;margin:24px auto;border-width:3px;"></div>
@@ -41,9 +42,20 @@
             const message = document.getElementById('paystack-confirm-message');
             const status = document.getElementById('paystack-confirm-status');
             const button = document.getElementById('paystack-check-button');
+            const expiresAt = Date.parse(card.dataset.expiresAt);
             const attemptsLimit = 15;
             let attempts = 0;
             let checking = false;
+            let expiryTimer = null;
+
+            const scheduleExpiryCheck = () => {
+                if (expiryTimer || !Number.isFinite(expiresAt)) return;
+                expiryTimer = setTimeout(() => {
+                    expiryTimer = null;
+                    attempts = 0;
+                    checkPayment();
+                }, Math.max(1000, expiresAt - Date.now() + 250));
+            };
 
             const checkPayment = async () => {
                 if (checking) return;
@@ -96,11 +108,13 @@
                     }
                     button.textContent = 'Check again';
                     button.disabled = false;
+                    scheduleExpiryCheck();
                 } catch (error) {
                     status.textContent = 'We could not reach Paystack';
                     message.textContent = error.message || 'Your payment has not been marked as successful. Please try checking again.';
                     button.textContent = 'Try again';
                     button.disabled = false;
+                    scheduleExpiryCheck();
                 }
                 checking = false;
             };

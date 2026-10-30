@@ -258,7 +258,7 @@
         </div>
     </dialog>
     <script src="{{ url_for('static', filename='js/country-picker.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261031-dashboard-infinite-loop') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261031-deposit-timeout') }}"></script>
     <script src="{{ url_for('static', filename='js/confirm-dialog.js', v='20261023-confirm-dialog') }}"></script>
     {% if current_user.is_authenticated %}
     <script src="{{ url_for('static', filename='js/presence.js') }}" data-heartbeat-url="{{ url_for('presence_heartbeat') }}" data-csrf-token="{{ csrf_token }}"></script>

@@ -977,6 +977,9 @@ def inject_company_profile():
             Payment.query.filter_by(
                 payment_type="wallet_deposit",
                 status="pending",
+            ).filter(
+                Payment.created_at
+                > utc_now_naive() - timedelta(minutes=WALLET_DEPOSIT_PENDING_TIMEOUT_MINUTES)
             ).count()
             if admin_access else 0
         ),
@@ -2001,6 +2004,41 @@ class Payment(db.Model):
     created_at = db.Column(db.DateTime, default=utc_now_naive)
     updated_at = db.Column(db.DateTime, default=utc_now_naive, onupdate=utc_now_naive)
     user = db.relationship("User", foreign_keys=[user_id], backref=db.backref("payments", lazy=True))
+
+
+WALLET_DEPOSIT_PENDING_TIMEOUT_MINUTES = 15
+WALLET_DEPOSIT_TIMEOUT_MESSAGE = (
+    "No provider confirmation was received within 15 minutes. "
+    "If you were charged, contact support with your payment reference."
+)
+
+
+def expire_stale_pending_wallet_deposits(now=None):
+    """Mark unconfirmed wallet deposits failed at the shared 15-minute limit."""
+    now = now or utc_now_naive()
+    cutoff = now - timedelta(minutes=WALLET_DEPOSIT_PENDING_TIMEOUT_MINUTES)
+    expired_count = (
+        Payment.query.filter(
+            Payment.payment_type == "wallet_deposit",
+            Payment.status == "pending",
+            db.or_(Payment.created_at.is_(None), Payment.created_at <= cutoff),
+        )
+        .update(
+            {
+                Payment.status: "failed",
+                Payment.result_description: WALLET_DEPOSIT_TIMEOUT_MESSAGE,
+                Payment.updated_at: now,
+            },
+            synchronize_session=False,
+        )
+    )
+    if expired_count:
+        db.session.commit()
+        app.logger.info(
+            "wallet_deposits_expired_after_confirmation_timeout count=%s",
+            expired_count,
+        )
+    return expired_count
 
 
 class LoanRequest(db.Model):
@@ -3535,6 +3573,7 @@ def wallet_summary_for_user(user_id):
 @app.route("/dashboard")
 @login_required
 def dashboard():
+    expire_stale_pending_wallet_deposits()
     recent_payments = (
         Payment.query.filter_by(user_id=current_user.id, payment_type="wallet_deposit")
         .order_by(Payment.created_at.desc())
@@ -4051,8 +4090,10 @@ def legacy_deposit_redirect():
 @app.route("/recharge", endpoint="recharge")
 @login_required
 def deposit():
+    expire_stale_pending_wallet_deposits()
     payment_attempt = None
     failure_notice = False
+    failure_message = None
     requested_investment_package = request.args.get("resume_investment_package", "").strip()
     requested_investment_term = request.args.get("resume_investment_term", "").strip()
     if (
@@ -4109,6 +4150,11 @@ def deposit():
         if payment_attempt and payment_attempt.status == "paid":
             return redirect(url_for("payment_success", payment_id=payment_attempt.id))
         if payment_attempt and payment_attempt.status == "failed":
+            failure_message = (
+                payment_attempt.result_description
+                or payment_attempt.response_description
+                or "No funds were added. You can choose a payment method and try again."
+            )
             payment_attempt = None
             failure_notice = True
 
@@ -4156,6 +4202,7 @@ def deposit():
         confirmed_packages=confirmed_packages,
         pending_payment=payment_attempt,
         failure_notice=failure_notice,
+        failure_message=failure_message,
         minimum_deposit=MINIMUM_WALLET_DEPOSIT,
         minimum_deposit_display=user_currency_amount(MINIMUM_WALLET_DEPOSIT),
         paypal_configured=is_paypal_configured(),
@@ -4264,6 +4311,7 @@ def payment_success(payment_id):
 def initialize_paystack_payment():
     if not valid_csrf_request():
         return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
+    expire_stale_pending_wallet_deposits()
     if not is_paystack_configured():
         if current_currency_code() == "USD" and not app.config.get("PAYSTACK_USD_ENABLED"):
             message = "Card checkout is temporarily unavailable for this account. Choose PayPal or contact support."
@@ -4416,6 +4464,7 @@ def initialize_paystack_payment():
 @app.route("/payments/paystack/return")
 @login_required
 def paystack_return():
+    expire_stale_pending_wallet_deposits()
     payment = Payment.query.filter_by(
         id=request.args.get("payment_id", type=int),
         user_id=current_user.id,
@@ -4437,6 +4486,10 @@ def paystack_return():
         reference=reference,
         csrf_token=get_csrf_token(),
         verify_url=url_for("verify_paystack_payment"),
+        payment_timeout_at=(
+            (payment.created_at + timedelta(minutes=WALLET_DEPOSIT_PENDING_TIMEOUT_MINUTES)).isoformat() + "Z"
+            if payment.created_at else utc_now_naive().isoformat() + "Z"
+        ),
     )
 
 
@@ -4447,6 +4500,7 @@ def paystack_return():
 def verify_paystack_payment():
     if not valid_csrf_request():
         return jsonify({"error": "Your session security token expired. Refresh the page and try again."}), 400
+    expire_stale_pending_wallet_deposits()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Invalid payment check."}), 400
@@ -4468,11 +4522,23 @@ def verify_paystack_payment():
     if payment.status == "paid":
         return jsonify({"status": "paid", "redirect_url": url_for("payment_success", payment_id=payment.id)})
     if not app.config.get("PAYSTACK_SECRET_KEY"):
+        if payment.status == "failed":
+            return jsonify({
+                "status": "failed",
+                "redirect_url": url_for("recharge", attempt=payment.id),
+                "message": payment.result_description or WALLET_DEPOSIT_TIMEOUT_MESSAGE,
+            })
         return jsonify({"error": "Card payment confirmation is temporarily unavailable. Please contact support."}), 503
 
     try:
         transaction = paystack_json_request("GET", f"/transaction/verify/{reference}")
     except RuntimeError as exc:
+        if payment.status == "failed":
+            return jsonify({
+                "status": "failed",
+                "redirect_url": url_for("recharge", attempt=payment.id),
+                "message": payment.result_description or WALLET_DEPOSIT_TIMEOUT_MESSAGE,
+            })
         return jsonify({"status": "pending", "message": str(exc)}), 502
 
     transaction_id = paystack_transaction_matches_payment(transaction, payment)
@@ -4497,6 +4563,12 @@ def verify_paystack_payment():
             "status": "review",
             "message": "Paystack reported a payment, but its details did not match this wallet recharge. Your wallet has not been credited; contact support.",
         }), 409
+    if payment.status == "failed":
+        return jsonify({
+            "status": "failed",
+            "redirect_url": url_for("recharge", attempt=payment.id),
+            "message": payment.result_description or WALLET_DEPOSIT_TIMEOUT_MESSAGE,
+        })
     return jsonify({"status": "pending", "message": "Paystack is still confirming the payment."}), 202
 
 
@@ -4563,6 +4635,7 @@ def record_wallet_deposit():
 def create_paypal_order():
     if not valid_csrf_request():
         return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
+    expire_stale_pending_wallet_deposits()
     if current_user.country_code == "KE":
         return jsonify({"error": "PayPal wallet recharges are not available for Kenyan accounts. Please use M-PESA."}), 403
     if not is_paypal_configured():
@@ -4865,6 +4938,7 @@ def create_paypal_order():
 @app.route("/payments/paypal/return")
 @login_required
 def paypal_return():
+    expire_stale_pending_wallet_deposits()
     payment_id = request.args.get("payment_id", type=int)
     payment = Payment.query.filter_by(
         id=payment_id,
@@ -4882,6 +4956,10 @@ def paypal_return():
         payment=payment,
         csrf_token=get_csrf_token(),
         capture_url=url_for("capture_paypal_order"),
+        payment_timeout_at=(
+            (payment.created_at + timedelta(minutes=WALLET_DEPOSIT_PENDING_TIMEOUT_MINUTES)).isoformat() + "Z"
+            if payment.created_at else utc_now_naive().isoformat() + "Z"
+        ),
     )
 
 
@@ -4913,6 +4991,7 @@ def paypal_cancel():
 def capture_paypal_order():
     if not valid_csrf_request():
         return jsonify({"error": "Your session security token expired. Refresh this page and try again."}), 400
+    expire_stale_pending_wallet_deposits()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Invalid PayPal confirmation request."}), 400
@@ -4934,6 +5013,11 @@ def capture_paypal_order():
     if payment.status == "paid":
         return jsonify({"success": True, "payment_id": payment.id, "message": "This wallet recharge is already confirmed."})
     if not paypal_credentials_configured():
+        if payment.status == "failed":
+            return jsonify({
+                "status": "failed",
+                "message": payment.result_description or WALLET_DEPOSIT_TIMEOUT_MESSAGE,
+            }), 400
         return jsonify({"error": "PayPal verification is temporarily unavailable. Contact support before retrying."}), 503
 
     try:
@@ -4945,10 +5029,21 @@ def capture_paypal_order():
         )
     except RuntimeError as exc:
         db.session.rollback()
+        refreshed_payment = db.session.get(Payment, data.get("payment_id"))
+        if refreshed_payment and refreshed_payment.status == "failed":
+            return jsonify({
+                "status": "failed",
+                "message": refreshed_payment.result_description or WALLET_DEPOSIT_TIMEOUT_MESSAGE,
+            }), 400
         return jsonify({"error": str(exc), "pending": True}), 502
 
     if capture_result.get("status") != "COMPLETED":
         if capture_result.get("status") in {"PENDING", "APPROVED", "CREATED"}:
+            if payment.status == "failed":
+                return jsonify({
+                    "status": "failed",
+                    "message": payment.result_description or WALLET_DEPOSIT_TIMEOUT_MESSAGE,
+                }), 400
             payment.status = "pending"
             payment.response_description = "PayPal is still processing this payment."
             db.session.commit()
@@ -5053,6 +5148,8 @@ def paypal_webhook():
 
 
 def start_stk_payment(payment_type="wallet_deposit", fixed_amount=None):
+    if payment_type == "wallet_deposit":
+        expire_stale_pending_wallet_deposits()
     # Coordinate payment creation with account closure, which takes this same
     # user-row lock before checking for outstanding transactions.
     locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
@@ -5182,6 +5279,7 @@ def create_agent_program_fee_payment():
 @login_required
 @limiter.limit("60 per minute", key_func=authenticated_user_rate_key)
 def payment_status(payment_id):
+    expire_stale_pending_wallet_deposits()
     payment = Payment.query.get_or_404(payment_id)
     if payment.user_id != current_user.id:
         return jsonify({"error": "Payment not found."}), 404
@@ -7901,6 +7999,7 @@ def withdrawals():
 def control_center():
     if request.method == "GET":
         if is_admin_user():
+            expire_stale_pending_wallet_deposits()
             active_members = active_members_snapshot()
             overview_counts = {
                 "active_members": active_members["count"],
@@ -8408,6 +8507,7 @@ def legacy_admin_deposits_redirect():
 @limiter.limit("120 per hour", key_func=get_client_ip)
 @admin_required
 def admin_deposits():
+    expire_stale_pending_wallet_deposits()
     selected_status = request.args.get("status", "all").strip().lower()
     if selected_status not in {"all", "paid", "pending", "failed"}:
         selected_status = "all"
@@ -8482,6 +8582,7 @@ def admin_deposits():
         page=page,
         page_count=page_count,
         per_page=per_page,
+        pending_timeout_ms=WALLET_DEPOSIT_PENDING_TIMEOUT_MINUTES * 60 * 1000,
     )
 
 
@@ -9361,6 +9462,7 @@ def account_closure_block_reason(user):
 def close_account():
     if not valid_csrf_request():
         abort(400)
+    expire_stale_pending_wallet_deposits()
 
     current_password = request.form.get("current_password", "")
     confirmation = request.form.get("confirmation", "").strip()
@@ -9527,6 +9629,7 @@ def close_account():
 @limiter.limit("5 per hour", key_func=account_password_change_rate_key, methods=["POST"])
 @limiter.limit("20 per hour", key_func=get_client_ip, methods=["POST"])
 def account_settings():
+    expire_stale_pending_wallet_deposits()
     if request.method == "POST":
         if not valid_csrf_request():
             abort(400)

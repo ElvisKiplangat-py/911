@@ -78,7 +78,7 @@
                 </thead>
                 <tbody>
                     {% for payment, email in deposits %}
-                    <tr>
+                    <tr{% if payment.status == 'pending' and payment.created_at %} data-wallet-pending-created-at="{{ payment.created_at.isoformat() }}Z"{% endif %}>
                         <td>{{ payment.created_at|strftime('%d %b %Y') if payment.created_at else '—' }}</td>
                         <td>{{ payment.created_at|strftime('%H:%M:%S') if payment.created_at else '—' }}</td>
                         <td><a href="mailto:{{ email }}">{{ email }}</a></td>
@@ -129,4 +129,22 @@
         <p class="admin-deposits-footnote">Phone numbers are shown when the payment flow or provider recorded one. PayPal and Paystack currently do not ask members for a phone number, so those records may say “Not collected.”</p>
     </section>
 </section>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+{% if counts.pending %}
+<script>
+(() => {
+    const timeoutMs = {{ pending_timeout_ms|int }};
+    const expirationTimes = Array.from(
+        document.querySelectorAll('[data-wallet-pending-created-at]'),
+        (row) => Date.parse(row.dataset.walletPendingCreatedAt) + timeoutMs
+    ).filter(Number.isFinite);
+    if (!expirationTimes.length) return;
+    const nextExpiration = Math.min(...expirationTimes);
+    window.setTimeout(() => window.location.reload(), Math.max(1000, nextExpiration - Date.now() + 250));
+})();
+</script>
+{% endif %}
 {% endblock %}
