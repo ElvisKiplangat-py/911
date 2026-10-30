@@ -1092,8 +1092,8 @@ textarea::placeholder {
 }
 
 .withdrawal-feed-window {
-    max-height: 280px;
-    overflow: auto;
+    height: 168px;
+    overflow: hidden;
     border-radius: 9px;
 }
 
@@ -1185,6 +1185,25 @@ textarea::placeholder {
 .activity-panel {
     min-width: 0;
     padding: 19px;
+}
+
+.investment-placeholder {
+    max-width: 760px;
+}
+
+.investment-placeholder h2 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Manrope, "DM Sans", sans-serif;
+    font-size: 22px;
+    letter-spacing: -.04em;
+}
+
+.investment-placeholder > p:last-child {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
 }
 
 .activity-panel .panel-heading > span {
@@ -1804,7 +1823,7 @@ body.dark-mode .container-fluid .btn-primary:hover {
     }
 
     .withdrawal-feed-window {
-        max-height: 280px;
+        height: 168px;
     }
 
     .withdrawal-activity-row {

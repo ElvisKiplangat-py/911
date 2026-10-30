@@ -3,7 +3,7 @@
 {% block title %}Recharge Wallet{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261025-all-purchase-prefill') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/payments.css', v='20261031-wallet-progress-top') }}">
 {% endblock %}
 
 {% block page_title %}Recharge Wallet{% endblock %}
@@ -93,23 +93,6 @@
 
     <div class="deposit-workspace">
         <aside class="deposit-guide">
-            <section class="wallet-progress-card">
-                <div class="wallet-progress-heading">
-                    <div>
-                        <span>Confirmed wallet recharges</span>
-                        <strong>{{ wallet.deposit_balance|money }}</strong>
-                    </div>
-                    <span class="balance-icon" aria-hidden="true">↗</span>
-                </div>
-                <div class="meter-track">
-                    <span style="width: {{ wallet.progress }}%;"></span>
-                </div>
-                <div class="wallet-progress-labels">
-                    <span>Current balance</span>
-                    <strong>{{ wallet.deposit_required|money }} target</strong>
-                </div>
-            </section>
-
             <div id="mpesa-guide-panel" class="method-guide-panel">
                 <section class="deposit-steps">
                     <h3>How M-PESA works</h3>

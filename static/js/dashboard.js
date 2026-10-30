@@ -12,6 +12,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const selectedPaymentMethodName = document.getElementById('selected-payment-method-name');
     const selectedPaymentMethodDescription = document.getElementById('selected-payment-method-description');
     const paymentSelectionPrompt = document.getElementById('payment-selection-prompt');
+    const withdrawalFeedWindow = document.querySelector('.withdrawal-feed-window');
+    const withdrawalFeedTrack = document.getElementById('withdrawal-feed-track');
+    const withdrawalFeedToggle = document.getElementById('withdrawal-feed-toggle');
     const themeToggle = document.getElementById('theme-toggle');
     const body = document.body;
     const menuButton = document.getElementById('menu-button');
@@ -59,6 +62,66 @@ document.addEventListener('DOMContentLoaded', () => {
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') setMenuOpen(false);
         });
+    }
+
+    if (withdrawalFeedWindow && withdrawalFeedTrack && withdrawalFeedToggle) {
+        const withdrawalRows = withdrawalFeedTrack.querySelectorAll('.withdrawal-activity-row');
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let scrollingPaused = reducedMotion;
+        let scrollTimer = null;
+
+        const updateWithdrawalScrollButton = () => {
+            withdrawalFeedToggle.textContent = scrollingPaused ? 'Resume' : 'Pause';
+            withdrawalFeedToggle.setAttribute('aria-pressed', String(scrollingPaused));
+        };
+
+        const scheduleWithdrawalScroll = () => {
+            window.clearTimeout(scrollTimer);
+            if (scrollingPaused || document.hidden || withdrawalRows.length < 4) return;
+
+            scrollTimer = window.setTimeout(() => {
+                const maxScroll = withdrawalFeedWindow.scrollHeight - withdrawalFeedWindow.clientHeight;
+                if (maxScroll <= 0) return;
+
+                const rowStep = withdrawalRows[0].getBoundingClientRect().height || 56;
+                const nextScroll = withdrawalFeedWindow.scrollTop + rowStep;
+                const targetScroll = nextScroll >= maxScroll - 1 ? maxScroll : nextScroll;
+                withdrawalFeedWindow.scrollTo({
+                    top: targetScroll,
+                    behavior: reducedMotion ? 'auto' : 'smooth'
+                });
+
+                if (targetScroll >= maxScroll - 1) {
+                    scrollTimer = window.setTimeout(() => {
+                        withdrawalFeedWindow.scrollTo({
+                            top: 0,
+                            behavior: reducedMotion ? 'auto' : 'smooth'
+                        });
+                        scheduleWithdrawalScroll();
+                    }, 1100);
+                    return;
+                }
+
+                scheduleWithdrawalScroll();
+            }, 2800);
+        };
+
+        withdrawalFeedToggle.addEventListener('click', () => {
+            scrollingPaused = !scrollingPaused;
+            updateWithdrawalScrollButton();
+            scheduleWithdrawalScroll();
+        });
+        withdrawalFeedWindow.addEventListener('pointerenter', () => {
+            window.clearTimeout(scrollTimer);
+        });
+        withdrawalFeedWindow.addEventListener('pointerleave', scheduleWithdrawalScroll);
+        withdrawalFeedWindow.addEventListener('focusin', () => {
+            window.clearTimeout(scrollTimer);
+        });
+        withdrawalFeedWindow.addEventListener('focusout', scheduleWithdrawalScroll);
+        document.addEventListener('visibilitychange', scheduleWithdrawalScroll);
+        updateWithdrawalScrollButton();
+        scheduleWithdrawalScroll();
     }
 
     const selectPaymentMethod = (method) => {

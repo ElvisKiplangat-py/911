@@ -17,8 +17,11 @@
                 <p class="eyebrow" id="withdrawal-activity-title">Withdrawal activity</p>
                 <span>Your recent payout requests</span>
             </div>
+            {% if withdrawal_activity|length > 3 %}
+            <button type="button" id="withdrawal-feed-toggle" aria-pressed="false">Pause</button>
+            {% endif %}
         </div>
-        <div class="withdrawal-feed-window">
+        <div class="withdrawal-feed-window" aria-live="off">
             <div class="withdrawal-feed-track" id="withdrawal-feed-track">
                 {% for withdrawal in withdrawal_activity %}
                 <div class="withdrawal-activity-row">

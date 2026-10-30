@@ -2794,6 +2794,7 @@ def oauth_callback(provider):
         session.pop("oauth_signup_phone", None)
         session.pop("oauth_signup_country_code", None)
         session.pop("passport_invite_token", None)
+        session.pop("invite_referral_code", None)
         return redirect(
             url_for("country_selection")
             if not user.country_code
@@ -2806,6 +2807,7 @@ def oauth_callback(provider):
         session.pop("oauth_passport_inviter_id", None)
         session.pop("oauth_signup_phone", None)
         session.pop("oauth_signup_country_code", None)
+        session.pop("invite_referral_code", None)
         flash("We couldn’t complete Google sign-in. Please try again or contact support.", "danger")
         return redirect(url_for("form2", next=section))
 
@@ -2869,6 +2871,19 @@ def sitemap_xml():
     response = app.response_class("\n".join(xml_lines) + "\n", mimetype="application/xml")
     response.headers["Cache-Control"] = "public, max-age=3600"
     return response
+
+
+# ----------------- REFERRAL INVITE ROUTE -----------------
+@app.get("/invite/<code>")
+def referral_invite(code):
+    referral_key = find_referral_key(code)
+    if not referral_key:
+        flash("This invite link is no longer available. You can still create an account.", "warning")
+        return redirect(url_for("form2", next="register"))
+
+    session["invite_referral_code"] = referral_key.key[:10].upper()
+    session.pop("passport_invite_token", None)
+    return redirect(url_for("form2"))
 
 
 # ----------------- SINGLE FORM ROUTE -----------------
@@ -3067,6 +3082,7 @@ def form2():
                 verification_token = rotate_email_verification_token(new_user)
             db.session.commit()
             session.pop("passport_invite_token", None)
+            session.pop("invite_referral_code", None)
 
             if verification_token:
                 try:
@@ -3089,10 +3105,7 @@ def form2():
                 )
             else:
                 flash("Account created. You can now sign in.", "success")
-            return redirect(
-                url_for("form2", referral_code=referral_code, next="login", country_code=country_code)
-                if referral_code else url_for("form2", next="login", country_code=country_code)
-            )
+            return redirect(url_for("form2", next="login", country_code=country_code))
 
         # ----------------- LOGIN -----------------
         elif action == "login":
@@ -3128,6 +3141,7 @@ def form2():
                 session.pop("admin_mfa_setup_user_id", None)
                 session.pop("admin_mfa_setup_started_at", None)
                 session.pop("passport_invite_token", None)
+                session.pop("invite_referral_code", None)
                 return redirect(url_for("dashboard"))
 
             log_security_event("login_failed", identifier, "invalid_credentials")
@@ -3187,11 +3201,20 @@ def form2():
     section = request.args.get("next", "register")
     if section not in {"register", "login", "forgot"}:
         section = "register"
-    referral_code = normalize_referral_code(request.args.get("referral_code", ""))
+    query_referral_code = request.args.get("referral_code", "").strip()
+    referral_code = normalize_referral_code(
+        query_referral_code or session.get("invite_referral_code", "")
+    )
+    if not query_referral_code and referral_code and not find_referral_key(referral_code):
+        referral_code = ""
+        session.pop("invite_referral_code", None)
     passport_token = request.args.get("passport_invite", "").strip()
     if passport_token:
         if passport_inviter_id_from_token(passport_token):
             session["passport_invite_token"] = passport_token
+            if not query_referral_code:
+                referral_code = ""
+                session.pop("invite_referral_code", None)
         else:
             session.pop("passport_invite_token", None)
     selected_country_code = request.args.get("country_code", "").strip().upper()
@@ -3219,6 +3242,7 @@ def form2():
         turnstile_enabled=app.config.get("TURNSTILE_ENABLED"),
         turnstile_site_key=app.config.get("TURNSTILE_SITE_KEY"),
         referral_code=referral_code,
+        has_invitation=bool(referral_code or session.get("passport_invite_token")),
         passport_invite_token=session.get("passport_invite_token", ""),
         referral_support_whatsapp_url=(
             referral_support_contact["url"] if referral_support_contact else None
@@ -3418,7 +3442,7 @@ def dashboard():
         WithdrawalRequest.query.filter_by(user_id=current_user.id)
         .filter(WithdrawalRequest.status.in_(("pending", "processing", "paid")))
         .order_by(WithdrawalRequest.created_at.desc())
-        .limit(5)
+        .limit(8)
         .all()
     )
     withdrawal_status_labels = {
@@ -3457,6 +3481,12 @@ def dashboard():
         recent_payments=recent_payments,
         withdrawal_activity=withdrawal_activity,
     )
+
+
+@app.route("/investments")
+@login_required
+def investments():
+    return render_template("investments.html")
 
 
 @app.route("/deposit")
@@ -4843,10 +4873,7 @@ def referral_code():
     )
     active_code = keys[0].key[:10].upper() if keys else None
     invite_link = (
-        f"{base_url}{url_for('form2')}?{urlencode({
-            'referral_code': active_code,
-            'support_whatsapp': agent_support_contact['url'],
-        })}"
+        f"{base_url}{url_for('referral_invite', code=active_code)}"
         if active_code and agent_support_contact else None
     )
     return render_template(

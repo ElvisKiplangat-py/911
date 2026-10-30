@@ -44,7 +44,7 @@
         </section>
 
         <section class="auth-panel">
-            <form method="POST" action="/" data-initial-section="{{ section }}" data-turnstile-enabled="{{ 'true' if turnstile_enabled else 'false' }}" class="auth-card">
+            <form method="POST" action="/" data-initial-section="{{ section }}" data-has-invitation="{{ 'true' if has_invitation else 'false' }}" data-turnstile-enabled="{{ 'true' if turnstile_enabled else 'false' }}" class="auth-card">
                 <button type="button" class="mobile-auth-back" onclick="showMobileHome()" aria-label="Back to homepage">← <span>Home</span></button>
                 {% with messages = get_flashed_messages(with_categories=true) %}
                   {% if messages %}
@@ -224,6 +224,6 @@
     {% include 'referral_whatsapp_bubble.html' %}
     <script src="{{ url_for('static', filename='js/country-picker.js', v='20261018-dropdown-search') }}"></script>
     {% if turnstile_enabled %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
-    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261025-dashboard-home') }}"></script>
+    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261031-short-referral-links') }}"></script>
 </body>
 </html>

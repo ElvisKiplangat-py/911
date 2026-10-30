@@ -298,7 +298,7 @@ window.addEventListener("load", () => {
     const requestedSection = new URLSearchParams(window.location.search).get("next");
     const hasFeedback = Boolean(authForm.querySelector(".flash"));
     const pageParams = new URLSearchParams(window.location.search);
-    const hasInvitation = pageParams.has("referral_code") || pageParams.has("passport_invite");
+    const hasInvitation = authForm.dataset.hasInvitation === "true" || pageParams.has("referral_code") || pageParams.has("passport_invite");
 
     if (!requestedSection && !hasFeedback && !hasInvitation) {
         showSection("register");
