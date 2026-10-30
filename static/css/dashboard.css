@@ -1261,7 +1261,32 @@ textarea::placeholder {
 }
 
 .withdrawal-feed-track {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.withdrawal-feed-track.is-looping {
+    animation: dashboard-activity-loop var(--dashboard-activity-duration, 28s) linear infinite;
+    will-change: transform;
+}
+
+.withdrawal-feed-track.is-looping.is-paused,
+.withdrawal-feed-track.is-looping.is-hidden-paused,
+.withdrawal-feed-window:hover .withdrawal-feed-track.is-looping,
+.withdrawal-feed-window:focus-within .withdrawal-feed-track.is-looping {
+    animation-play-state: paused;
+}
+
+.dashboard-activity-sequence {
     display: grid;
+    flex: 0 0 auto;
+}
+
+@keyframes dashboard-activity-loop {
+    to {
+        transform: translateY(-50%);
+    }
 }
 
 .withdrawal-activity-empty {
@@ -2064,6 +2089,10 @@ body.dark-mode .container-fluid .btn-primary:hover {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+
+    .withdrawal-feed-track.is-looping {
+        animation: none;
     }
 }
 

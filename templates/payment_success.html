@@ -68,6 +68,9 @@
                 {% if resume_task_package %}
                 <a class="success-primary" href="{{ url_for('packages', resume_package=resume_task_package_key, _anchor='pass-' ~ resume_task_package_key) }}">Continue to activate {{ resume_task_package.name }} pass</a>
                 {% endif %}
+                {% if resume_investment_package and resume_investment_term %}
+                <a class="success-primary" href="{{ url_for('investments', resume_package=resume_investment_package_key, term=resume_investment_term_key) }}#{{ resume_investment_package_key }}">Continue to {{ resume_investment_package.name }} · {{ resume_investment_term.name }}</a>
+                {% endif %}
                 <a class="success-primary" href="{{ url_for('dashboard') }}">Back to dashboard</a>
                 <a class="success-secondary" href="{{ url_for('recharge') }}">Recharge wallet again</a>
             </div>

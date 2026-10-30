@@ -27,20 +27,22 @@
         </div>
         <div class="withdrawal-feed-window" id="dashboard-activity-window" aria-live="off">
             <div class="withdrawal-feed-track" id="dashboard-activity-track">
-                {% for activity in dashboard_activity %}
-                <div class="withdrawal-activity-row" data-activity-kind="{{ activity.kind|lower }}">
-                    <div class="withdrawal-activity-person">
-                        <span class="dashboard-activity-kind">{{ activity.kind }}{% if activity.is_sample %}<span class="dashboard-activity-sample">Sample</span>{% endif %}</span>
-                        <strong class="withdrawal-activity-destination">{% if activity.is_sample %}{{ activity.email if currency_code == 'USD' else activity.phone }}{% else %}{{ activity.destination }}{% endif %}</strong>
+                <div class="dashboard-activity-sequence" data-dashboard-activity-sequence>
+                    {% for activity in dashboard_activity %}
+                    <div class="withdrawal-activity-row" data-activity-kind="{{ activity.kind|lower }}">
+                        <div class="withdrawal-activity-person">
+                            <span class="dashboard-activity-kind">{{ activity.kind }}{% if activity.is_sample %}<span class="dashboard-activity-sample">Sample</span>{% endif %}</span>
+                            <strong class="withdrawal-activity-destination">{% if activity.is_sample %}{{ activity.email if currency_code == 'USD' else activity.phone }}{% else %}{{ activity.destination }}{% endif %}</strong>
+                        </div>
+                        <div class="withdrawal-activity-details">
+                            <strong class="withdrawal-activity-amount">{% if activity.payout_currency == 'USD' and activity.payout_amount is not none %}USD {{ "{:,.2f}".format(activity.payout_amount) }}{% else %}{{ activity.amount|money }}{% endif %}</strong>
+                            <span><span class="withdrawal-activity-status {{ activity.status }}">{{ activity.status_label }}</span><time>{% if activity.time_label %}{{ activity.time_label }}{% else %}{{ activity.created_at|strftime('%d %b, %H:%M') }} EAT{% endif %}</time></span>
+                        </div>
                     </div>
-                    <div class="withdrawal-activity-details">
-                        <strong class="withdrawal-activity-amount">{% if activity.payout_currency == 'USD' and activity.payout_amount is not none %}USD {{ "{:,.2f}".format(activity.payout_amount) }}{% else %}{{ activity.amount|money }}{% endif %}</strong>
-                        <span><span class="withdrawal-activity-status {{ activity.status }}">{{ activity.status_label }}</span><time>{% if activity.time_label %}{{ activity.time_label }}{% else %}{{ activity.created_at|strftime('%d %b, %H:%M') }} EAT{% endif %}</time></span>
-                    </div>
+                    {% else %}
+                    <p class="withdrawal-activity-empty">No account activity yet.</p>
+                    {% endfor %}
                 </div>
-                {% else %}
-                <p class="withdrawal-activity-empty">No account activity yet.</p>
-                {% endfor %}
             </div>
         </div>
     </section>

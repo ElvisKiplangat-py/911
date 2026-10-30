@@ -25,6 +25,8 @@ Generate `SECRET_KEY` and the Cloudflare origin token with a cryptographically s
 
 For a fresh production database, `AUTO_CREATE_TABLES=true` creates the current SQLAlchemy model schema on the first app boot. Wait for a successful deployment and confirm the database tables were created, then change it to `false` and redeploy. This is a one-time bootstrap for an empty database; `create_all()` does not migrate columns in an existing schema.
 
+For an existing PostgreSQL database that is not being bootstrapped from empty, apply the migration in `db-init/upgrade-investments.postgresql.sql` before deploying the Investments feature.
+
 ### How to use variables from the old deployment
 
 The variable-name list is an inventory, not a backup: it does not contain any of the old values. Do not paste old database, Redis, or secret values into the new project.

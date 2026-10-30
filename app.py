@@ -2206,6 +2206,39 @@ class PackagePurchase(db.Model):
     )
 
 
+class Investment(db.Model):
+    __tablename__ = "investments"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    package_key = db.Column(db.String(40), nullable=False)
+    package_name = db.Column(db.String(100), nullable=False)
+    principal_amount = db.Column(db.Integer, nullable=False)
+    term_key = db.Column(db.String(20), nullable=False)
+    term_days = db.Column(db.Integer, nullable=False)
+    return_rate_bps = db.Column(db.Integer, nullable=False)
+    maturity_amount = db.Column(db.Integer, nullable=False)
+    invested_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    matures_at = db.Column(db.DateTime, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="locked", index=True)
+    withdrawn_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+
+    user = db.relationship("User", backref=db.backref("investments", lazy=True))
+    __table_args__ = (
+        db.CheckConstraint("principal_amount > 0", name="ck_investments_principal_positive"),
+        db.CheckConstraint("term_days > 0", name="ck_investments_term_positive"),
+        db.CheckConstraint("return_rate_bps >= 0", name="ck_investments_return_nonnegative"),
+        db.CheckConstraint("maturity_amount >= principal_amount", name="ck_investments_maturity_amount"),
+        db.CheckConstraint("status IN ('locked', 'paid')", name="ck_investments_status"),
+        db.Index("idx_investments_user_status_maturity", "user_id", "status", "matures_at"),
+    )
+
+
 class DailyVoucherRedemption(db.Model):
     __tablename__ = "daily_voucher_redemptions"
     id = db.Column(db.Integer, primary_key=True)
@@ -3384,6 +3417,22 @@ def wallet_summary_for_user(user_id):
         .filter_by(user_id=user_id)
         .scalar()
     )
+    investment_principal_locked = (
+        db.session.query(db.func.coalesce(db.func.sum(Investment.principal_amount), 0))
+        .filter(
+            Investment.user_id == user_id,
+            Investment.status == "locked",
+        )
+        .scalar()
+    )
+    investment_maturity_credits = (
+        db.session.query(db.func.coalesce(db.func.sum(Investment.maturity_amount), 0))
+        .filter(
+            Investment.user_id == user_id,
+            Investment.status == "paid",
+        )
+        .scalar()
+    )
     account_balance = max(
         int(paid_total)
         + int(awarded_loan_total)
@@ -3391,8 +3440,10 @@ def wallet_summary_for_user(user_id):
         + int(agent_commission_total)
         + int(task_credit_total or 0)
         + int(locked_task_credit_total or 0)
+        + int(investment_maturity_credits or 0)
         - int(withdrawn_total)
-        - int(package_spend_total),
+        - int(package_spend_total)
+        - int(investment_principal_locked or 0),
         0,
     )
     available_balance = max(
@@ -3415,6 +3466,8 @@ def wallet_summary_for_user(user_id):
         "task_credits": int(task_credit_total or 0),
         "task_credits_earned": all_task_credit_total,
         "task_credits_locked": int(locked_task_credit_total or 0),
+        "investment_principal_locked": int(investment_principal_locked or 0),
+        "investment_maturity_credits": int(investment_maturity_credits or 0),
         "package_spend": int(package_spend_total),
         "account_balance": account_balance,
         "available_balance": available_balance,
@@ -3524,7 +3577,17 @@ def dashboard():
         {"kind": "Deposit", "phone": "075 **** 671", "email": "s***@yahoo.com", "amount": 5000, "status": "pending", "status_label": "Deposit pending", "time_label": "7 min ago"},
         {"kind": "Deposit", "phone": "079 **** 435", "email": "k***@gmail.com", "amount": 2000, "status": "paid", "status_label": "Deposit confirmed", "time_label": "9 min ago"},
     ]
-    dashboard_activity.extend({**activity, "is_sample": True, "created_at": None, "payout_amount": None, "payout_currency": "KES"} for activity in sample_dashboard_activity)
+    sample_rng = secrets.SystemRandom()
+    sample_rng.shuffle(sample_dashboard_activity)
+    for sample_activity in sample_dashboard_activity:
+        sample_entry = {
+            **sample_activity,
+            "is_sample": True,
+            "created_at": None,
+            "payout_amount": None,
+            "payout_currency": "KES",
+        }
+        dashboard_activity.insert(sample_rng.randrange(len(dashboard_activity) + 1), sample_entry)
 
     package_catalog = {
         **PACKAGE_OPTIONS,
@@ -3591,10 +3654,308 @@ def dashboard():
     )
 
 
-@app.route("/investments")
+def investment_task_package_access_for_user(user_id):
+    qualifying_package_keys = [*PACKAGE_OPTIONS, ALL_INCLUSIVE_PACKAGE_KEY]
+    return PackagePurchase.query.filter(
+        PackagePurchase.user_id == user_id,
+        PackagePurchase.package_key.in_(qualifying_package_keys),
+    ).first() is not None
+
+
+def investment_withdrawable_balance_for_user(user_id):
+    """Return the unspent matured-investment amount available for cash withdrawal."""
+    if not investment_task_package_access_for_user(user_id):
+        return 0
+
+    events = []
+    released_investments = Investment.query.filter(
+        Investment.user_id == user_id,
+        Investment.status == "paid",
+        Investment.withdrawn_at.isnot(None),
+    ).with_entities(Investment.withdrawn_at, Investment.maturity_amount).all()
+    if not released_investments:
+        return 0
+    for released_at, amount in released_investments:
+        events.append((released_at, 0, int(amount)))
+
+    package_spends = PackagePurchase.query.filter_by(user_id=user_id).with_entities(
+        PackagePurchase.created_at,
+        PackagePurchase.amount,
+    ).all()
+    for spent_at, amount in package_spends:
+        events.append((spent_at, 1, int(amount)))
+
+    cash_withdrawals = WithdrawalRequest.query.filter(
+        WithdrawalRequest.user_id == user_id,
+        WithdrawalRequest.status.in_(("pending", "processing", "paid")),
+    ).with_entities(WithdrawalRequest.created_at, WithdrawalRequest.amount).all()
+    for spent_at, amount in cash_withdrawals:
+        events.append((spent_at, 1, int(amount)))
+
+    events.sort(key=lambda event: (event[0] or datetime.min, event[1]))
+    investment_funds = 0
+    for _event_at, event_type, amount in events:
+        if event_type == 0:
+            investment_funds += amount
+        else:
+            investment_funds = max(investment_funds - amount, 0)
+
+    return min(investment_funds, wallet_summary_for_user(user_id)["available_balance"])
+
+
+def investment_amount_can_skip_task_recharge_gate(user_id, amount):
+    try:
+        amount = int(amount)
+    except (TypeError, ValueError):
+        return False
+    return amount > 0 and amount <= investment_withdrawable_balance_for_user(user_id)
+
+
+def investment_claim_resume_redirect(user_id):
+    investment_id = session.get("investment_withdrawal_resume_id")
+    if not investment_id:
+        return None
+    try:
+        investment_id = int(investment_id)
+    except (TypeError, ValueError):
+        session.pop("investment_withdrawal_resume_id", None)
+        return None
+    investment = Investment.query.filter_by(
+        id=investment_id,
+        user_id=user_id,
+        status="locked",
+    ).first()
+    if not investment:
+        session.pop("investment_withdrawal_resume_id", None)
+        return None
+    if (
+        investment.matures_at <= utc_now_naive()
+        and investment_task_package_access_for_user(user_id)
+    ):
+        session.pop("investment_withdrawal_resume_id", None)
+        flash(
+            "Your task package is active. The matured investment is ready for release from Investments.",
+            "success",
+        )
+        return redirect(url_for("investments", claim_investment=investment.id))
+    return None
+
+
+@app.route("/investments", methods=["GET", "POST"])
 @login_required
+@limiter.limit("20 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
 def investments():
-    return render_template("investments.html")
+    if request.method == "POST":
+        if not valid_csrf_request():
+            abort(400)
+        action = request.form.get("action", "").strip()
+        locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
+        if not locked_user or not locked_user.is_active:
+            abort(404)
+
+        if action == "buy_investment":
+            package_key = request.form.get("package", "").strip()
+            term_key = request.form.get("term", "").strip()
+            package = INVESTMENT_PACKAGES.get(package_key)
+            term = INVESTMENT_TERMS.get(term_key)
+            if not package or not term:
+                flash("Choose a valid investment package and lock period.", "danger")
+                return redirect(url_for("investments"))
+            if request.form.get("confirm_purchase") != "yes":
+                flash("Investment was not confirmed. No funds were moved.", "warning")
+                return redirect(url_for("investments"))
+            if locked_user.country_code != "KE" and currency_kes_per_usd() is None:
+                flash("Currency conversion is temporarily unavailable. Contact support before investing.", "warning")
+                return redirect(url_for("investments"))
+
+            wallet = wallet_summary_for_user(locked_user.id)
+            if package["price"] > wallet["available_balance"]:
+                session.pop("all_inclusive_purchase_resume", None)
+                session.pop("whatsapp_purchase_resume_package", None)
+                session.pop("task_purchase_resume_package", None)
+                session["investment_purchase_resume"] = {
+                    "package_key": package_key,
+                    "term_key": term_key,
+                }
+                flash(
+                    f"Your available wallet funds are below the {format_user_money(package['price'])} "
+                    f"{package['name']} price. Recharge your wallet, then return to choose this investment. "
+                    "The investment amount stays editable on the recharge page.",
+                    "warning",
+                )
+                return redirect(url_for(
+                    "recharge",
+                    resume_investment_package=package_key,
+                    resume_investment_term=term_key,
+                ))
+
+            invested_at = utc_now_naive()
+            return_amount = (
+                package["price"] * term["return_bps"] + 5000
+            ) // 10000
+            investment = Investment(
+                user_id=locked_user.id,
+                package_key=package_key,
+                package_name=package["name"],
+                principal_amount=package["price"],
+                term_key=term_key,
+                term_days=term["days"],
+                return_rate_bps=term["return_bps"],
+                maturity_amount=package["price"] + return_amount,
+                invested_at=invested_at,
+                matures_at=invested_at + timedelta(days=term["days"]),
+                status="locked",
+            )
+            db.session.add(investment)
+            db.session.commit()
+            session.pop("investment_purchase_resume", None)
+            app.logger.info(
+                "investment_created investment_id=%s user_id=%s package=%s term=%s principal=%s maturity_amount=%s",
+                investment.id,
+                locked_user.id,
+                package_key,
+                term_key,
+                investment.principal_amount,
+                investment.maturity_amount,
+            )
+            flash(
+                f"{package['name']} is locked for {term['name']}. At maturity, "
+                f"{format_user_money(investment.maturity_amount)} will be eligible for release to your wallet.",
+                "success",
+            )
+            return redirect(url_for("investments"))
+
+        if action == "claim_investment":
+            try:
+                investment_id = int(request.form.get("investment_id", "0"))
+            except (TypeError, ValueError):
+                investment_id = 0
+            investment = Investment.query.filter_by(
+                id=investment_id,
+                user_id=locked_user.id,
+            ).with_for_update().first()
+            if not investment:
+                abort(404)
+            if investment.status == "paid":
+                flash("This investment has already been released to your wallet.", "info")
+                return redirect(url_for("investments"))
+            if investment.matures_at > utc_now_naive():
+                flash("This investment is still locked until its maturity date.", "warning")
+                return redirect(url_for("investments"))
+            if not investment_task_package_access_for_user(locked_user.id):
+                session["investment_withdrawal_resume_id"] = investment.id
+                flash(
+                    "Your investment has matured. Purchase a regular task package or All-Inclusive to unlock its release to your wallet.",
+                    "warning",
+                )
+                return redirect(url_for(
+                    "packages",
+                    investment_withdrawal=investment.id,
+                    _anchor="task-center",
+                ))
+
+            investment.status = "paid"
+            investment.withdrawn_at = utc_now_naive()
+            db.session.commit()
+            session.pop("investment_withdrawal_resume_id", None)
+            app.logger.info(
+                "investment_released investment_id=%s user_id=%s amount=%s",
+                investment.id,
+                locked_user.id,
+                investment.maturity_amount,
+            )
+            flash(
+                f"{format_user_money(investment.maturity_amount)} has been released to your wallet. "
+                "You can submit a separate cash withdrawal request from Withdrawals.",
+                "success",
+            )
+            return redirect(url_for("investments"))
+
+        abort(400)
+
+    requested_package_key = request.args.get("resume_package", "").strip()
+    requested_term_key = request.args.get("term", "").strip()
+    if (
+        requested_package_key in INVESTMENT_PACKAGES
+        and requested_term_key in INVESTMENT_TERMS
+    ):
+        session["investment_purchase_resume"] = {
+            "package_key": requested_package_key,
+            "term_key": requested_term_key,
+        }
+    investment_purchase_resume = session.get("investment_purchase_resume")
+    if not isinstance(investment_purchase_resume, dict) or (
+        investment_purchase_resume.get("package_key") not in INVESTMENT_PACKAGES
+        or investment_purchase_resume.get("term_key") not in INVESTMENT_TERMS
+    ):
+        session.pop("investment_purchase_resume", None)
+        investment_purchase_resume = None
+
+    investment_packages = []
+    for package_key, package in INVESTMENT_PACKAGES.items():
+        terms = []
+        for term_key, term in INVESTMENT_TERMS.items():
+            return_amount = (package["price"] * term["return_bps"] + 5000) // 10000
+            terms.append({
+                "key": term_key,
+                "name": term["name"],
+                "days": term["days"],
+                "return_bps": term["return_bps"],
+                "return_label": term["return_label"],
+                "return_amount": return_amount,
+                "maturity_amount": package["price"] + return_amount,
+            })
+        investment_packages.append({
+            "key": package_key,
+            "name": package["name"],
+            "price": package["price"],
+            "terms": terms,
+        })
+
+    now = utc_now_naive()
+    member_investments = Investment.query.filter_by(
+        user_id=current_user.id,
+    ).order_by(Investment.created_at.desc(), Investment.id.desc()).all()
+    investment_rows = [
+        {
+            "investment": item,
+            "term": INVESTMENT_TERMS.get(item.term_key, {"name": f"{item.term_days} days"}),
+            "matured": item.matures_at <= now,
+            "return_amount": item.maturity_amount - item.principal_amount,
+        }
+        for item in member_investments
+    ]
+    has_task_package_access = investment_task_package_access_for_user(current_user.id)
+    claim_dialog_investment = None
+    requested_claim_id = request.args.get("claim_investment", type=int)
+    if requested_claim_id:
+        requested_claim = Investment.query.filter_by(
+            id=requested_claim_id,
+            user_id=current_user.id,
+            status="locked",
+        ).first()
+        if requested_claim and requested_claim.matures_at <= now:
+            if has_task_package_access:
+                claim_dialog_investment = requested_claim
+            else:
+                session["investment_withdrawal_resume_id"] = requested_claim.id
+                flash("Purchase a task package first to release your matured investment.", "warning")
+                return redirect(url_for(
+                    "packages",
+                    investment_withdrawal=requested_claim.id,
+                    _anchor="task-center",
+                ))
+
+    return render_template(
+        "investments.html",
+        investment_packages=investment_packages,
+        investment_rows=investment_rows,
+        investment_now=now,
+        wallet=wallet_summary_for_user(current_user.id),
+        has_task_package_access=has_task_package_access,
+        investment_purchase_resume=investment_purchase_resume,
+        claim_dialog_investment=claim_dialog_investment,
+    )
 
 
 @app.route("/deposit")
@@ -3607,17 +3968,33 @@ def legacy_deposit_redirect():
 def deposit():
     payment_attempt = None
     failure_notice = False
+    requested_investment_package = request.args.get("resume_investment_package", "").strip()
+    requested_investment_term = request.args.get("resume_investment_term", "").strip()
+    if (
+        requested_investment_package in INVESTMENT_PACKAGES
+        and requested_investment_term in INVESTMENT_TERMS
+    ):
+        session.pop("all_inclusive_purchase_resume", None)
+        session.pop("whatsapp_purchase_resume_package", None)
+        session.pop("task_purchase_resume_package", None)
+        session["investment_purchase_resume"] = {
+            "package_key": requested_investment_package,
+            "term_key": requested_investment_term,
+        }
     if request.args.get("resume_all_inclusive") == "1":
+        session.pop("investment_purchase_resume", None)
         session.pop("whatsapp_purchase_resume_package", None)
         session.pop("task_purchase_resume_package", None)
         session["all_inclusive_purchase_resume"] = True
     requested_whatsapp_package = request.args.get("resume_whatsapp_package", "").strip()
     if requested_whatsapp_package in WHATSAPP_EARN_PACKAGES:
+        session.pop("investment_purchase_resume", None)
         session.pop("all_inclusive_purchase_resume", None)
         session.pop("task_purchase_resume_package", None)
         session["whatsapp_purchase_resume_package"] = requested_whatsapp_package
     requested_task_package = request.args.get("resume_task_package", "").strip()
     if requested_task_package in PACKAGE_OPTIONS:
+        session.pop("investment_purchase_resume", None)
         session.pop("all_inclusive_purchase_resume", None)
         session.pop("whatsapp_purchase_resume_package", None)
         session["task_purchase_resume_package"] = requested_task_package
@@ -3629,6 +4006,13 @@ def deposit():
     if resume_task_package_key not in PACKAGE_OPTIONS:
         session.pop("task_purchase_resume_package", None)
         resume_task_package_key = None
+    investment_purchase_resume = session.get("investment_purchase_resume")
+    if not isinstance(investment_purchase_resume, dict) or (
+        investment_purchase_resume.get("package_key") not in INVESTMENT_PACKAGES
+        or investment_purchase_resume.get("term_key") not in INVESTMENT_TERMS
+    ):
+        session.pop("investment_purchase_resume", None)
+        investment_purchase_resume = None
     attempt_id = request.args.get("attempt", type=int)
 
     if attempt_id:
@@ -3653,6 +4037,22 @@ def deposit():
         PACKAGE_OPTIONS.get(resume_task_package_key)
         if resume_task_package_key else None
     )
+    resume_investment_package_key = (
+        investment_purchase_resume.get("package_key")
+        if investment_purchase_resume else None
+    )
+    resume_investment_term_key = (
+        investment_purchase_resume.get("term_key")
+        if investment_purchase_resume else None
+    )
+    resume_investment_package = (
+        INVESTMENT_PACKAGES.get(resume_investment_package_key)
+        if resume_investment_package_key else None
+    )
+    resume_investment_term = (
+        INVESTMENT_TERMS.get(resume_investment_term_key)
+        if resume_investment_term_key else None
+    )
     recharge_amount_prefill = suggested_deposit_amount
     if resume_all_inclusive:
         recharge_amount_prefill = ALL_INCLUSIVE_PACKAGE["price"]
@@ -3660,6 +4060,8 @@ def deposit():
         recharge_amount_prefill = WHATSAPP_EARN_PACKAGES[resume_whatsapp_package_key]["price"]
     elif resume_task_package:
         recharge_amount_prefill = resume_task_package["price"]
+    elif resume_investment_package:
+        recharge_amount_prefill = resume_investment_package["price"]
     return render_template(
         "deposit.html",
         wallet=wallet,
@@ -3681,6 +4083,14 @@ def deposit():
         resume_whatsapp_package_key=resume_whatsapp_package_key,
         resume_task_package=resume_task_package,
         resume_task_package_key=resume_task_package_key,
+        resume_investment_package=resume_investment_package,
+        resume_investment_package_key=resume_investment_package_key,
+        resume_investment_term=resume_investment_term,
+        resume_investment_term_key=resume_investment_term_key,
+        investment_package_funds_needed=max(
+            resume_investment_package["price"] - wallet["pass_purchase_balance"],
+            0,
+        ) if resume_investment_package else 0,
         whatsapp_package_funds_needed=(
             max(
                 WHATSAPP_EARN_PACKAGES[resume_whatsapp_package_key]["price"]
@@ -3722,6 +4132,18 @@ def payment_success(payment_id):
     if resume_task_package_key not in PACKAGE_OPTIONS:
         resume_task_package_key = None
     resume_all_inclusive = bool(session.get("all_inclusive_purchase_resume"))
+    investment_purchase_resume = session.get("investment_purchase_resume")
+    if not isinstance(investment_purchase_resume, dict) or (
+        investment_purchase_resume.get("package_key") not in INVESTMENT_PACKAGES
+        or investment_purchase_resume.get("term_key") not in INVESTMENT_TERMS
+    ):
+        investment_purchase_resume = None
+    resume_investment_package_key = (
+        investment_purchase_resume.get("package_key") if investment_purchase_resume else None
+    )
+    resume_investment_term_key = (
+        investment_purchase_resume.get("term_key") if investment_purchase_resume else None
+    )
     return render_template(
         "payment_success.html",
         payment=payment,
@@ -3733,6 +4155,16 @@ def payment_success(payment_id):
         resume_whatsapp_package_key=resume_whatsapp_package_key,
         resume_task_package=PACKAGE_OPTIONS.get(resume_task_package_key),
         resume_task_package_key=resume_task_package_key,
+        resume_investment_package=(
+            INVESTMENT_PACKAGES.get(resume_investment_package_key)
+            if resume_investment_package_key else None
+        ),
+        resume_investment_package_key=resume_investment_package_key,
+        resume_investment_term=(
+            INVESTMENT_TERMS.get(resume_investment_term_key)
+            if resume_investment_term_key else None
+        ),
+        resume_investment_term_key=resume_investment_term_key,
     )
 
 
@@ -5326,6 +5758,18 @@ PACKAGE_OPTIONS = {
     },
 }
 
+INVESTMENT_PACKAGES = {
+    "investment-starter": {"name": "Investment Starter", "price": 5000},
+    "investment-growth": {"name": "Investment Growth", "price": 12000},
+    "investment-prime": {"name": "Investment Prime", "price": 30000},
+}
+
+INVESTMENT_TERMS = {
+    "one-week": {"name": "1 week", "days": 7, "return_bps": 2500, "return_label": "25% profit"},
+    "two-weeks": {"name": "2 weeks", "days": 14, "return_bps": 4500, "return_label": "45% profit"},
+    "one-month": {"name": "1 month", "days": 30, "return_bps": 5000, "return_label": "50% cashback"},
+}
+
 WHATSAPP_EARN_PACKAGES = {
     "whatsapp-dominance": {
         "name": "Dominance",
@@ -5676,6 +6120,7 @@ def package_purchase_failure_message(status, package):
 @limiter.limit("10 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
 def all_inclusive():
     if request.args.get("resume_purchase") == "1":
+        session.pop("investment_purchase_resume", None)
         session.pop("whatsapp_purchase_resume_package", None)
         session.pop("task_purchase_resume_package", None)
         session["all_inclusive_purchase_resume"] = True
@@ -5695,11 +6140,13 @@ def all_inclusive():
             ALL_INCLUSIVE_PACKAGE,
         )
         if status == "insufficient_balance":
+            session.pop("investment_purchase_resume", None)
             session.pop("whatsapp_purchase_resume_package", None)
             session.pop("task_purchase_resume_package", None)
             session["all_inclusive_purchase_resume"] = True
             return redirect(url_for("recharge", resume_all_inclusive="1"))
         if status == "already_owned":
+            session.pop("investment_purchase_resume", None)
             session.pop("all_inclusive_purchase_resume", None)
             session.pop("whatsapp_purchase_resume_package", None)
             session.pop("task_purchase_resume_package", None)
@@ -5707,6 +6154,7 @@ def all_inclusive():
         elif status != "purchased":
             flash(package_purchase_failure_message(status, ALL_INCLUSIVE_PACKAGE), "warning")
         else:
+            session.pop("investment_purchase_resume", None)
             session.pop("all_inclusive_purchase_resume", None)
             session.pop("whatsapp_purchase_resume_package", None)
             session.pop("task_purchase_resume_package", None)
@@ -5728,7 +6176,9 @@ def all_inclusive():
                 "Agent and loan applications still require their normal reviews and eligibility checks.",
                 "success",
             )
-            return redirect(url_for("all_inclusive"))
+        resume_redirect = investment_claim_resume_redirect(locked_user.id)
+        if resume_redirect:
+            return resume_redirect
         return redirect(url_for("all_inclusive"))
 
     purchases = package_purchases_for_user(current_user.id)
@@ -5780,6 +6230,7 @@ def whatsapp_earn():
             package,
         )
         if status == "insufficient_balance":
+            session.pop("investment_purchase_resume", None)
             session.pop("all_inclusive_purchase_resume", None)
             session.pop("task_purchase_resume_package", None)
             session["whatsapp_purchase_resume_package"] = package_key
@@ -5792,6 +6243,7 @@ def whatsapp_earn():
             return redirect(url_for("recharge", resume_whatsapp_package=package_key))
         if session.get("whatsapp_purchase_resume_package") == package_key:
             session.pop("whatsapp_purchase_resume_package", None)
+        session.pop("investment_purchase_resume", None)
         session.pop("all_inclusive_purchase_resume", None)
         session.pop("task_purchase_resume_package", None)
         if status == "included":
@@ -6031,6 +6483,7 @@ def packages():
                     qualifying_deposit_amount=voucher_state["deposit_total"],
                 ))
             db.session.commit()
+            session.pop("investment_purchase_resume", None)
             session.pop("all_inclusive_purchase_resume", None)
             session.pop("whatsapp_purchase_resume_package", None)
             session.pop("task_purchase_resume_package", None)
@@ -6046,19 +6499,23 @@ def packages():
                 flash(
                     f"{package['name']} is active. Today's voucher saved you "
                     f"{format_user_money(voucher_discount)}; {format_user_money(purchase_amount)} was deducted. "
-                    f"Make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after activation before requesting a withdrawal. You may recharge in installments. WhatsApp campaign rewards also require approved Agent access before withdrawal.",
+                    f"For regular task earnings, make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after activation before cashing out those rewards. You may recharge in installments. WhatsApp campaign rewards also require approved Agent access before withdrawal.",
                     "success",
                 )
             else:
                 flash(
                     f"{package['name']} is active. {format_user_money(purchase_amount)} was deducted. "
-                    f"Make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after activation before requesting a withdrawal. You may recharge in installments. WhatsApp campaign rewards also require approved Agent access before withdrawal.",
+                    f"For regular task earnings, make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after activation before cashing out those rewards. You may recharge in installments. WhatsApp campaign rewards also require approved Agent access before withdrawal.",
                     "success",
                 )
+        resume_redirect = investment_claim_resume_redirect(locked_user.id)
+        if resume_redirect:
+            return resume_redirect
         return redirect(url_for("packages", _anchor="task-center"))
 
     requested_resume_package = request.args.get("resume_package", "").strip()
     if requested_resume_package in PACKAGE_OPTIONS:
+        session.pop("investment_purchase_resume", None)
         session.pop("all_inclusive_purchase_resume", None)
         session.pop("whatsapp_purchase_resume_package", None)
         session["task_purchase_resume_package"] = requested_resume_package
@@ -6143,6 +6600,19 @@ def packages():
     else:
         selectable_task_package_keys = set(PACKAGE_OPTIONS)
     withdrawal_gate = task_withdrawal_gate_for_user(current_user.id)
+    investment_package_gate = None
+    requested_investment_withdrawal_id = request.args.get("investment_withdrawal", type=int)
+    if requested_investment_withdrawal_id:
+        gate_investment = Investment.query.filter_by(
+            id=requested_investment_withdrawal_id,
+            user_id=current_user.id,
+            status="locked",
+        ).first()
+        if gate_investment and gate_investment.matures_at <= task_offer_now:
+            if investment_task_package_access_for_user(current_user.id):
+                return redirect(url_for("investments", claim_investment=gate_investment.id))
+            session["investment_withdrawal_resume_id"] = gate_investment.id
+            investment_package_gate = gate_investment
     return render_template(
         "packages.html",
         packages=PACKAGE_OPTIONS,
@@ -6177,6 +6647,7 @@ def packages():
         whatsapp_view_reward=WHATSAPP_VIEW_REWARD,
         has_agent_role=has_agent_role,
         withdrawal_gate=withdrawal_gate,
+        investment_package_gate=investment_package_gate,
         activation_requested=(
             request.args.get("activate_for_withdrawal") == "1"
             and withdrawal_gate.get("required")
@@ -6897,14 +7368,23 @@ def withdrawals():
     if request.method == "POST":
         if not valid_csrf_request():
             abort(400)
-        gate_redirect = redirect_for_whatsapp_agent_withdrawal_gate(
-            whatsapp_agent_withdrawal_gate_for_user(current_user.id)
+        try:
+            requested_withdrawal_amount = int(request.form.get("amount", "0"))
+        except (TypeError, ValueError):
+            requested_withdrawal_amount = 0
+        investment_withdrawal_allowed = investment_amount_can_skip_task_recharge_gate(
+            current_user.id,
+            requested_withdrawal_amount,
         )
-        if gate_redirect:
-            return gate_redirect
-        gate_redirect = redirect_for_task_withdrawal_gate(task_withdrawal_gate_for_user(current_user.id))
-        if gate_redirect:
-            return gate_redirect
+        if not investment_withdrawal_allowed:
+            gate_redirect = redirect_for_whatsapp_agent_withdrawal_gate(
+                whatsapp_agent_withdrawal_gate_for_user(current_user.id)
+            )
+            if gate_redirect:
+                return gate_redirect
+            gate_redirect = redirect_for_task_withdrawal_gate(task_withdrawal_gate_for_user(current_user.id))
+            if gate_redirect:
+                return gate_redirect
         payout_method = "mpesa" if current_user.country_code == "KE" else "paypal"
         rate = currency_kes_per_usd() if payout_method == "paypal" else None
         if payout_method == "paypal" and rate is None:
@@ -6960,14 +7440,19 @@ def withdrawals():
             locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
             if not locked_user or not locked_user.is_active:
                 abort(404)
-            gate_redirect = redirect_for_whatsapp_agent_withdrawal_gate(
-                whatsapp_agent_withdrawal_gate_for_user(current_user.id)
+            investment_withdrawal_allowed = investment_amount_can_skip_task_recharge_gate(
+                current_user.id,
+                amount,
             )
-            if gate_redirect:
-                return gate_redirect
-            gate_redirect = redirect_for_task_withdrawal_gate(task_withdrawal_gate_for_user(current_user.id))
-            if gate_redirect:
-                return gate_redirect
+            if not investment_withdrawal_allowed:
+                gate_redirect = redirect_for_whatsapp_agent_withdrawal_gate(
+                    whatsapp_agent_withdrawal_gate_for_user(current_user.id)
+                )
+                if gate_redirect:
+                    return gate_redirect
+                gate_redirect = redirect_for_task_withdrawal_gate(task_withdrawal_gate_for_user(current_user.id))
+                if gate_redirect:
+                    return gate_redirect
             wallet = wallet_summary_for_user(current_user.id)
             if amount > wallet["available_balance"]:
                 flash(
@@ -7021,15 +7506,17 @@ def withdrawals():
     }
     withdrawal_gate = task_withdrawal_gate_for_user(current_user.id)
     whatsapp_agent_gate = whatsapp_agent_withdrawal_gate_for_user(current_user.id)
+    wallet = wallet_summary_for_user(current_user.id)
     return render_template(
         "withdrawals.html",
-        wallet=wallet_summary_for_user(current_user.id),
+        wallet=wallet,
         withdrawal_requests=withdrawal_requests,
         withdrawal_packages=WITHDRAWAL_PACKAGES,
         withdrawal_deadlines=deadlines,
         withdrawal_review_hours=WITHDRAWAL_REVIEW_HOURS,
         withdrawal_gate=withdrawal_gate,
         whatsapp_agent_gate=whatsapp_agent_gate,
+        investment_withdrawable_balance=investment_withdrawable_balance_for_user(current_user.id),
         agent_program_fee=AGENT_PROGRAM_FEE,
         minimum_wallet_deposit=MINIMUM_WALLET_DEPOSIT,
         task_withdrawal_wallet_activation_target=TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,

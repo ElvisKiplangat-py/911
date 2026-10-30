@@ -20,7 +20,7 @@
         <div>
             <p class="eyebrow">Grow your wallet</p>
             <h2>Recharge your wallet</h2>
-            <p>A recharge is a payment you choose to add funds to your wallet. {% if resume_all_inclusive %}You’re funding an All-Inclusive purchase, so the amount starts at the full package price.{% elif resume_whatsapp_package %}You’re funding the WhatsApp {{ resume_whatsapp_package.name }} package, so the amount starts at its full listed price.{% elif resume_task_package %}You’re funding the {{ resume_task_package.name }} task pass, so the amount starts at its full listed price.{% elif wallet.amount_needed > 0 %}The suggested amount is {{ suggested_deposit_display|money }} toward the current {{ wallet.deposit_required|money }} progress target.{% else %}Your current progress target has been reached; the suggested amount is only a starting amount if you choose to add more funds.{% endif %} {% if not (resume_all_inclusive or resume_whatsapp_package or resume_task_package) %} {% endif %}A recharge is credited to your wallet after the payment provider confirms it.</p>
+            <p>A recharge is a payment you choose to add funds to your wallet. {% if resume_all_inclusive %}You’re funding an All-Inclusive purchase, so the amount starts at the full package price.{% elif resume_whatsapp_package %}You’re funding the WhatsApp {{ resume_whatsapp_package.name }} package, so the amount starts at its full listed price.{% elif resume_task_package %}You’re funding the {{ resume_task_package.name }} task pass, so the amount starts at its full listed price.{% elif resume_investment_package %}You’re funding the {{ resume_investment_package.name }} investment, so the amount starts at its full listed price.{% elif wallet.amount_needed > 0 %}The suggested amount is {{ suggested_deposit_display|money }} toward the current {{ wallet.deposit_required|money }} progress target.{% else %}Your current progress target has been reached; the suggested amount is only a starting amount if you choose to add more funds.{% endif %} A recharge is credited to your wallet after the payment provider confirms it.</p>
             {% if current_country_code != 'KE' or mpesa_configured %}<p>{% if current_country_code == 'KE' %}Choose card or M-PESA. Wallet records are stored in KES.{% else %}Choose card or PayPal to recharge in USD. Wallet balances are stored in KES and shown to you in USD using the configured exchange quote.{% endif %}</p>{% endif %}
         </div>
         <div class="payment-method-badge" data-payment-method="">
@@ -69,6 +69,18 @@
         <span>Your available wallet funds now cover this pass. Return to Packages &amp; Tasks to confirm activation.</span>
         {% endif %}
         <a href="{{ url_for('packages', resume_package=resume_task_package_key, _anchor='pass-' ~ resume_task_package_key) }}">Return to {{ resume_task_package.name }} pass</a>
+    </div>
+    {% endif %}
+
+    {% if resume_investment_package and resume_investment_term %}
+    <div class="payment-alert package-recharge-guide" role="status" aria-live="polite">
+        <strong>Recharge to invest in {{ resume_investment_package.name }}</strong>
+        {% if investment_package_funds_needed > 0 %}
+        <span>You need {{ investment_package_funds_needed|money }} more in available wallet funds. The amount field starts at the full {{ resume_investment_package.name }} price and remains editable. After your recharge is confirmed, return to choose the {{ resume_investment_term.name }} lock period.</span>
+        {% else %}
+        <span>Your available wallet funds now cover this investment. Return to Investments to confirm the {{ resume_investment_term.name }} lock period.</span>
+        {% endif %}
+        <a href="{{ url_for('investments', resume_package=resume_investment_package_key, term=resume_investment_term_key) }}#{{ resume_investment_package_key }}">Return to {{ resume_investment_package.name }} investment</a>
     </div>
     {% endif %}
 

@@ -64,64 +64,48 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    if (withdrawalFeedWindow && withdrawalFeedTrack && withdrawalFeedToggle) {
-        const withdrawalRows = withdrawalFeedTrack.querySelectorAll('.withdrawal-activity-row');
+    if (withdrawalFeedWindow && withdrawalFeedTrack) {
+        const activitySequence = withdrawalFeedTrack.querySelector('[data-dashboard-activity-sequence]');
+        const withdrawalRows = activitySequence?.querySelectorAll('.withdrawal-activity-row') || [];
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let scrollingPaused = reducedMotion;
-        let scrollTimer = null;
 
         const updateWithdrawalScrollButton = () => {
-            withdrawalFeedToggle.textContent = scrollingPaused ? 'Resume' : 'Pause';
-            withdrawalFeedToggle.setAttribute('aria-pressed', String(scrollingPaused));
+            withdrawalFeedTrack.classList.toggle('is-paused', scrollingPaused);
+            if (withdrawalFeedToggle) {
+                withdrawalFeedToggle.textContent = scrollingPaused ? 'Resume' : 'Pause';
+                withdrawalFeedToggle.setAttribute('aria-pressed', String(scrollingPaused));
+                withdrawalFeedToggle.hidden = reducedMotion;
+            }
         };
 
-        const scheduleWithdrawalScroll = () => {
-            window.clearTimeout(scrollTimer);
-            if (scrollingPaused || document.hidden || withdrawalRows.length < 4) return;
-
-            scrollTimer = window.setTimeout(() => {
-                const maxScroll = withdrawalFeedWindow.scrollHeight - withdrawalFeedWindow.clientHeight;
-                if (maxScroll <= 0) return;
-
-                const rowStep = withdrawalRows[0].getBoundingClientRect().height || 56;
-                const nextScroll = withdrawalFeedWindow.scrollTop + rowStep;
-                const targetScroll = nextScroll >= maxScroll - 1 ? maxScroll : nextScroll;
-                withdrawalFeedWindow.scrollTo({
-                    top: targetScroll,
-                    behavior: reducedMotion ? 'auto' : 'smooth'
-                });
-
-                if (targetScroll >= maxScroll - 1) {
-                    scrollTimer = window.setTimeout(() => {
-                        withdrawalFeedWindow.scrollTo({
-                            top: 0,
-                            behavior: reducedMotion ? 'auto' : 'smooth'
-                        });
-                        scheduleWithdrawalScroll();
-                    }, 1100);
-                    return;
-                }
-
-                scheduleWithdrawalScroll();
-            }, 2800);
+        const updateWithdrawalScrollSpeed = () => {
+            if (!activitySequence || !withdrawalRows.length) return;
+            const sequenceHeight = activitySequence.getBoundingClientRect().height;
+            const durationSeconds = Math.max(18, sequenceHeight / 20);
+            withdrawalFeedTrack.style.setProperty('--dashboard-activity-duration', `${durationSeconds}s`);
         };
 
-        withdrawalFeedToggle.addEventListener('click', () => {
-            scrollingPaused = !scrollingPaused;
-            updateWithdrawalScrollButton();
-            scheduleWithdrawalScroll();
-        });
-        withdrawalFeedWindow.addEventListener('pointerenter', () => {
-            window.clearTimeout(scrollTimer);
-        });
-        withdrawalFeedWindow.addEventListener('pointerleave', scheduleWithdrawalScroll);
-        withdrawalFeedWindow.addEventListener('focusin', () => {
-            window.clearTimeout(scrollTimer);
-        });
-        withdrawalFeedWindow.addEventListener('focusout', scheduleWithdrawalScroll);
-        document.addEventListener('visibilitychange', scheduleWithdrawalScroll);
+        if (activitySequence && withdrawalRows.length) {
+            const repeatedSequence = activitySequence.cloneNode(true);
+            repeatedSequence.removeAttribute('data-dashboard-activity-sequence');
+            repeatedSequence.setAttribute('aria-hidden', 'true');
+            repeatedSequence.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
+            withdrawalFeedTrack.appendChild(repeatedSequence);
+            withdrawalFeedTrack.classList.add('is-looping');
+            updateWithdrawalScrollSpeed();
+            if ('ResizeObserver' in window) {
+                new ResizeObserver(updateWithdrawalScrollSpeed).observe(activitySequence);
+            }
+            withdrawalFeedToggle?.addEventListener('click', () => {
+                scrollingPaused = !scrollingPaused;
+                updateWithdrawalScrollButton();
+            });
+            document.addEventListener('visibilitychange', () => {
+                withdrawalFeedTrack.classList.toggle('is-hidden-paused', document.hidden);
+            });
+        }
         updateWithdrawalScrollButton();
-        scheduleWithdrawalScroll();
     }
 
     const selectPaymentMethod = (method) => {
