@@ -17,9 +17,11 @@
             <p>Choose a package, then select how long to lock its principal. The listed return is added to the principal at maturity. To release matured funds to your wallet, you must have purchased a task package or All-Inclusive and have approved Agent Program access. Your wallet balance shows the principal as unavailable while it is locked.</p>
         </div>
         <aside class="investment-wallet-card">
-            <span>Available wallet funds</span>
-            <strong>{{ wallet.available_balance|money }}</strong>
-            <small>Locked investment principal: {{ wallet.investment_principal_locked|money }}</small>
+            <span>Current investment value</span>
+            <strong>{{ current_investment_value|money_precise }}</strong>
+            <small>Includes the return earned so far. Funds remain locked until maturity.</small>
+            <small>Principal locked: {{ wallet.investment_principal_locked|money }}</small>
+            <small>Available wallet funds: {{ wallet.available_balance|money }}</small>
             <a href="{{ url_for('recharge') }}">Recharge wallet</a>
         </aside>
     </header>
@@ -107,7 +109,8 @@
                 <dl class="investment-dates">
                     <div><dt>Started</dt><dd>{{ item.invested_at|strftime('%d %b %Y, %H:%M') }} EAT</dd></div>
                     <div><dt>Maturity</dt><dd>{{ item.matures_at|strftime('%d %b %Y, %H:%M') }} EAT</dd></div>
-                    <div><dt>Principal + return</dt><dd>{{ item.maturity_amount|money }}</dd></div>
+                    <div><dt>{{ 'Released total' if item.status == 'paid' else 'Current value' }}</dt><dd>{{ row.current_value|money_precise }}</dd></div>
+                    <div><dt>{{ 'Total return' if item.status == 'paid' else 'Return earned so far' }}</dt><dd>{{ row.accrued_return|money_precise }}</dd></div>
                 </dl>
                 {% if item.status == 'paid' %}
                 <p class="investment-history-message">Released to your wallet on {{ item.withdrawn_at|strftime('%d %b %Y, %H:%M') if item.withdrawn_at else 'maturity' }}.</p>

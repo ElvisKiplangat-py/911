@@ -549,6 +549,25 @@ def format_user_money(value):
     return f"USD {converted:,.2f}"
 
 
+@app.template_filter("money_precise")
+def format_user_money_precise(value):
+    """Format calculated balances to cents, including KES investment accruals."""
+    currency = current_currency_code()
+    try:
+        amount = Decimal(str(value or 0))
+    except (InvalidOperation, TypeError, ValueError):
+        amount = Decimal("0")
+
+    if currency != "KES":
+        rate = currency_kes_per_usd()
+        if rate is None:
+            return "USD —"
+        amount /= rate
+
+    amount = amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return f"{currency} {amount:,.2f}"
+
+
 def format_loan_limit(value):
     """Display a loan cap without rounding its USD input ceiling above the cap."""
     currency = current_currency_code()
@@ -956,11 +975,22 @@ def remove_current_presence_session():
 def inject_company_profile():
     admin_access = is_admin_user()
     referral_support_contact = None
+    sidebar_investment_value = None
     if current_user.is_authenticated:
         incoming_referral = Referral.query.filter_by(referred_user_id=current_user.id).first()
         if incoming_referral:
             referral_support_contact = agent_whatsapp_support_contact(
                 incoming_referral.referrer_user_id
+            )
+        locked_investments = Investment.query.filter_by(
+            user_id=current_user.id,
+            status="locked",
+        ).all()
+        if locked_investments:
+            sidebar_now = utc_now_naive()
+            sidebar_investment_value = sum(
+                (accrued_investment_value(item, sidebar_now) for item in locked_investments),
+                Decimal("0.00"),
             )
     else:
         referral_key = find_referral_key(request.args.get("referral_code", ""))
@@ -988,6 +1018,7 @@ def inject_company_profile():
             if admin_access else 0
         ),
         "has_agent_role": user_has_role(current_user, "agent") if current_user.is_authenticated else False,
+        "sidebar_investment_value": sidebar_investment_value,
         "countries": COUNTRIES,
         "current_country_code": (
             current_user.country_code if current_user.is_authenticated else "KE"
@@ -2282,6 +2313,35 @@ class Investment(db.Model):
         db.CheckConstraint("status IN ('locked', 'paid')", name="ck_investments_status"),
         db.Index("idx_investments_user_status_maturity", "user_id", "status", "matures_at"),
     )
+
+
+def accrued_investment_value(investment, now=None):
+    """Return principal plus its time-proportional return, rounded to cents."""
+    now = now or utc_now_naive()
+    principal = Decimal(investment.principal_amount)
+    total_return = Decimal(max(investment.maturity_amount - investment.principal_amount, 0))
+    duration = investment.matures_at - investment.invested_at
+    duration_microseconds = (
+        duration.days * 86_400_000_000
+        + duration.seconds * 1_000_000
+        + duration.microseconds
+    )
+
+    if now >= investment.matures_at:
+        accrued_return = total_return
+    elif now <= investment.invested_at or duration_microseconds <= 0:
+        accrued_return = Decimal("0")
+    else:
+        elapsed = now - investment.invested_at
+        elapsed_microseconds = (
+            elapsed.days * 86_400_000_000
+            + elapsed.seconds * 1_000_000
+            + elapsed.microseconds
+        )
+        elapsed_fraction = Decimal(elapsed_microseconds) / Decimal(duration_microseconds)
+        accrued_return = total_return * elapsed_fraction
+
+    return (principal + accrued_return).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 class DailyVoucherRedemption(db.Model):
@@ -4031,15 +4091,32 @@ def investments():
     member_investments = Investment.query.filter_by(
         user_id=current_user.id,
     ).order_by(Investment.created_at.desc(), Investment.id.desc()).all()
-    investment_rows = [
-        {
+    investment_rows = []
+    for item in member_investments:
+        current_value = (
+            accrued_investment_value(item, now)
+            if item.status == "locked"
+            else Decimal(item.maturity_amount)
+        )
+        investment_rows.append({
             "investment": item,
             "term": INVESTMENT_TERMS.get(item.term_key, {"name": f"{item.term_days} days"}),
             "matured": item.matures_at <= now,
             "return_amount": item.maturity_amount - item.principal_amount,
-        }
-        for item in member_investments
-    ]
+            "current_value": current_value,
+            "accrued_return": (
+                current_value - Decimal(item.principal_amount) if item.status == "locked"
+                else Decimal(item.maturity_amount - item.principal_amount)
+            ),
+        })
+    current_investment_value = sum(
+        (
+            row["current_value"]
+            for row in investment_rows
+            if row["investment"].status == "locked"
+        ),
+        Decimal("0.00"),
+    )
     has_task_package_access = investment_task_package_access_for_user(current_user.id)
     has_agent_program_access = investment_agent_program_access_for_user(current_user.id)
     claim_dialog_investment = None
@@ -4075,6 +4152,7 @@ def investments():
         investment_rows=investment_rows,
         investment_now=now,
         wallet=wallet_summary_for_user(current_user.id),
+        current_investment_value=current_investment_value,
         has_task_package_access=has_task_package_access,
         has_agent_program_access=has_agent_program_access,
         investment_purchase_resume=investment_purchase_resume,

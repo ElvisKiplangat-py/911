@@ -262,6 +262,20 @@ textarea:focus-visible {
     opacity: 1;
 }
 
+.nav-link-copy {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+}
+
+.nav-investment-value {
+    color: var(--soft-muted);
+    font-size: 10px;
+    font-weight: 650;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
 body.dark-mode .nav-link.active .nav-icon {
     background: rgba(255, 255, 255, 0.08);
 }
