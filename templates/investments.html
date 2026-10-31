@@ -51,6 +51,12 @@
             <p class="investment-description">Select one lock period. The principal and stated return become eligible for wallet release at maturity.</p>
 
             <form class="investment-purchase-form" action="{{ url_for('investments') }}" method="POST"
+                  data-sva-confirm
+                  data-confirm-eyebrow="Review investment"
+                  data-confirm-title="Confirm {{ package.name }} investment?"
+                  data-confirm-message="Review the selected package, lock period, and maturity amount before continuing."
+                  data-confirm-safety="The principal will be unavailable in your wallet until maturity."
+                  data-confirm-continue="Confirm investment"
                   data-package-name="{{ package.name }}" data-package-price-label="{{ package.price|money }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="action" value="buy_investment">
@@ -73,12 +79,7 @@
                 </fieldset>
 
                 <p class="investment-lock-note">Funds are locked until the selected maturity date. Early release is not available.</p>
-                <button class="investment-buy-button" type="submit" data-sva-confirm
-                        data-confirm-eyebrow="Review investment"
-                        data-confirm-title="Confirm investment"
-                        data-confirm-message="Review the selected package, lock period, and maturity amount before continuing."
-                        data-confirm-safety="The principal will be unavailable in your wallet until maturity."
-                        data-confirm-continue="Confirm investment">
+                <button class="investment-buy-button" type="submit">
                     Invest {{ package.price|money }}
                 </button>
             </form>
@@ -162,5 +163,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/investments.js', v='20261031-investment-locks') }}"></script>
+<script src="{{ url_for('static', filename='js/investments.js', v='20261031-investment-confirm') }}"></script>
 {% endblock %}

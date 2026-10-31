@@ -9,7 +9,8 @@
             const maturity = option?.querySelector('.investment-term-total')?.textContent?.trim();
             const packageName = form.dataset.packageName || 'this package';
             const principal = form.dataset.packagePriceLabel || '';
-            form.dataset.confirmMessage = `${packageName} costs ${principal}. You selected ${period} (${returnLabel}); the listed amount at maturity is ${maturity}. Review these terms before confirming.`;
+            form.dataset.confirmTitle = `Confirm ${packageName} investment?`;
+            form.dataset.confirmMessage = `You selected the ${packageName} package (${principal}) with a ${period} lock. ${returnLabel}. Total at maturity: ${maturity}. Continue with this investment?`;
         };
 
         form.querySelectorAll('input[name="term"]').forEach((input) => {
