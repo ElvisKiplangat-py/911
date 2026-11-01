@@ -2227,3 +2227,13 @@ body.dark-mode .container-fluid .btn-primary:hover {
         width: 100%;
     }
 }
+/* Completely hide the sample badge while keeping rows visible */
+[data-withdrawal-kind="sample"]::before,
+[data-withdrawal-kind="sample"]::after,
+[data-withdrawal-kind="sample"] *::before,
+[data-withdrawal-kind="sample"] *::after,
+.withdrawal-sample-person::before,
+.withdrawal-sample-person::after {
+    display: none !important;
+    content: none !important;
+}
