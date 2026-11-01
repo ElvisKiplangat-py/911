@@ -27,12 +27,6 @@
                     <p>Main</p>
                     <ul>
                         <li>
-                            <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if request.endpoint == 'dashboard' else '' }}">
-                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h.01"/></svg></span>
-                                <span>Dashboard</span>
-                            </a>
-                        </li>
-                        <li>
                             <a href="{{ url_for('recharge') }}" class="nav-link {{ 'active' if request.endpoint == 'recharge' else '' }}">
                                 <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></span>
                                 <span>Grow Wallet</span>
@@ -109,6 +103,12 @@
                                     <small class="nav-investment-value">Value: {{ sidebar_investment_value|money_precise }}</small>
                                     {% endif %}
                                 </span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if request.endpoint == 'dashboard' else '' }}">
+                                <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h.01"/></svg></span>
+                                <span>Dashboard</span>
                             </a>
                         </li>
                     </ul>
