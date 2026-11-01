@@ -404,61 +404,58 @@ body.dark-mode .profile-avatar {
 .theme-switcher {
     display: flex;
     align-items: center;
-    gap: 9px;
-    color: var(--muted);
-    font-size: 13px;
-    font-weight: 500;
+    justify-content: center;
 }
 
-.theme-switcher > label:first-child {
-    margin: 0;
-    color: inherit;
-    font-size: inherit;
-    font-weight: inherit;
-}
-
-.toggle-switch {
-    position: relative;
-    display: inline-flex;
-    width: 34px;
-    height: 19px;
-    margin: 0;
-}
-
-.toggle-switch input {
-    width: 0;
-    height: 0;
-    opacity: 0;
-}
-
-.toggle-switch .slider {
-    position: absolute;
-    inset: 0;
-    border-radius: 99px;
-    background: #d8d9e4;
-    cursor: pointer;
-    transition: background 160ms ease;
-}
-
-.toggle-switch .slider::before {
-    position: absolute;
-    bottom: 3px;
-    left: 3px;
-    width: 13px;
-    height: 13px;
+.theme-icon-button {
+    display: inline-grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--line);
     border-radius: 50%;
-    background: white;
-    content: "";
-    transition: transform 160ms ease;
-    box-shadow: 0 1px 3px rgba(25, 25, 45, 0.2);
+    background: var(--panel);
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color 150ms ease, color 150ms ease, background 150ms ease, transform 150ms ease;
 }
 
-.toggle-switch input:checked + .slider {
-    background: var(--primary);
+.theme-icon-button:hover {
+    border-color: var(--line-strong);
+    background: var(--panel-soft);
+    color: var(--primary);
 }
 
-.toggle-switch input:checked + .slider::before {
-    transform: translateX(15px);
+.theme-icon-button:active {
+    transform: scale(.94);
+}
+
+.theme-icon-button:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--primary) 32%, transparent);
+    outline-offset: 2px;
+}
+
+.theme-icon {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.theme-icon-sun {
+    display: none;
+}
+
+body.dark-mode .theme-icon-moon {
+    display: none;
+}
+
+body.dark-mode .theme-icon-sun {
+    display: block;
 }
 
 .logout-button {
@@ -1950,8 +1947,7 @@ body.dark-mode .container-fluid .btn-primary:hover {
         font-size: 16px;
     }
 
-    .page-kicker,
-    .theme-switcher > label:first-child {
+    .page-kicker {
         display: none;
     }
 

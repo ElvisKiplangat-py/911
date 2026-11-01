@@ -6,7 +6,7 @@
     <title>{% block title %}Sky View Agency{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Manage your Sky View Agency wallet, recharges, rewards, applications, and account settings.{% endblock %}">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261031-text-contrast') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261101-theme-icon') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css', v='20261031-whatsapp-toggle') }}">
     {% block head_extra %}{% endblock %}
@@ -191,11 +191,16 @@
                 </div>
                 <div class="header-controls">
                     <div class="theme-switcher">
-                        <label for="theme-toggle">Dark Mode</label>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="theme-toggle">
-                            <span class="slider"></span>
-                        </label>
+                        <button class="theme-icon-button" id="theme-toggle" type="button"
+                                aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false">
+                            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M20.1 15.1A8.7 8.7 0 0 1 8.9 3.9 8.8 8.8 0 1 0 20.1 15.1Z"/>
+                            </svg>
+                            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="12" r="4"/>
+                                <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>
+                            </svg>
+                        </button>
                     </div>
                     {% if is_admin_user and not is_control_center_page %}
                     <form method="post" action="{{ url_for('control_center_logout') }}" class="logout-form">
@@ -263,7 +268,7 @@
         </div>
     </dialog>
     <script src="{{ url_for('static', filename='js/country-picker.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261031-deposit-timeout') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js', v='20261101-theme-icon') }}"></script>
     <script src="{{ url_for('static', filename='js/confirm-dialog.js', v='20261023-confirm-dialog') }}"></script>
     {% if current_user.is_authenticated %}
     <script src="{{ url_for('static', filename='js/presence.js') }}" data-heartbeat-url="{{ url_for('presence_heartbeat') }}" data-csrf-token="{{ csrf_token }}"></script>

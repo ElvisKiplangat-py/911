@@ -24,29 +24,25 @@ document.addEventListener('DOMContentLoaded', () => {
     let pendingPaymentId = 0;
     let pollingPaymentId = 0;
     const applyTheme = () => {
-        const savedTheme = localStorage.getItem('theme');
-        if (savedTheme === 'dark') {
-            body.classList.add('dark-mode');
-            if (themeToggle) themeToggle.checked = true;
-        } else {
-            body.classList.remove('dark-mode');
-            if (themeToggle) themeToggle.checked = false;
+        const isDark = localStorage.getItem('theme') === 'dark';
+        body.classList.toggle('dark-mode', isDark);
+        if (themeToggle) {
+            const actionLabel = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+            themeToggle.setAttribute('aria-label', actionLabel);
+            themeToggle.setAttribute('title', actionLabel);
+            themeToggle.setAttribute('aria-pressed', String(isDark));
         }
     };
 
-    const handleToggleChange = () => {
-        if (themeToggle.checked) {
-            body.classList.add('dark-mode');
-            localStorage.setItem('theme', 'dark');
-        } else {
-            body.classList.remove('dark-mode');
-            localStorage.setItem('theme', 'light');
-        }
+    const handleThemeToggle = () => {
+        const nextTheme = body.classList.contains('dark-mode') ? 'light' : 'dark';
+        localStorage.setItem('theme', nextTheme);
+        applyTheme();
     };
 
     applyTheme();
     if (themeToggle) {
-        themeToggle.addEventListener('change', handleToggleChange);
+        themeToggle.addEventListener('click', handleThemeToggle);
     }
 
     const setMenuOpen = (open) => {
