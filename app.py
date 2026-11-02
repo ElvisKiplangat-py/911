@@ -4265,7 +4265,9 @@ def deposit():
         INVESTMENT_TERMS.get(resume_investment_term_key)
         if resume_investment_term_key else None
     )
-    recharge_amount_prefill = suggested_deposit_amount
+    # A direct visit starts at zero; package purchase redirects replace this
+    # with the selected package price below.
+    recharge_amount_prefill = 0
     if resume_all_inclusive:
         recharge_amount_prefill = ALL_INCLUSIVE_PACKAGE["price"]
     elif resume_whatsapp_package_key:
