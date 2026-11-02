@@ -31,7 +31,7 @@
                     {% for activity in dashboard_activity %}
                     <div class="withdrawal-activity-row" data-activity-kind="{{ activity.kind|lower }}">
                         <div class="withdrawal-activity-person">
-                            <span class="dashboard-activity-kind">{{ activity.kind }}{% if activity.is_sample %}<span class="dashboard-activity-sample">Sample</span>{% endif %}</span>
+                            <span class="dashboard-activity-kind">{{ activity.kind }}</span>
                             <strong class="withdrawal-activity-destination">{% if activity.is_sample %}{{ activity.email if currency_code == 'USD' else activity.phone }}{% else %}{{ activity.destination }}{% endif %}</strong>
                         </div>
                         <div class="withdrawal-activity-details">
