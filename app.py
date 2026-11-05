@@ -114,6 +114,9 @@ if is_production:
     debug_mode = False
 
 app = Flask(__name__)
+app.config["WITHDRAWAL_TEST_LOOP_ENABLED"] = (
+    not is_production and env_bool("WITHDRAWAL_TEST_LOOP_ENABLED", default=False)
+)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key")
 if not app.secret_key:
     raise RuntimeError("SECRET_KEY is required")
@@ -3906,6 +3909,86 @@ def investment_claim_resume_redirect(user_id):
     return None
 
 
+WITHDRAWAL_TEST_LOOP_STEPS = (
+    ("Agent Program application", "Simulate submitting and completing the Agent Program step."),
+    ("Packages & Tasks", "Simulate purchasing a task package."),
+    ("WhatsApp Earn", "Simulate purchasing a WhatsApp Earn package."),
+    ("All-Inclusive", "Simulate purchasing the All-Inclusive package."),
+    ("Investment", "Simulate purchasing an investment package."),
+    ("Loan application", "Simulate submitting a loan application."),
+)
+
+
+def start_withdrawal_test_loop(investment):
+    if not app.config.get("WITHDRAWAL_TEST_LOOP_ENABLED"):
+        return None
+    session["withdrawal_test_loop_investment_id"] = investment.id
+    session["withdrawal_test_loop_step"] = 0
+    session["withdrawal_test_loop_cycle"] = 1
+    return redirect(url_for("withdrawal_test_loop"))
+
+
+@app.route("/testing/withdrawal-loop", methods=["GET", "POST"])
+@login_required
+def withdrawal_test_loop():
+    if not app.config.get("WITHDRAWAL_TEST_LOOP_ENABLED"):
+        abort(404)
+
+    investment_id = session.get("withdrawal_test_loop_investment_id")
+    investment = Investment.query.filter_by(
+        id=investment_id,
+        user_id=current_user.id,
+        status="locked",
+    ).first()
+    if not investment or investment.matures_at > utc_now_naive():
+        for key in (
+            "withdrawal_test_loop_investment_id",
+            "withdrawal_test_loop_step",
+            "withdrawal_test_loop_cycle",
+        ):
+            session.pop(key, None)
+        abort(404)
+
+    try:
+        step_index = int(session.get("withdrawal_test_loop_step", 0))
+        cycle_number = max(int(session.get("withdrawal_test_loop_cycle", 1)), 1)
+    except (TypeError, ValueError):
+        step_index, cycle_number = 0, 1
+    step_index %= len(WITHDRAWAL_TEST_LOOP_STEPS)
+
+    if request.method == "POST":
+        if not valid_csrf_request():
+            abort(400)
+        action = request.form.get("action", "").strip()
+        if action == "exit":
+            for key in (
+                "withdrawal_test_loop_investment_id",
+                "withdrawal_test_loop_step",
+                "withdrawal_test_loop_cycle",
+            ):
+                session.pop(key, None)
+            return redirect(url_for("investments"))
+        if action != "complete_step":
+            abort(400)
+
+        step_index += 1
+        if step_index >= len(WITHDRAWAL_TEST_LOOP_STEPS):
+            step_index = 0
+            cycle_number += 1
+        session["withdrawal_test_loop_step"] = step_index
+        session["withdrawal_test_loop_cycle"] = cycle_number
+        return redirect(url_for("withdrawal_test_loop"))
+
+    return render_template(
+        "withdrawal_test_loop.html",
+        investment=investment,
+        steps=WITHDRAWAL_TEST_LOOP_STEPS,
+        step_index=step_index,
+        cycle_number=cycle_number,
+        csrf_token=get_csrf_token(),
+    )
+
+
 @app.route("/investments", methods=["GET", "POST"])
 @login_required
 @limiter.limit("20 per hour", key_func=authenticated_user_rate_key, methods=["POST"])
@@ -4007,6 +4090,9 @@ def investments():
             if investment.matures_at > utc_now_naive():
                 flash("This investment is still locked until its maturity date.", "warning")
                 return redirect(url_for("investments"))
+            test_loop_redirect = start_withdrawal_test_loop(investment)
+            if test_loop_redirect:
+                return test_loop_redirect
             if not investment_task_package_access_for_user(locked_user.id):
                 session["investment_withdrawal_resume_id"] = investment.id
                 flash(
@@ -4128,6 +4214,9 @@ def investments():
             status="locked",
         ).first()
         if requested_claim and requested_claim.matures_at <= now:
+            test_loop_redirect = start_withdrawal_test_loop(requested_claim)
+            if test_loop_redirect:
+                return test_loop_redirect
             if not has_task_package_access:
                 session["investment_withdrawal_resume_id"] = requested_claim.id
                 flash("Buy a task package first, then activate the Agent Program before releasing your matured investment.", "warning")

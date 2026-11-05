@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Withdrawal loop test | Sky View Agency{% endblock %}
+{% block page_title %}Withdrawal loop test{% endblock %}
+
+{% block content %}
+<section class="dashboard-home">
+    <div class="dashboard-welcome">
+        <div>
+            <p class="eyebrow">Test cycle {{ cycle_number }} · Step {{ step_index + 1 }} of {{ steps|length }}</p>
+            <h2>{{ steps[step_index][0] }}</h2>
+            <p>{{ steps[step_index][1] }}</p>
+        </div>
+    </div>
+
+    <aside class="dashboard-overview-card" role="note">
+        <strong>Local test simulation only</strong>
+        <p>This screen does not charge your wallet, submit applications, create purchases, or release investment funds. It only advances through the test sequence.</p>
+        <p>Matured investment: {{ investment.package_name }} · {{ investment.maturity_amount|money }}</p>
+    </aside>
+
+    <article class="dashboard-overview-card">
+        <p class="eyebrow">Required sequence</p>
+        <ol>
+            {% for step in steps %}
+            <li{% if loop.index0 == step_index %} aria-current="step"{% endif %}>{{ step[0] }}</li>
+            {% endfor %}
+        </ol>
+
+        <div class="dashboard-overview-actions">
+            <form method="post" action="{{ url_for('withdrawal_test_loop') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="complete_step">
+                <button class="dashboard-overview-action" type="submit">Simulate completion and continue</button>
+            </form>
+            <form method="post" action="{{ url_for('withdrawal_test_loop') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="exit">
+                <button class="dashboard-overview-action" type="submit">Exit test</button>
+            </form>
+        </div>
+    </article>
+</section>
+{% endblock %}
