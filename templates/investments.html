@@ -26,6 +26,17 @@
         </aside>
     </header>
 
+    {% if withdrawal_test_loop_enabled %}
+    <aside class="investment-resume-note" role="note">
+        <strong>Testing only: withdrawal flow simulator</strong>
+        <span>This runs a simulated sequence for your account. It does not require wallet funds and does not make real purchases, applications, or payouts.</span>
+        <form action="{{ url_for('start_withdrawal_test_loop_route') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="investment-release-button" type="submit">Start no-funds test</button>
+        </form>
+    </aside>
+    {% endif %}
+
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
         <div class="flash-messages" role="status" aria-live="polite">
