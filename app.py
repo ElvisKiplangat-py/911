@@ -114,14 +114,9 @@ if is_production:
     debug_mode = False
 
 app = Flask(__name__)
-app.config["WITHDRAWAL_TEST_LOOP_ENABLED"] = env_bool(
-    "WITHDRAWAL_TEST_LOOP_ENABLED", default=False
+app.config["WITHDRAWAL_TEST_LOOP_ENABLED"] = (
+    not is_production and env_bool("WITHDRAWAL_TEST_LOOP_ENABLED", default=False)
 )
-app.config["WITHDRAWAL_TEST_LOOP_EMAILS"] = {
-    email.strip().lower()
-    for email in env_first("WITHDRAWAL_TEST_LOOP_EMAILS", default="").split(",")
-    if email.strip()
-}
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key")
 if not app.secret_key:
     raise RuntimeError("SECRET_KEY is required")
@@ -3924,56 +3919,29 @@ WITHDRAWAL_TEST_LOOP_STEPS = (
 )
 
 
-def withdrawal_test_loop_enabled_for(user=None):
-    if not app.config.get("WITHDRAWAL_TEST_LOOP_ENABLED"):
-        return False
-    if not is_production:
-        return True
-    if not user or not getattr(user, "is_authenticated", False):
-        return False
-    allowed_emails = app.config.get("WITHDRAWAL_TEST_LOOP_EMAILS", set())
-    return (getattr(user, "email", "") or "").strip().lower() in allowed_emails
-
-
 def start_withdrawal_test_loop(investment):
-    if not withdrawal_test_loop_enabled_for(current_user):
+    if not app.config.get("WITHDRAWAL_TEST_LOOP_ENABLED"):
         return None
-    session["withdrawal_test_loop_active"] = True
-    session["withdrawal_test_loop_investment_id"] = investment.id if investment else None
+    session["withdrawal_test_loop_investment_id"] = investment.id
     session["withdrawal_test_loop_step"] = 0
     session["withdrawal_test_loop_cycle"] = 1
     return redirect(url_for("withdrawal_test_loop"))
 
 
-@app.route("/testing/withdrawal-loop/start", methods=["POST"])
-@login_required
-def start_withdrawal_test_loop_route():
-    if not withdrawal_test_loop_enabled_for(current_user):
-        abort(404)
-    if not valid_csrf_request():
-        abort(400)
-    return start_withdrawal_test_loop(None)
-
-
 @app.route("/testing/withdrawal-loop", methods=["GET", "POST"])
 @login_required
 def withdrawal_test_loop():
-    if not withdrawal_test_loop_enabled_for(current_user):
-        abort(404)
-    if session.get("withdrawal_test_loop_active") is not True:
+    if not app.config.get("WITHDRAWAL_TEST_LOOP_ENABLED"):
         abort(404)
 
     investment_id = session.get("withdrawal_test_loop_investment_id")
-    investment = None
-    if investment_id:
-        investment = Investment.query.filter_by(
-            id=investment_id,
-            user_id=current_user.id,
-            status="locked",
-        ).first()
-    if investment_id and (not investment or investment.matures_at > utc_now_naive()):
+    investment = Investment.query.filter_by(
+        id=investment_id,
+        user_id=current_user.id,
+        status="locked",
+    ).first()
+    if not investment or investment.matures_at > utc_now_naive():
         for key in (
-            "withdrawal_test_loop_active",
             "withdrawal_test_loop_investment_id",
             "withdrawal_test_loop_step",
             "withdrawal_test_loop_cycle",
@@ -3994,7 +3962,6 @@ def withdrawal_test_loop():
         action = request.form.get("action", "").strip()
         if action == "exit":
             for key in (
-                "withdrawal_test_loop_active",
                 "withdrawal_test_loop_investment_id",
                 "withdrawal_test_loop_step",
                 "withdrawal_test_loop_cycle",
@@ -4279,7 +4246,6 @@ def investments():
         has_agent_program_access=has_agent_program_access,
         investment_purchase_resume=investment_purchase_resume,
         claim_dialog_investment=claim_dialog_investment,
-        withdrawal_test_loop_enabled=withdrawal_test_loop_enabled_for(current_user),
     )
 
 

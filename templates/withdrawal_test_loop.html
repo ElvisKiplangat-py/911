@@ -14,13 +14,9 @@
     </div>
 
     <aside class="dashboard-overview-card" role="note">
-        <strong>Test simulation only</strong>
+        <strong>Local test simulation only</strong>
         <p>This screen does not charge your wallet, submit applications, create purchases, or release investment funds. It only advances through the test sequence.</p>
-        {% if investment %}
         <p>Matured investment: {{ investment.package_name }} · {{ investment.maturity_amount|money }}</p>
-        {% else %}
-        <p>No-funds test: no investment or wallet balance is required.</p>
-        {% endif %}
     </aside>
 
     <article class="dashboard-overview-card">

@@ -79,17 +79,6 @@ Register `importmailandchill@gmail.com` through the site after the first deploym
 
 The production defaults intentionally do not enable M-PESA; PayPal and Paystack default to sandbox/test. Add and verify each provider's live credentials, HTTPS callbacks/webhooks, and callback secrets before enabling live payments. Do not announce recharges as available until the provider confirms the production setup.
 
-### Temporary withdrawal-flow simulation
-
-To test the repeating withdrawal sequence on Railway, temporarily set these on the web service:
-
-```text
-WITHDRAWAL_TEST_LOOP_ENABLED=true
-WITHDRAWAL_TEST_LOOP_EMAILS=<your exact account email>
-```
-
-Only the listed signed-in account can see and start the no-funds simulator in production. It is a UI flow simulation: it does not buy packages, submit program or loan applications, debit a wallet, or release funds. Remove both variables or set the flag to `false` before opening registration to real users.
-
 ## 6. Attach the public domain and verify
 
 Point the Cloudflare DNS records for `skyviewagencies.com` (and `www`, if used) to the new Railway web service, keep the web records proxied through Cloudflare, and use the matching hostnames in the transform rule. Confirm HTTPS, registration email delivery, Control Center MFA, PostgreSQL persistence, Redis-backed rate limits, and provider callbacks before opening the site to members.
