@@ -1,10 +1,13 @@
 :root {
-    --ink: #26263a;
-    --muted: #77788c;
-    --line: #e8e9f0;
-    --page: #f7f8fc;
+    --ink: #2F3A56;
+    --muted: #526175;
+    --line: #DDE4E8;
+    --page: #F4F6F8;
     --panel: #fff;
-    --primary: #6965e8;
+    --primary: #2F3A56;
+    --accent: #00C2CB;
+    --accent-strong: #007C83;
+    --accent-soft: #DDF7F8;
 }
 
 * {
@@ -55,7 +58,7 @@ body {
     height: 35px;
     place-items: center;
     border-radius: 10px;
-    background: linear-gradient(145deg, #8b87ff, #5d59df);
+    background: linear-gradient(145deg, #40546E, #2F3A56);
     color: #fff;
     font-size: 10px;
     font-weight: 800;
@@ -106,15 +109,15 @@ body {
     border: 1px solid var(--line);
     border-radius: 13px;
     background: var(--panel);
-    box-shadow: 0 8px 24px rgba(44, 43, 87, .04);
+    box-shadow: 0 8px 24px rgba(47, 58, 86, .04);
 }
 
 .public-hero {
     padding: clamp(24px, 5vw, 42px);
-    border-color: #e9e8fb;
+    border-color: #DDE4E8;
     background:
-        radial-gradient(ellipse at 96% 0%, rgba(175, 172, 255, .2), transparent 36%),
-        linear-gradient(115deg, #fff, #fbfaff);
+        radial-gradient(ellipse at 96% 0%, rgba(0, 194, 203, .2), transparent 36%),
+        linear-gradient(115deg, #fff, #F4F6F8);
 }
 
 .eyebrow {

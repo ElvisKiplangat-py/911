@@ -10,11 +10,11 @@
     gap: 24px;
     min-height: 190px;
     padding: clamp(22px, 3vw, 34px);
-    border: 1px solid #e9e8fb;
+    border: 1px solid #DDE4E8;
     border-radius: 17px;
     background:
-        radial-gradient(ellipse at 94% 4%, rgba(115, 100, 239, .15), transparent 36%),
-        linear-gradient(115deg, #fff 0%, #faf9ff 100%);
+        radial-gradient(ellipse at 94% 4%, rgba(0, 194, 203, .15), transparent 36%),
+        linear-gradient(115deg, #fff 0%, #F4F6F8 100%);
 }
 
 .investment-hero > div:first-child {
@@ -123,18 +123,18 @@
 }
 
 .investment-card:nth-child(1) {
-    border-color: color-mix(in srgb, #ed3a70 24%, var(--line));
-    background: linear-gradient(150deg, var(--panel), color-mix(in srgb, #ed3a70 6%, var(--panel)));
+    border-color: color-mix(in srgb, #2F3A56 24%, var(--line));
+    background: linear-gradient(150deg, var(--panel), color-mix(in srgb, #2F3A56 5%, var(--panel)));
 }
 
 .investment-card:nth-child(2) {
-    border-color: color-mix(in srgb, #18b9b3 30%, var(--line));
-    background: linear-gradient(150deg, var(--panel), color-mix(in srgb, #18b9b3 6%, var(--panel)));
+    border-color: color-mix(in srgb, #00C2CB 30%, var(--line));
+    background: linear-gradient(150deg, var(--panel), color-mix(in srgb, #00C2CB 6%, var(--panel)));
 }
 
 .investment-card:nth-child(3) {
-    border-color: color-mix(in srgb, #e4aa19 34%, var(--line));
-    background: linear-gradient(150deg, var(--panel), color-mix(in srgb, #e4aa19 7%, var(--panel)));
+    border-color: color-mix(in srgb, #2F3A56 32%, var(--line));
+    background: linear-gradient(150deg, var(--panel), color-mix(in srgb, #00C2CB 5%, var(--panel)));
 }
 
 .investment-card-label {

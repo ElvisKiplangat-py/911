@@ -10,11 +10,11 @@
     justify-content: space-between;
     gap: 25px;
     padding: clamp(22px, 3vw, 34px);
-    border: 1px solid #e9e8fb;
+    border: 1px solid #DDE4E8;
     border-radius: 16px;
     background:
-        radial-gradient(ellipse at 94% 0%, rgba(175, 172, 255, .18), transparent 36%),
-        linear-gradient(115deg, #fff 0%, #fbfaff 100%);
+        radial-gradient(ellipse at 94% 0%, rgba(0, 194, 203, .18), transparent 36%),
+        linear-gradient(115deg, #fff 0%, #F4F6F8 100%);
 }
 
 .support-hero h2 {

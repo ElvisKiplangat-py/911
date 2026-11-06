@@ -1,8 +1,11 @@
 :root {
-    --ink: #26263a;
-    --muted: #77788c;
-    --line: #e8e9f0;
-    --primary: #6965e8;
+    --ink: #2F3A56;
+    --muted: #526175;
+    --line: #DDE4E8;
+    --primary: #2F3A56;
+    --accent: #00C2CB;
+    --accent-strong: #007C83;
+    --accent-soft: #DDF7F8;
     --green: #24ad78;
     --red: #df6674;
 }
@@ -20,8 +23,8 @@ body {
     place-items: center;
     padding: 22px;
     background:
-        radial-gradient(ellipse at 15% 5%, rgba(188, 185, 255, .3), transparent 35%),
-        #f7f8fc;
+        radial-gradient(ellipse at 15% 5%, rgba(0, 194, 203, .12), transparent 35%),
+        #F4F6F8;
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
 }
@@ -32,7 +35,7 @@ body {
     border: 1px solid var(--line);
     border-radius: 14px;
     background: #fff;
-    box-shadow: 0 15px 42px rgba(43, 42, 83, .07);
+    box-shadow: 0 15px 42px rgba(47, 58, 86, .07);
 }
 
 .box form {
@@ -57,7 +60,7 @@ body {
 .input-box label {
     display: block;
     margin-bottom: 6px;
-    color: #55566d;
+    color: #526175;
     font-size: 11px;
     font-weight: 600;
 }
@@ -76,7 +79,7 @@ body {
 
 .input-box input:focus {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(105, 101, 232, .12);
+    box-shadow: 0 0 0 3px rgba(0, 194, 203, .12);
 }
 
 .toggle-btn {
@@ -87,8 +90,8 @@ body {
     height: 29px;
     border: 0;
     border-radius: 5px;
-    background: #f3f3f8;
-    color: #77788d;
+    background: #F4F6F8;
+    color: #526175;
     cursor: pointer;
     font-size: 12px;
 }
@@ -99,7 +102,7 @@ body {
     padding: 10px 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: #fafafe;
+    background: #F9FAFB;
     font-size: 10px;
     line-height: 1.7;
 }
@@ -139,8 +142,8 @@ body {
 }
 
 .box input[type="submit"]:hover {
-    border-color: #5551d5;
-    background: #5551d5;
+    border-color: #243044;
+    background: #243044;
 }
 
 @media (max-width: 480px) {

@@ -10,11 +10,11 @@
     justify-content: space-between;
     gap: 24px;
     padding: clamp(22px, 3vw, 34px);
-    border: 1px solid #e9e8fb;
+    border: 1px solid #DDE4E8;
     border-radius: 16px;
     background:
-        radial-gradient(ellipse at 94% 0%, rgba(175, 172, 255, .2), transparent 36%),
-        linear-gradient(115deg, #fff 0%, #fbfaff 100%);
+        radial-gradient(ellipse at 94% 0%, rgba(0, 194, 203, .2), transparent 36%),
+        linear-gradient(115deg, #fff 0%, #F4F6F8 100%);
 }
 
 .referral-hero h2 {
@@ -44,7 +44,7 @@
     min-height: 40px;
     align-items: center;
     padding: 0 14px;
-    border: 1px solid #d9d7ff;
+    border: 1px solid #C9D3DA;
     border-radius: 8px;
     background: var(--panel);
     color: var(--primary);
@@ -96,9 +96,9 @@
 }
 
 .main-code-card {
-    border-color: #d9d7ff;
+    border-color: #C9D3DA;
     background:
-        radial-gradient(circle at 95% 2%, rgba(177, 174, 255, .18), transparent 38%),
+        radial-gradient(circle at 95% 2%, rgba(0, 194, 203, .18), transparent 38%),
         var(--panel);
 }
 

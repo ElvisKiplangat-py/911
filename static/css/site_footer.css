@@ -37,7 +37,7 @@
 }
 
 .site-footer {
-    --footer-bg: #141414;
+    --footer-bg: #2F3A56;
     --footer-copy: #dedede;
     --footer-heading: #ffffff;
     --footer-link: #d6d6d6;
@@ -52,11 +52,11 @@
 }
 
 body.dark-mode .site-footer {
-    --footer-bg: #f4f4f4;
-    --footer-copy: #38383f;
-    --footer-heading: #17171c;
-    --footer-link: #33333a;
-    --footer-border: #d7d7dc;
+    --footer-bg: #1D2B3D;
+    --footer-copy: #C1CDD6;
+    --footer-heading: #F4F6F8;
+    --footer-link: #DDE4E8;
+    --footer-border: #3B5065;
 }
 
 .site-footer-grid {

@@ -1,20 +1,23 @@
 :root {
-    --ink: #26263a;
-    --muted: #6d6e80;
-    --soft-muted: #828395;
-    --page: #f7f8fc;
+    --ink: #2F3A56;
+    --muted: #526175;
+    --soft-muted: #718095;
+    --page: #F4F6F8;
     --panel: #ffffff;
-    --panel-soft: #fbfbfe;
-    --line: #e9eaf1;
-    --line-strong: #dfe1eb;
-    --primary: #6965e8;
-    --primary-deep: #5551d5;
-    --primary-soft: #f0efff;
+    --panel-soft: #F9FAFB;
+    --line: #DDE4E8;
+    --line-strong: #C9D3DA;
+    --primary: #2F3A56;
+    --accent: #00C2CB;
+    --accent-strong: #007C83;
+    --accent-soft: #DDF7F8;
+    --primary-deep: #243044;
+    --primary-soft: #E8EEF2;
     --green: #24ad78;
     --green-soft: #eaf8f1;
     --red: #e06875;
     --red-soft: #fff0f1;
-    --shadow: 0 8px 24px rgba(44, 43, 87, .045);
+    --shadow: 0 8px 24px rgba(47, 58, 86, .045);
 }
 
 .payment-page {
@@ -52,11 +55,11 @@
     justify-content: space-between;
     gap: 22px;
     padding: clamp(22px, 3vw, 32px);
-    border: 1px solid #e9e8fb;
+    border: 1px solid #DDE4E8;
     border-radius: 15px;
     background:
-        radial-gradient(ellipse at 94% 0%, rgba(175, 172, 255, .18), transparent 38%),
-        linear-gradient(115deg, var(--panel), #fbfaff);
+        radial-gradient(ellipse at 94% 0%, rgba(0, 194, 203, .18), transparent 38%),
+        linear-gradient(115deg, var(--panel), #F4F6F8);
 }
 
 .payment-hero h2 {
@@ -173,12 +176,12 @@
 }
 
 .payment-method-badge.card {
-    border-color: #dedcff;
-    background: #f7f6ff;
+    border-color: #C9D3DA;
+    background: #EEF4F6;
 }
 
 .payment-method-badge.card > span {
-    background: #f0efff;
+    background: #DDF7F8;
 }
 
 .payment-method-badge.card > .payment-method-badge-icon {
@@ -190,11 +193,11 @@
 }
 
 .payment-method-badge.card strong {
-    color: #5551c4;
+    color: #2F3A56;
 }
 
 .payment-method-badge.card small {
-    color: #7773b3;
+    color: #526175;
 }
 
 .payment-method-badge.paypal {
@@ -313,7 +316,7 @@
 }
 
 .card-option-icon {
-    background: linear-gradient(145deg, #8884ff, #5a56d7);
+    background: linear-gradient(145deg, #40546E, #2F3A56);
 }
 
 .card-option-icon svg {
@@ -366,8 +369,8 @@
 }
 
 .payment-option-status.coming-soon {
-    background: #f0efff;
-    color: #6561d9;
+    background: #DDF7F8;
+    color: #007C83;
 }
 
 .card-method-option {
@@ -505,14 +508,14 @@
 }
 
 .card-coming-note {
-    border-color: #e0defa;
-    background: #f8f7ff;
-    color: #625e9b;
+    border-color: #C9D3DA;
+    background: #EEF4F6;
+    color: #526175;
 }
 
 .card-coming-note > span {
-    background: #e8e6ff;
-    color: #625e9b;
+    background: #C9D3DA;
+    color: #526175;
 }
 
 .card-method-panel {
@@ -646,9 +649,9 @@
     border: 1px solid rgba(255, 255, 255, .22);
     border-radius: 18px;
     background:
-        radial-gradient(ellipse at 86% 15%, rgba(164, 150, 255, .38), transparent 34%),
+        radial-gradient(ellipse at 86% 15%, rgba(0, 194, 203, .38), transparent 34%),
         radial-gradient(ellipse at 4% 100%, rgba(47, 111, 191, .35), transparent 42%),
-        linear-gradient(132deg, #26264b 0%, #36336f 54%, #292957 100%);
+        linear-gradient(132deg, #2F3A56 0%, #40546E 54%, #26364A 100%);
     box-shadow: 0 18px 38px rgba(36, 35, 87, .2);
     color: white;
 }
@@ -766,9 +769,9 @@
     align-items: flex-start;
     gap: 11px;
     padding: 13px 15px;
-    border: 1px solid #e5e3ff;
+    border: 1px solid #C9D3DA;
     border-radius: 10px;
-    background: #f8f7ff;
+    background: #EEF4F6;
 }
 
 .card-coming-icon {
@@ -778,21 +781,21 @@
     flex: 0 0 25px;
     place-items: center;
     border-radius: 8px;
-    background: #e9e7ff;
-    color: #625ee5;
+    background: #C9D3DA;
+    color: #007C83;
     font-size: 16px;
 }
 
 .card-coming-message h4 {
     margin: 1px 0 3px;
-    color: #39375f;
+    color: #40546E;
     font-size: 12px;
     font-weight: 750;
 }
 
 .card-coming-message p {
     margin: 0;
-    color: #73718f;
+    color: #526175;
     font-size: 11px;
     line-height: 1.5;
 }
@@ -865,8 +868,8 @@
 }
 
 .payment-pending {
-    border-color: #e8e5ff;
-    background: #fbfaff;
+    border-color: #C9D3DA;
+    background: #F4F6F8;
 }
 
 .payment-pending > div {
@@ -897,7 +900,7 @@
     width: 22px;
     height: 22px;
     flex: 0 0 22px;
-    border: 2px solid #dedcff;
+    border: 2px solid #C9D3DA;
     border-top-color: var(--primary);
     border-radius: 50%;
     animation: payment-spin .8s linear infinite;
@@ -948,8 +951,8 @@
     border: 0;
     border-radius: inherit;
     background:
-        radial-gradient(ellipse at 100% 0%, rgba(175, 172, 255, .17), transparent 50%),
-        linear-gradient(115deg, var(--panel), #fbfaff);
+        radial-gradient(ellipse at 100% 0%, rgba(0, 194, 203, .17), transparent 50%),
+        linear-gradient(115deg, var(--panel), #F4F6F8);
     box-shadow: none;
 }
 
@@ -1057,7 +1060,7 @@
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #8d89ff, #625ee5);
+    background: linear-gradient(90deg, #00C2CB, #2F3A56);
 }
 
 .wallet-progress-labels {
@@ -1106,7 +1109,7 @@
     height: 25px;
     flex: 0 0 25px;
     place-items: center;
-    border: 1px solid #e5e3ff;
+    border: 1px solid #C9D3DA;
     border-radius: 50%;
     background: var(--primary-soft);
     color: var(--primary);
@@ -1232,12 +1235,12 @@
 .deposit-form-card .deposit-form input:focus {
     border-color: var(--primary);
     outline: none;
-    box-shadow: 0 0 0 3px rgba(105, 101, 232, .12);
+    box-shadow: 0 0 0 3px rgba(0, 194, 203, .12);
 }
 
 .deposit-form-card .deposit-input:focus-within {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(105, 101, 232, .12);
+    box-shadow: 0 0 0 3px rgba(0, 194, 203, .12);
 }
 
 .deposit-form-card .deposit-note {
@@ -1283,7 +1286,7 @@
     margin: 0;
     padding: 38px 20px;
     background: #fff;
-    color: #26263a;
+    color: #2F3A56;
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
 }
@@ -1304,12 +1307,12 @@
     align-items: center;
     gap: 10px;
     margin: 0 0 26px 4px;
-    color: #29293d;
+    color: #2F3A56;
     text-decoration: none;
 }
 
 .success-brand:hover {
-    color: #29293d;
+    color: #2F3A56;
     text-decoration: none;
 }
 
@@ -1423,7 +1426,7 @@
 }
 
 .success-summary strong {
-    color: #26263a;
+    color: #2F3A56;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -1773,40 +1776,40 @@ body.dark-mode .payment-pending-expiry {
 }
 
 body.dark-mode .card-option-icon {
-    background: #303030;
+    background: linear-gradient(145deg, #40546E, #2F3A56);
 }
 
 body.dark-mode .card-preview {
-    border-color: #393939;
-    background: linear-gradient(135deg, #080808 0%, #202020 100%);
+    border-color: var(--line-strong);
+    background: linear-gradient(135deg, #1D2B3D 0%, #2F3A56 100%);
     box-shadow: none;
 }
 
 body.dark-mode .wallet-progress-card .meter-track > span {
-    background: #a6a6a6;
+    background: linear-gradient(90deg, #00C2CB, #70E4E8);
 }
 
 body.dark-mode .payment-help > span,
 body.dark-mode .deposit-steps li > span {
     border-color: var(--line-strong);
-    background: #202020;
+    background: var(--panel-soft);
     color: var(--ink);
 }
 
 body.dark-mode .deposit-form-card .deposit-form button {
-    border-color: #d8d8d8;
-    background: #d8d8d8;
-    color: #080808;
+    border-color: #00C2CB;
+    background: #00C2CB;
+    color: #2F3A56;
 }
 
 body.dark-mode .deposit-form-card .deposit-form button:hover {
-    border-color: #ffffff;
-    background: #ffffff;
-    color: #000000;
+    border-color: #70E4E8;
+    background: #70E4E8;
+    color: #2F3A56;
 }
 
 body.dark-mode .deposit-form-card .deposit-form input:focus,
 body.dark-mode .deposit-form-card .deposit-input:focus-within {
-    border-color: #707070;
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, .07);
+    border-color: #00C2CB;
+    box-shadow: 0 0 0 3px rgba(0, 194, 203, .16);
 }

@@ -1,12 +1,15 @@
 :root {
-    --ink: #26263a;
-    --muted: #77788c;
-    --line: #e8e9f0;
-    --page: #f7f8fc;
+    --ink: #2F3A56;
+    --muted: #526175;
+    --line: #DDE4E8;
+    --page: #F4F6F8;
     --panel: #fff;
-    --primary: #6965e8;
-    --primary-dark: #5551d5;
-    --primary-soft: #f0efff;
+    --primary: #2F3A56;
+    --accent: #00C2CB;
+    --accent-strong: #007C83;
+    --accent-soft: #DDF7F8;
+    --primary-dark: #243044;
+    --primary-soft: #E8EEF2;
     --green: #24ad78;
     --red: #df6674;
 }
@@ -49,9 +52,9 @@ input {
     padding: 26px clamp(28px, 5vw, 70px);
     overflow: hidden;
     background:
-        radial-gradient(ellipse at 3% 100%, rgba(146, 139, 255, .2), transparent 40%),
-        radial-gradient(ellipse at 94% 22%, rgba(196, 193, 255, .48), transparent 40%),
-        #f1f0ff;
+        radial-gradient(ellipse at 3% 100%, rgba(0, 194, 203, .2), transparent 40%),
+        radial-gradient(ellipse at 94% 22%, rgba(0, 194, 203, .48), transparent 40%),
+        #F4F6F8;
 }
 
 .brand-panel::after {
@@ -60,9 +63,9 @@ input {
     bottom: 7%;
     width: 370px;
     height: 370px;
-    border: 1px solid rgba(105, 101, 232, .12);
+    border: 1px solid rgba(0, 194, 203, .12);
     border-radius: 50%;
-    box-shadow: 0 0 0 32px rgba(105, 101, 232, .035), 0 0 0 68px rgba(105, 101, 232, .025);
+    box-shadow: 0 0 0 32px rgba(0, 194, 203, .035), 0 0 0 68px rgba(0, 194, 203, .025);
     content: "";
     pointer-events: none;
 }
@@ -95,11 +98,11 @@ input {
     flex: 0 0 36px;
     place-items: center;
     border-radius: 10px;
-    background: linear-gradient(145deg, #8b87ff, #5d59df);
+    background: linear-gradient(145deg, #40546E, #2F3A56);
     color: #fff;
     font-size: 11px;
     font-weight: 800;
-    box-shadow: 0 5px 12px rgba(105, 101, 232, .2);
+    box-shadow: 0 5px 12px rgba(0, 194, 203, .2);
 }
 
 .brand-mark .brand-emblem-window,
@@ -152,7 +155,7 @@ input {
 }
 
 .ghost-link:hover {
-    border-color: #e1dfff;
+    border-color: #DDE4E8;
     background: rgba(255, 255, 255, .62);
     color: var(--primary-dark);
     text-decoration: none;
@@ -177,7 +180,7 @@ input {
 .hero-copy h1 {
     max-width: 590px;
     margin: 0;
-    color: #2b2b43;
+    color: #2F3A56;
     font-family: Manrope, "DM Sans", sans-serif;
     font-size: clamp(33px, 4.2vw, 51px);
     font-weight: 700;
@@ -205,7 +208,7 @@ input {
 .trust-strip span {
     min-height: 62px;
     padding: 12px;
-    border: 1px solid rgba(110, 107, 188, .12);
+    border: 1px solid rgba(0, 194, 203, .12);
     border-radius: 9px;
     background: rgba(255, 255, 255, .54);
     color: #73738b;
@@ -231,14 +234,14 @@ input {
     border: 1px solid var(--line);
     border-radius: 14px;
     background: var(--panel);
-    box-shadow: 0 13px 38px rgba(43, 42, 83, .055);
+    box-shadow: 0 13px 38px rgba(47, 58, 86, .055);
 }
 
 .auth-shell--mobile-form {
     grid-template-columns: minmax(0, 1fr);
     min-height: 100vh;
     min-height: 100svh;
-    background: linear-gradient(180deg, #f4f3ff 0, #f7f8fc 48%);
+    background: linear-gradient(180deg, #F4F6F8 0, #F4F6F8 48%);
 }
 
 .auth-shell--mobile-form .brand-panel {
@@ -335,7 +338,7 @@ input {
 .input-box input:focus,
 .input-box select:focus {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(105, 101, 232, .12);
+    box-shadow: 0 0 0 3px rgba(0, 194, 203, .12);
 }
 
 .input-box small {
@@ -362,7 +365,7 @@ input {
     padding: 0 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: #f7f7fb;
+    background: #F4F6F8;
     color: #62637a;
     cursor: pointer;
     font-size: 11px;
@@ -412,7 +415,7 @@ input {
     padding: 0 7px;
     border: 0;
     border-radius: 5px;
-    background: #f3f3f8;
+    background: #F4F6F8;
     color: #696a7d;
     cursor: pointer;
     font-size: 10px;
@@ -425,7 +428,7 @@ input {
     padding: 10px 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: #fafafe;
+    background: #F9FAFB;
     font-size: 10px;
     line-height: 1.7;
 }
@@ -462,7 +465,7 @@ input {
 .auth-card input[type="submit"]:hover {
     border-color: var(--primary-dark);
     background: var(--primary-dark);
-    box-shadow: 0 6px 13px rgba(105, 101, 232, .19);
+    box-shadow: 0 6px 13px rgba(0, 194, 203, .19);
 }
 
 .auth-divider {
@@ -500,7 +503,7 @@ input {
 
 .google-signin:hover {
     border-color: #c9c8df;
-    background: #fafaff;
+    background: #F9FAFB;
     color: var(--ink);
     text-decoration: none;
 }
@@ -587,9 +590,9 @@ input {
 .flash {
     margin: 0 0 14px;
     padding: 10px 12px;
-    border: 1px solid #e9eaf1;
+    border: 1px solid #DDE4E8;
     border-radius: 8px;
-    background: #f7f7fb;
+    background: #F4F6F8;
     color: #66677d;
     font-size: 11px;
     line-height: 1.5;
@@ -617,8 +620,8 @@ input {
 
 .flash-info {
     border-color: #dddcfb;
-    background: #f4f3ff;
-    color: #5955cb;
+    background: #F4F6F8;
+    color: #2F3A56;
 }
 
 @media (max-width: 940px) {
@@ -680,9 +683,9 @@ input {
         position: relative;
         isolation: isolate;
         background:
-            radial-gradient(ellipse at 3% 100%, rgba(146, 139, 255, .2), transparent 40%),
-            radial-gradient(ellipse at 94% 22%, rgba(196, 193, 255, .48), transparent 40%),
-            #f1f0ff;
+            radial-gradient(ellipse at 3% 100%, rgba(0, 194, 203, .2), transparent 40%),
+            radial-gradient(ellipse at 94% 22%, rgba(0, 194, 203, .48), transparent 40%),
+            #F4F6F8;
     }
 
     .auth-shell--mobile-home::after {
@@ -692,9 +695,9 @@ input {
         bottom: 7%;
         width: 370px;
         height: 370px;
-        border: 1px solid rgba(105, 101, 232, .12);
+        border: 1px solid rgba(0, 194, 203, .12);
         border-radius: 50%;
-        box-shadow: 0 0 0 32px rgba(105, 101, 232, .035), 0 0 0 68px rgba(105, 101, 232, .025);
+        box-shadow: 0 0 0 32px rgba(0, 194, 203, .035), 0 0 0 68px rgba(0, 194, 203, .025);
         content: "";
         pointer-events: none;
     }
@@ -804,7 +807,7 @@ input {
     min-height: 100vh;
     min-height: 100svh;
     flex-direction: column;
-    background: #f6f4ff;
+    background: #F4F6F8;
 }
 
 .auth-shell--mobile-home {
@@ -813,7 +816,7 @@ input {
     min-height: 0;
     flex: 1 0 auto;
     flex-direction: column;
-    background: #f6f4ff;
+    background: #F4F6F8;
 }
 
 .auth-shell--mobile-home::after {
@@ -868,8 +871,8 @@ input {
     justify-content: center;
     padding: 38px 22px 44px;
     background:
-        radial-gradient(circle at 100% 12%, rgba(116, 99, 240, .15), transparent 38%),
-        linear-gradient(145deg, #fbfaff, #eeebff);
+        radial-gradient(circle at 100% 12%, rgba(0, 194, 203, .15), transparent 38%),
+        linear-gradient(145deg, #F4F6F8, #F4F6F8);
     overflow: hidden;
 }
 
@@ -893,7 +896,7 @@ input {
     bottom: -60px;
     width: 310px;
     height: 310px;
-    border: 35px solid rgba(112, 94, 230, .055);
+    border: 35px solid rgba(0, 194, 203, .055);
     border-radius: 50%;
     box-shadow: none;
     content: "";
@@ -914,10 +917,10 @@ input {
     gap: 8px;
     margin: 0 0 18px;
     padding: 6px 12px;
-    border: 1px solid rgba(102, 87, 232, .13);
+    border: 1px solid rgba(0, 194, 203, .13);
     border-radius: 50px;
-    background: rgba(102, 87, 232, .09);
-    color: #5041ce;
+    background: rgba(0, 194, 203, .09);
+    color: #007C83;
     font-size: 12px;
     font-weight: 700;
 }
@@ -926,13 +929,13 @@ input {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #6657e8;
+    background: #2F3A56;
 }
 
 .auth-shell--mobile-home .hero-copy h1 {
     max-width: 410px;
     margin: 0 0 16px;
-    color: #201d35;
+    color: #2F3A56;
     font-family: Manrope, "DM Sans", sans-serif;
     font-size: clamp(32px, 8vw, 48px);
     font-weight: 850;
@@ -941,7 +944,7 @@ input {
 }
 
 .auth-shell--mobile-home .hero-copy h1 span {
-    color: #6657e8;
+    color: #007C83;
 }
 
 .auth-shell--mobile-home .hero-description {
@@ -989,21 +992,21 @@ input {
 }
 
 .auth-shell--mobile-home .mobile-auth-link:focus-visible {
-    outline: 3px solid rgba(102, 87, 232, .35);
+    outline: 3px solid rgba(0, 194, 203, .35);
     outline-offset: 3px;
 }
 
 .auth-shell--mobile-home .mobile-auth-link--primary {
     border-color: transparent;
-    background: #6657e8;
-    box-shadow: 0 7px 18px rgba(102, 87, 232, .22);
+    background: #2F3A56;
+    box-shadow: 0 7px 18px rgba(0, 194, 203, .22);
     color: #fff;
 }
 
 .auth-shell--mobile-home .mobile-auth-link--secondary {
-    border-color: #d5cef7;
+    border-color: #C9D3DA;
     background: rgba(255, 255, 255, .8);
-    color: #5041ce;
+    color: #007C83;
 }
 
 .welcome-trust-note {

@@ -8,7 +8,7 @@ input.country-search {
     border: 1px solid var(--line-strong, var(--line, #dedfea));
     border-radius: 9px;
     background: var(--panel, #fff);
-    color: var(--ink, #26263a);
+    color: var(--ink, #2F3A56);
     font: inherit;
     font-size: 13px;
     transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -43,15 +43,15 @@ input.country-search {
 }
 
 .country-picker-trigger.has-value {
-    color: var(--ink, #26263a);
+    color: var(--ink, #2F3A56);
 }
 
 .country-picker-trigger:hover,
 .country-picker-trigger:focus,
 .country-picker-trigger.is-open {
-    border-color: var(--primary, #6965e8);
+    border-color: var(--primary, #2F3A56);
     outline: none;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #6965e8) 12%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2F3A56) 12%, transparent);
 }
 
 .country-picker-trigger[aria-invalid="true"] {
@@ -95,15 +95,15 @@ input.country-search {
     border: 1px solid var(--line-strong, #dedfea);
     border-radius: 7px;
     background: var(--panel, #fff);
-    color: var(--ink, #26263a);
+    color: var(--ink, #2F3A56);
     font: inherit;
     font-size: 12px;
 }
 
 .country-picker-search:focus {
-    border-color: var(--primary, #6965e8);
+    border-color: var(--primary, #2F3A56);
     outline: none;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #6965e8) 12%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2F3A56) 12%, transparent);
 }
 
 .country-picker-list {
@@ -122,7 +122,7 @@ input.country-search {
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: var(--ink, #26263a);
+    color: var(--ink, #2F3A56);
     cursor: pointer;
     font: inherit;
     font-size: 12px;
@@ -133,7 +133,7 @@ input.country-search {
 .country-picker-option:focus,
 .country-picker-option[aria-selected="true"] {
     outline: none;
-    background: var(--primary-soft, #f0efff);
+    background: var(--primary-soft, #DDF7F8);
 }
 
 .country-picker-flag {
@@ -168,9 +168,9 @@ input.country-search {
 }
 
 input.country-search:focus {
-    border-color: var(--primary, #6965e8);
+    border-color: var(--primary, #2F3A56);
     outline: none;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #6965e8) 12%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2F3A56) 12%, transparent);
 }
 
 input.country-search::placeholder {
