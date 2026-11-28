@@ -130,11 +130,11 @@
 
 .payment-method-badge[data-payment-method="mpesa"] .payment-method-badge-icon {
     box-sizing: border-box;
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    padding: 4px;
-    background: #e9f8ef;
+    width: 68px;
+    height: 36px;
+    flex: 0 0 68px;
+    padding: 0;
+    background: transparent;
 }
 
 .payment-method-badge[data-payment-method="mpesa"] small {
@@ -152,9 +152,9 @@
     display: block;
 }
 
-.payment-method-badge[data-payment-method="mpesa"] .payment-default-icon,
 .payment-method-badge[data-payment-method="card"] .brand-card,
-.payment-method-badge[data-payment-method="paypal"] .brand-paypal {
+.payment-method-badge[data-payment-method="paypal"] .brand-paypal,
+.payment-method-badge[data-payment-method="mpesa"] .brand-mpesa {
     display: block;
 }
 
@@ -296,11 +296,18 @@
 
 .mpesa-method-option,
 .payment-method-option[data-payment-method="mpesa"] {
-    min-height: 96px;
+    min-height: 108px;
     grid-template-columns: 1fr;
     justify-items: center;
     padding: 20px 12px 12px;
     text-align: center;
+}
+
+.mpesa-option-icon {
+    width: 76px;
+    height: 41px;
+    border-radius: 0;
+    background: transparent;
 }
 
 .payment-option-icon img {
@@ -308,6 +315,11 @@
     width: 25px;
     height: 25px;
     object-fit: contain;
+}
+
+.mpesa-option-icon img {
+    width: 100%;
+    height: 100%;
 }
 
 .paypal-option-icon {
