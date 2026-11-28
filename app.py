@@ -217,11 +217,24 @@ app.config["SESSION_COOKIE_SECURE"] = env_bool("SESSION_COOKIE_SECURE", default=
 app.config["REMEMBER_COOKIE_SECURE"] = env_bool("REMEMBER_COOKIE_SECURE", default=is_production)
 app.config["GOOGLE_CLIENT_ID"] = env_first("GOOGLE_CLIENT_ID")
 app.config["GOOGLE_CLIENT_SECRET"] = env_first("GOOGLE_CLIENT_SECRET")
-app.config["MPESA_ENV"] = env_first("MPESA_ENV", default="sandbox").lower()
+mpesa_env_default = "production" if is_production else "sandbox"
+app.config["MPESA_ENV"] = env_first("MPESA_ENV", default=mpesa_env_default).lower()
+if app.config["MPESA_ENV"] not in {"sandbox", "production"}:
+    raise RuntimeError("MPESA_ENV must be either 'sandbox' or 'production'.")
+if is_production and app.config["MPESA_ENV"] != "production":
+    raise RuntimeError(
+        "Production requires MPESA_ENV=production. Refusing to run M-PESA against the sandbox API."
+    )
+if app.config["MPESA_ENV"] == "production" and not is_production:
+    raise RuntimeError("Live M-PESA is restricted to APP_ENV=production.")
 app.config["MPESA_ENABLED"] = env_bool("MPESA_ENABLED", default=not is_production)
 app.config["MPESA_CONSUMER_KEY"] = env_first("MPESA_CONSUMER_KEY", "DARAJA_CONSUMER_KEY")
 app.config["MPESA_CONSUMER_SECRET"] = env_first("MPESA_CONSUMER_SECRET", "DARAJA_CONSUMER_SECRET")
-app.config["MPESA_SHORTCODE"] = env_first("MPESA_SHORTCODE", "DARAJA_SHORTCODE", default="174379")
+app.config["MPESA_SHORTCODE"] = env_first(
+    "MPESA_SHORTCODE",
+    "DARAJA_SHORTCODE",
+    default="174379" if app.config["MPESA_ENV"] == "sandbox" else "",
+)
 app.config["MPESA_PASSKEY"] = env_first("MPESA_PASSKEY", "DARAJA_PASSKEY")
 app.config["MPESA_TRANSACTION_TYPE"] = env_first(
     "MPESA_TRANSACTION_TYPE",
@@ -237,15 +250,26 @@ app.config["MPESA_TRANSACTION_DESC"] = env_first(
 )
 app.config["MPESA_CALLBACK_URL"] = env_first("MPESA_CALLBACK_URL", "DARAJA_CALLBACK_URL")
 app.config["MPESA_CALLBACK_TOKEN"] = env_first("MPESA_CALLBACK_TOKEN")
-live_mpesa_credentials_configured = bool(
-    app.config["MPESA_ENV"] == "production"
-    and app.config["MPESA_CONSUMER_KEY"]
-    and app.config["MPESA_CONSUMER_SECRET"]
-    and app.config["MPESA_SHORTCODE"]
-    and app.config["MPESA_PASSKEY"]
-)
-if live_mpesa_credentials_configured and not is_production:
-    raise RuntimeError("Set APP_ENV=production before configuring live M-PESA credentials.")
+if is_production and app.config["MPESA_ENABLED"]:
+    missing_live_mpesa_settings = [
+        name
+        for name, value in (
+            ("MPESA_CONSUMER_KEY", app.config["MPESA_CONSUMER_KEY"]),
+            ("MPESA_CONSUMER_SECRET", app.config["MPESA_CONSUMER_SECRET"]),
+            ("MPESA_SHORTCODE", app.config["MPESA_SHORTCODE"]),
+            ("MPESA_PASSKEY", app.config["MPESA_PASSKEY"]),
+        )
+        if not value
+    ]
+    if missing_live_mpesa_settings:
+        raise RuntimeError(
+            "M-PESA cannot be enabled in production until live Daraja settings are configured: "
+            + ", ".join(missing_live_mpesa_settings)
+        )
+    if app.config["MPESA_SHORTCODE"] == "174379":
+        raise RuntimeError(
+            "MPESA_SHORTCODE=174379 is Safaricom's sandbox test shortcode and cannot be used in production."
+        )
 if (
     is_production
     and app.config["MPESA_ENABLED"]
@@ -461,14 +485,14 @@ if (
         "Set the same value in Railway and a Cloudflare request-header transform rule."
     )
 if (
-    app.config["MPESA_ENABLED"]
-    and (is_production or live_mpesa_credentials_configured)
+    is_production
+    and app.config["MPESA_ENABLED"]
     and not app.config["MPESA_CALLBACK_TOKEN"]
 ):
     raise RuntimeError("Production requires MPESA_CALLBACK_TOKEN to authenticate payment callbacks.")
 if (
-    app.config["MPESA_ENABLED"]
-    and (is_production or live_mpesa_credentials_configured)
+    is_production
+    and app.config["MPESA_ENABLED"]
     and len(app.config["MPESA_CALLBACK_TOKEN"]) < 32
 ):
     raise RuntimeError("MPESA_CALLBACK_TOKEN must contain at least 32 characters in production.")

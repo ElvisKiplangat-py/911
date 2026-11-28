@@ -42,7 +42,8 @@ The variable-name list is an inventory, not a backup: it does not contain any of
 | `SECRET_KEY`, `CLOUDFLARE_ORIGIN_TOKEN`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, payment-provider secrets | Generate or rotate these for the new setup; do not restore old secrets, especially after the security notice. Keep the new `SECRET_KEY` stable after deployment. |
 | `GOOGLE_CLIENT_ID` | It is an identifier rather than a secret. It can remain if you keep the same Google OAuth client, but confirm the production callback URL is authorized and replace the client secret. |
 | `GEMINI_MODEL` | Optional model selection, not an API credential. The old list did not include `GEMINI_API_KEY`; without that key, support uses guided answers instead of Gemini. |
-| `MPESA_ENABLED` | Leave `false` for the initial launch. The old list omits the Daraja credentials and callback token needed to enable it safely. |
+| `MPESA_ENV` | Set to `production` in Railway. Production refuses to start with the M-PESA sandbox environment. |
+| `MPESA_ENABLED` | Leave `false` until the live Daraja credentials and callback protection below are configured. Enabling it without the required live settings stops startup. |
 | `PAYPAL_ENV`, `PAYSTACK_ENV` | Start with `sandbox` and `test`. Use newly issued credentials, then switch to live only after provider approval and callback setup. Leave `PAYSTACK_USD_ENABLED=false` until USD acceptance is confirmed for the account. |
 | `DISPLAY_KES_PER_USD`, `PAYPAL_KES_PER_USD` | Recheck the current conversion setting before launch and keep the two rates aligned; do not assume an old quote is still current. |
 | `WEB_CONCURRENCY`, provider timeouts and base URLs | These are ordinary settings. Reuse only after checking they still suit the new services. Use `2` for `WEB_CONCURRENCY`, or leave it unset; the Docker startup normalizes an empty value to `2`. `RESEND_API_BASE` and its timeout can use the defaults in the guide. |
@@ -75,9 +76,23 @@ Set `SUPPORT_EMAIL` to the monitored public support mailbox before the productio
 
 Register `importmailandchill@gmail.com` through the site after the first deployment. The configured address receives the admin role during account creation. Confirm its email, then sign in at `/control-center` and complete authenticator setup. Do not change `SECRET_KEY` after enrolling the authenticator.
 
-## 5. Keep payment methods in a non-live state until configured
+## 5. Configure live payment methods only after provider approval
 
-The production defaults intentionally do not enable M-PESA; PayPal and Paystack default to sandbox/test. Add and verify each provider's live credentials, HTTPS callbacks/webhooks, and callback secrets before enabling live payments. Do not announce recharges as available until the provider confirms the production setup.
+The production app selects Safaricom's live API by default and refuses to run against the M-PESA sandbox. M-PESA checkout remains disabled until `MPESA_ENABLED=true`. Before enabling it, add the live Daraja values directly in Railway Variables:
+
+```text
+MPESA_ENV=production
+MPESA_ENABLED=true
+MPESA_CONSUMER_KEY=<live Daraja consumer key>
+MPESA_CONSUMER_SECRET=<live Daraja consumer secret>
+MPESA_SHORTCODE=<production Paybill or Till number>
+MPESA_PASSKEY=<passkey issued for that production shortcode>
+MPESA_TRANSACTION_TYPE=CustomerPayBillOnline
+MPESA_CALLBACK_URL=https://skyviewagencies.com/payments/mpesa/callback
+MPESA_CALLBACK_TOKEN=<unique random secret, at least 32 characters>
+```
+
+Use the exact transaction type that matches the shortcode issued by Safaricom (Paybill versus Till), and use the matching production passkey. `174379` is the sandbox test shortcode and is rejected when production M-PESA is enabled. Never copy sandbox keys or passkeys into production. Keep `MPESA_ENABLED=false` until Safaricom has approved live Daraja access and you have confirmed the credentials and callback URL; the app fails startup if required live settings are missing. PayPal and Paystack are separate integrations and their environment settings are not changed by `MPESA_ENV`.
 
 ## 6. Attach the public domain and verify
 
