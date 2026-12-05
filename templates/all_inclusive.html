@@ -36,7 +36,7 @@
                 <li>All three regular task packages and their matching tasks</li>
                 <li>Dominance, Compliance, and Quantum WhatsApp tiers</li>
                 <li>{{ agent_program_fee|money }} Agent Program fee covered for unpaid applications.</li>
-                <li>Loans remain subject to existing recharge bands, limits, and admin review</li>
+                <li>New loan applications are currently paused; this package does not provide or unlock a loan</li>
             </ul>
             {% if resume_all_inclusive %}
             <div class="task-package-status">
@@ -59,7 +59,7 @@
                 data-confirm-eyebrow="Review before purchase"
                 data-confirm-title="Purchase All-Inclusive?"
                 data-confirm-message="Purchase All-Inclusive for {{ package.price|money }} from your available wallet funds. This unlocks every task package and WhatsApp tier and covers the Agent Program fee."
-                data-confirm-safety="If your wallet is short, you’ll be guided to recharge and return here. Nothing is deducted unless the full price is available. Agent and loan applications still require their normal reviews."
+                data-confirm-safety="If your wallet is short, you’ll be guided to recharge and return here. Nothing is deducted unless the full price is available. New loan applications are paused."
                 data-confirm-continue="Confirm purchase">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="confirm_purchase" value="yes">
@@ -75,7 +75,7 @@
             <li><strong>Regular tasks:</strong> submit work from any package bracket. One approved regular task per day earns the chosen pass’s fixed daily reward: KES 100, 250, or 350. Work is reviewed and automatically credited.</li>
             <li><strong>WhatsApp Earn:</strong> access campaigns across all tiers. Verified views pay KES 100 each up to each campaign’s remaining funded budget.</li>
             <li><strong>Agent Program:</strong> the {{ agent_program_fee|money }} fee is covered. Submit an application.</li>
-            <li><strong>Loans:</strong> All-Inclusive does not remove the existing wallet-recharge eligibility bands or review. Current bands cap requests at KES 15,500, KES 20,000, or KES 30,000 based on qualifying wallet recharges and available balance.</li>
+            <li><strong>Loans:</strong> new loan applications are paused. All-Inclusive does not provide or unlock a loan.</li>
         </ul>
     </section>
 

@@ -3,7 +3,7 @@
 {% block title %}Investments | Sky View Agency{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/investments.css', v='20261031-investment-locks') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/investments.css', v='20261205-maturity-dialog') }}">
 {% endblock %}
 
 {% block page_title %}Investments{% endblock %}
@@ -12,9 +12,9 @@
 <section class="investment-page">
     <header class="investment-hero">
         <div>
-            <p class="eyebrow">Investment packages</p>
-            <h2>Choose an amount and lock period</h2>
-            <p>Choose a package, then select how long to lock its principal. The listed return is added to the principal at maturity. To release matured funds to your wallet, you must have purchased a task package or All-Inclusive and have approved Agent Program access. Your wallet balance shows the principal as unavailable while it is locked.</p>
+            <p class="eyebrow">Investment account</p>
+            <h2>{% if new_investments_enabled %}Choose an amount and lock period{% else %}Existing investment records{% endif %}</h2>
+            <p>New purchases are paused. Existing investment history and maturity status remain available below. Matured funds can be released to your wallet without buying another service.</p>
         </div>
         <aside class="investment-wallet-card">
             <span>Current investment value</span>
@@ -22,7 +22,7 @@
             <small>Includes the return earned so far. Funds remain locked until maturity.</small>
             <small>Principal locked: {{ wallet.investment_principal_locked|money }}</small>
             <small>Available wallet funds: {{ wallet.available_balance|money }}</small>
-            <a href="{{ url_for('recharge') }}">Recharge wallet</a>
+            {% if new_investments_enabled %}<a href="{{ url_for('recharge') }}">Recharge wallet</a>{% endif %}
         </aside>
     </header>
 
@@ -34,7 +34,12 @@
         {% endif %}
     {% endwith %}
 
-    {% if investment_purchase_resume %}
+    {% if not new_investments_enabled %}
+    <section class="investment-resume-note" role="status">
+        <strong>New investment purchases are paused</strong>
+        <span>The site is documenting the source of returns, investment risks, and the conditions for releasing funds. Existing investments remain listed below for account servicing.</span>
+    </section>
+    {% elif investment_purchase_resume %}
     <div class="investment-resume-note" role="status">
         <strong>Continue your selected investment</strong>
         <span>Your selected package and lock period are ready below. The wallet amount remains editable if you need another recharge.</span>
@@ -42,7 +47,7 @@
     </div>
     {% endif %}
 
-    <div class="investment-grid">
+    {% if new_investments_enabled %}<div class="investment-grid">
         {% for package in investment_packages %}
         <article class="investment-card" id="{{ package.key }}">
             <p class="investment-card-label">{{ 'Starter' if loop.first else ('Growth' if loop.index == 2 else 'Prime') }}</p>
@@ -86,6 +91,7 @@
         </article>
         {% endfor %}
     </div>
+    {% endif %}
 
     <section class="investment-history" aria-labelledby="investment-history-title">
         <div class="investment-section-heading">
@@ -116,36 +122,36 @@
                 {% if item.status == 'paid' %}
                 <p class="investment-history-message">Released to your wallet on {{ item.withdrawn_at|strftime('%d %b %Y, %H:%M') if item.withdrawn_at else 'maturity' }}.</p>
                 {% elif row.matured %}
-                    {% if not has_task_package_access %}
-                    <p class="investment-history-message">Your investment has matured. Buy a regular task package or All-Inclusive first; then activate the Agent Program before releasing funds.</p>
-                    <form action="{{ url_for('investments') }}" method="POST">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <input type="hidden" name="action" value="claim_investment">
-                        <input type="hidden" name="investment_id" value="{{ item.id }}">
-                        <button class="investment-release-button" type="submit">Continue to Packages &amp; Tasks</button>
-                    </form>
-                    {% elif not has_agent_program_access %}
-                    <p class="investment-history-message">Your task package is already purchased. Activate the Agent Program and receive approval to release this investment.</p>
-                    <form action="{{ url_for('investments') }}" method="POST">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <input type="hidden" name="action" value="claim_investment">
-                        <input type="hidden" name="investment_id" value="{{ item.id }}">
-                        <button class="investment-release-button" type="submit">Continue to Agent Program</button>
-                    </form>
-                    {% else %}
-                    <p class="investment-history-message">Your task package and Agent Program access are active. Release the matured amount to your wallet when ready.</p>
-                    <form action="{{ url_for('investments') }}" method="POST" data-sva-confirm
-                          data-confirm-eyebrow="Matured investment"
-                          data-confirm-title="Release funds to your wallet?"
-                          data-confirm-message="{{ item.maturity_amount|money }} will be released to your wallet. This does not submit a cash withdrawal request."
-                          data-confirm-safety="This action can only be completed once."
-                          data-confirm-continue="Release to wallet">
+                    <p class="investment-history-message">Your investment has matured. Release the recorded maturity amount to your wallet when ready; no additional task package or Agent purchase is required.</p>
+                    <form class="investment-maturity-form" action="{{ url_for('investments') }}" method="POST"
+                          data-dialog-target="#investment-maturity-dialog-{{ item.id }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                         <input type="hidden" name="action" value="claim_investment">
                         <input type="hidden" name="investment_id" value="{{ item.id }}">
                         <button class="investment-release-button" type="submit">Release {{ item.maturity_amount|money }} to wallet</button>
                     </form>
-                    {% endif %}
+                    <dialog class="investment-maturity-dialog" id="investment-maturity-dialog-{{ item.id }}"
+                            aria-labelledby="investment-maturity-title-{{ item.id }}"
+                            aria-describedby="investment-maturity-description-{{ item.id }}">
+                        <div class="investment-maturity-dialog-content">
+                            <p class="eyebrow">Matured investment</p>
+                            <h3 id="investment-maturity-title-{{ item.id }}">Release funds to your wallet?</h3>
+                            <p id="investment-maturity-description-{{ item.id }}">{{ item.maturity_amount|money }} is ready to release. This action credits your wallet; it does not submit a cash withdrawal request. You can release it without buying a package, Agent access, or another service.</p>
+                            <ul class="investment-maturity-status">
+                                <li>{{ progression.purchased_task_package_count }} of {{ progression.task_package_count }} task passes purchased</li>
+                                <li>Agent Program: {{ 'active' if progression.agent_active else 'not active' }}</li>
+                                <li>Investment record: on file</li>
+                                <li>All-Inclusive: {{ 'purchased' if progression.all_inclusive_active else 'not purchased' }}</li>
+                            </ul>
+                            <div class="investment-maturity-actions">
+                                {% if progression.next_optional_step %}
+                                <a class="investment-maturity-link" href="{{ url_for(progression.next_optional_step.endpoint) }}" target="_blank" rel="noopener noreferrer">View {{ progression.next_optional_step.label }} (optional)</a>
+                                {% endif %}
+                                <button type="button" data-investment-release-confirm>Release to wallet</button>
+                                <button type="button" class="investment-maturity-close" data-investment-release-close>Cancel</button>
+                            </div>
+                        </div>
+                    </dialog>
                 {% else %}
                 <p class="investment-history-message">Locked until {{ item.matures_at|strftime('%d %b %Y, %H:%M') }} EAT.</p>
                 {% endif %}
@@ -155,7 +161,7 @@
         {% else %}
         <div class="investment-empty-state">
             <strong>No investments yet</strong>
-            <p>Choose one of the packages above to get started.</p>
+            <p>{% if new_investments_enabled %}Choose one of the packages above to get started.{% else %}New investment purchases are paused.{% endif %}</p>
         </div>
         {% endif %}
     </section>
@@ -163,5 +169,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/investments.js', v='20261031-investment-confirm') }}"></script>
+<script src="{{ url_for('static', filename='js/investments.js', v='20261205-maturity-dialog') }}"></script>
 {% endblock %}

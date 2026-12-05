@@ -16,16 +16,16 @@ let referralIsValid = false;
 const referralOAuthLinks = document.querySelectorAll('a.google-signin[href*="section=register"]');
 const visualMessages = {
     register: {
-        title: "Your next step starts with Sky View.",
-        text: "Access your wallet, rewards and account services through one convenient platform."
+        title: "Wallet and task services for members.",
+        text: "See how wallet credits, tasks, withdrawals and support work before you sign up."
     },
     login: {
-        title: "Welcome back to your wallet.",
+        title: "Log in to your account.",
         text: ""
     },
     forgot: {
-        title: "Recover access securely.",
-        text: "Reset your password and get back to your cashback wallet."
+        title: "Reset your password.",
+        text: "Enter the email address linked to your account and we’ll send a reset link."
     }
 };
 
@@ -125,8 +125,8 @@ function showMobileHome() {
     authShell.classList.remove("auth-shell--mobile-form");
     authShell.classList.remove("auth-shell--login", "auth-shell--forgot", "auth-shell--register");
     authShell.classList.add("auth-shell--mobile-home");
-    visualTitle.innerHTML = "Your next step starts with <span>Sky View.</span>";
-    visualText.textContent = "Access your wallet, rewards and account services through one convenient platform.";
+    visualTitle.textContent = "Wallet and task services for members.";
+    visualText.textContent = "See how wallet credits, tasks, withdrawals and support work before you sign up.";
     visualText.hidden = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
 }

@@ -36,22 +36,6 @@
         {% endif %}
     {% endwith %}
 
-    {% if investment_withdrawal_gate %}
-    <dialog class="package-confirm-dialog investment-package-gate-dialog" id="investment-agent-gate-dialog" aria-labelledby="investment-agent-gate-title" aria-describedby="investment-agent-gate-message">
-        <div class="package-confirm-content">
-            <span class="package-confirm-icon" aria-hidden="true">✓</span>
-            <p class="eyebrow">Investment matured · Program 2 of 2</p>
-            <h2 id="investment-agent-gate-title">Activate Agent Program to release your funds</h2>
-            <p id="investment-agent-gate-message">Your {{ investment_withdrawal_gate.package_name }} investment has matured. Since you have already purchased a task package, approved Agent Program access is the next step to release {{ investment_withdrawal_gate.maturity_amount|money }} to your wallet.</p>
-            <p class="package-confirm-safety">Submit your application and pay the program fee if it is not covered by All-Inclusive. Admin approval is required to activate Agent access.</p>
-            <div class="package-confirm-actions investment-gate-actions">
-                <a class="package-confirm-cancel" data-investment-agent-gate-close href="{{ url_for('investments') }}">Not now</a>
-                <a class="package-confirm-continue" data-investment-agent-gate-close href="{% if agent_application and agent_application.status == 'awaiting_payment' and not agent_fee_included %}#agent-program-fee-panel{% elif agent_application and agent_application.status == 'revoked' %}#agent-appeal-panel{% else %}#agent-application-panel{% endif %}">{% if agent_application and agent_application.status == 'awaiting_payment' and not agent_fee_included %}Continue to fee payment{% elif agent_application and agent_application.status == 'pending' %}View application status{% elif agent_application and agent_application.status == 'revoked' %}Appeal Agent access{% elif agent_application and agent_application.status == 'declined' %}Update and resubmit{% else %}Start Agent application{% endif %}</a>
-            </div>
-        </div>
-    </dialog>
-    {% endif %}
-
     {% if whatsapp_withdrawal_required %}
     <aside class="task-withdrawal-gate" role="status"></aside>
     {% endif %}
@@ -208,7 +192,6 @@
 
     {% if has_agent_role %}
     <section class="agent-privilege-banner" role="status">
-        <span class="agent-privilege-icon" aria-hidden="true">✓</span>
         <div>
             <strong>Agent privileges active</strong>
             <p>Your account has the Agent role while your program approval remains active.</p>
@@ -289,19 +272,4 @@
 {% endblock %}
 
 {% block scripts %}
-{% if investment_withdrawal_gate %}
-<script>
-(() => {
-    const gate = document.getElementById('investment-agent-gate-dialog');
-    if (!gate) return;
-    if (typeof gate.showModal === 'function') gate.showModal();
-    else gate.setAttribute('open', 'open');
-    gate.querySelectorAll('[data-investment-agent-gate-close]').forEach((link) => {
-        link.addEventListener('click', () => {
-            if (typeof gate.close === 'function') gate.close();
-        });
-    });
-})();
-</script>
-{% endif %}
 {% endblock %}

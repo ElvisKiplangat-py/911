@@ -1,4 +1,25 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const overviewGrid = document.querySelector('.dashboard-overview');
+    if (overviewGrid) {
+        const overviewCards = [...overviewGrid.querySelectorAll('.dashboard-overview-card')];
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (reducedMotion || !('IntersectionObserver' in window)) {
+            overviewCards.forEach((card) => card.classList.add('is-revealed'));
+        } else {
+            overviewGrid.classList.add('has-reveal');
+            const revealObserver = new IntersectionObserver((entries, observer) => {
+                entries.forEach((entry) => {
+                    if (!entry.isIntersecting) return;
+                    entry.target.classList.add('is-revealed');
+                    observer.unobserve(entry.target);
+                });
+            }, { threshold: 0.12, rootMargin: '0px 0px -24px 0px' });
+
+            overviewCards.forEach((card) => revealObserver.observe(card));
+        }
+    }
+
     const depositForm = document.getElementById('deposit-form');
     const depositMessage = document.getElementById('deposit-message');
     const paymentMethodButtons = document.querySelectorAll('.payment-method-option[data-payment-method]');
@@ -21,10 +42,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const sidebar = document.getElementById('sidebar');
     const sidebarClose = document.getElementById('sidebar-close');
     const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+    const sidebarCollapseToggle = document.getElementById('sidebar-collapse-toggle');
+    const dashboardLayout = sidebar?.closest('.dashboard-layout');
+    const sidebarDesktopQuery = window.matchMedia('(min-width: 821px)');
+    const sidebarCollapseStorageKey = 'skyview-sidebar-collapsed';
     let pendingPaymentId = 0;
     let pollingPaymentId = 0;
     const applyTheme = () => {
         const isDark = localStorage.getItem('theme') === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
         body.classList.toggle('dark-mode', isDark);
         if (themeToggle) {
             const actionLabel = isDark ? 'Switch to light mode' : 'Switch to dark mode';
@@ -45,18 +71,118 @@ document.addEventListener('DOMContentLoaded', () => {
         themeToggle.addEventListener('click', handleThemeToggle);
     }
 
-    const setMenuOpen = (open) => {
+    const updateDrawerButton = (open) => {
+        if (!menuButton) return;
+        menuButton.setAttribute('aria-expanded', String(open));
+        menuButton.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+    };
+
+    const setMenuOpen = (open, { restoreFocus = true } = {}) => {
         body.classList.toggle('sidebar-open', open);
-        if (menuButton) menuButton.setAttribute('aria-expanded', String(open));
+        updateDrawerButton(open);
+        if (open) {
+            window.requestAnimationFrame(() => (sidebarClose || sidebar?.querySelector('a.nav-link'))?.focus());
+        } else if (restoreFocus && body.contains(menuButton)) {
+            menuButton?.focus();
+        }
     };
 
     if (menuButton && sidebar) {
+        updateDrawerButton(false);
         menuButton.addEventListener('click', () => setMenuOpen(!body.classList.contains('sidebar-open')));
         sidebarClose?.addEventListener('click', () => setMenuOpen(false));
         sidebarBackdrop?.addEventListener('click', () => setMenuOpen(false));
-        sidebar.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMenuOpen(false)));
+        sidebar.querySelectorAll('a.nav-link').forEach((link) => {
+            const label = link.querySelector('.nav-link-copy > span')?.textContent.trim()
+                || link.querySelector(':scope > span:not(.nav-icon)')?.textContent.trim()
+                || link.textContent.trim();
+            if (label) {
+                link.title = label;
+                link.dataset.tooltip = label;
+                link.setAttribute('aria-label', label);
+            }
+            if (link.classList.contains('active')) link.setAttribute('aria-current', 'page');
+            link.addEventListener('click', () => setMenuOpen(false, { restoreFocus: false }));
+        });
+
+        const applyGroupState = (section, expanded) => {
+            const trigger = section.querySelector(':scope > .nav-section-toggle');
+            const listId = trigger?.getAttribute('aria-controls');
+            const list = listId ? document.getElementById(listId) : null;
+            section.classList.toggle('is-collapsed', !expanded);
+            trigger?.setAttribute('aria-expanded', String(expanded));
+            if (list) list.inert = !expanded;
+        };
+
+        sidebar.querySelectorAll('[data-nav-section]').forEach((section) => {
+            const trigger = section.querySelector(':scope > .nav-section-toggle');
+            const initiallyExpanded = trigger?.getAttribute('aria-expanded') === 'true';
+            applyGroupState(section, initiallyExpanded);
+            trigger?.addEventListener('click', () => {
+                applyGroupState(section, trigger.getAttribute('aria-expanded') !== 'true');
+            });
+        });
+
+        // This delegated handler also supports future nested groups by adding
+        // data-submenu-toggle and aria-controls to their native button.
+        sidebar.addEventListener('click', (event) => {
+            const trigger = event.target.closest('[data-submenu-toggle]');
+            if (!trigger || trigger.classList.contains('nav-section-toggle')) return;
+            const list = document.getElementById(trigger.getAttribute('aria-controls'));
+            if (!list) return;
+            const expanded = trigger.getAttribute('aria-expanded') !== 'true';
+            list.dataset.submenu = '';
+            trigger.setAttribute('aria-expanded', String(expanded));
+            list.inert = !expanded;
+            list.classList.toggle('is-collapsed', !expanded);
+        });
+
+        const applyDesktopCollapse = () => {
+            const storedCollapsed = localStorage.getItem(sidebarCollapseStorageKey) === 'true';
+            const collapsed = sidebarDesktopQuery.matches && storedCollapsed;
+            dashboardLayout?.classList.toggle('sidebar-collapsed', collapsed);
+            sidebar.querySelectorAll('[data-nav-section]').forEach((section) => {
+                const expanded = section.querySelector(':scope > .nav-section-toggle')?.getAttribute('aria-expanded') === 'true';
+                const list = section.querySelector(':scope > .nav-section-list');
+                if (list) list.inert = sidebarDesktopQuery.matches ? (!collapsed && !expanded) : !expanded;
+            });
+            if (sidebarCollapseToggle) {
+                const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+                sidebarCollapseToggle.setAttribute('aria-label', label);
+                sidebarCollapseToggle.setAttribute('title', label);
+                sidebarCollapseToggle.setAttribute('aria-expanded', String(!collapsed));
+            }
+        };
+
+        applyDesktopCollapse();
+        sidebarCollapseToggle?.addEventListener('click', () => {
+            const collapsed = !dashboardLayout?.classList.contains('sidebar-collapsed');
+            localStorage.setItem(sidebarCollapseStorageKey, String(collapsed));
+            applyDesktopCollapse();
+        });
+
+        sidebar.addEventListener('keydown', (event) => {
+            if (event.key !== 'Tab' || !body.classList.contains('sidebar-open')) return;
+            const focusable = [...sidebar.querySelectorAll('button:not([disabled]), a[href]')]
+                .filter((element) => element.getClientRects().length > 0);
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+
+        sidebarDesktopQuery.addEventListener('change', () => {
+            setMenuOpen(false, { restoreFocus: false });
+            applyDesktopCollapse();
+        });
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') setMenuOpen(false);
+            if (event.key === 'Escape' && body.classList.contains('sidebar-open')) setMenuOpen(false);
         });
     }
 

@@ -3,7 +3,7 @@
 {% block title %}Loans{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261031-loan-repayment') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261204-loan-transparency') }}">
 {% endblock %}
 
 {% block page_title %}Loans{% endblock %}
@@ -12,13 +12,13 @@
 <section class="growth-page loans-page">
     <div class="growth-hero compact-hero">
         <div>
-            <p class="eyebrow">Wallet-recharge-based eligibility</p>
-            <h2>Apply for a loan</h2>
-            <p>Your maximum request and repayment deadline depend on your successful wallet-recharge band. The deadline starts when a loan is credited. USD amounts use the configured exchange rate.</p>
+            <p class="eyebrow">Loan service status</p>
+            <h2>New loan applications are paused</h2>
+            <p>No new loan is currently available through this website. We will publish the full cost, repayment terms, fees, lender and licensing details before accepting applications again.</p>
         </div>
         <div class="hero-stat">
-            <span>Current request cap</span>
-            <strong>{% if loan_deposit_eligible %}{{ current_loan_limit|loan_limit }}{% else %}Not eligible yet{% endif %}</strong>
+            <span>New applications</span>
+            <strong>Paused</strong>
         </div>
     </div>
 
@@ -32,49 +32,34 @@
         {% endif %}
     {% endwith %}
 
-    <div class="growth-grid three">
-        <article class="growth-card">
-            <span>Account balance</span>
-            <strong>{{ wallet.account_balance|money }}</strong>
-            <p>Includes successful wallet recharges and awarded loan credits.</p>
-        </article>
-        <article class="growth-card">
-            <span>Loan credits</span>
-            <strong>{{ wallet.loan_credits|money }}</strong>
-            <p>Loans currently approved and credited to your account.</p>
-        </article>
-        <article class="growth-card {{ 'ready' if loan_deposit_eligible else 'warning' }}">
-            <span>Successful wallet recharges</span>
-            <strong>{{ wallet.deposit_balance|money }}</strong>
-            <p>To apply, confirmed wallet recharges and your available wallet balance must each reach {{ minimum_loan_deposit|loan_deposit_threshold }}. Other credits do not count toward this requirement.</p>
-        </article>
-    </div>
-
-    <section class="loan-band-guide">
+    <section class="loan-band-guide" aria-labelledby="loan-terms-heading">
         <div class="loan-section-heading">
             <div>
-                <p class="eyebrow">Wallet recharge bands</p>
-                <h3>Request limits</h3>
+                <p class="eyebrow">Loan terms</p>
+                <h3 id="loan-terms-heading">What is currently available</h3>
             </div>
-            <span>Current qualifying balance: {{ qualifying_loan_deposit_balance|money }}</span>
+            <span>Applications paused</span>
         </div>
-        <div class="growth-grid three">
-            {% for band in loan_deposit_bands %}
-            {% set next_band = loan_deposit_bands[loop.index0 + 1] if not loop.last else none %}
-            <article class="growth-card {{ 'ready' if current_loan_limit == band.maximum_loan else '' }}">
-                <span>Qualifying wallet balance</span>
-                {% if next_band %}
-                <strong>From {{ band.deposit_minimum|loan_deposit_threshold }}</strong>
-                <p>Below {{ next_band.deposit_minimum|loan_deposit_threshold }}, maximum request: {{ band.maximum_loan|loan_limit }}</p>
-                {% else %}
-                <strong>{{ band.deposit_minimum|loan_deposit_threshold }}+</strong>
-                <p>At this balance or above, maximum request: {{ band.maximum_loan|loan_limit }}</p>
-                {% endif %}
-                <p class="loan-band-term">Repay within {{ band.repayment_months }} {{ 'month' if band.repayment_months == 1 else 'months' }} after credit.</p>
-            </article>
-            {% endfor %}
+        <div class="loan-table-wrap">
+            <table class="loan-table">
+                <thead><tr><th scope="col">Item</th><th scope="col">Current information</th></tr></thead>
+                <tbody>
+                    <tr><th scope="row">Deposit or recharge required for a loan</th><td>None. Do not recharge to qualify for a loan.</td></tr>
+                    <tr><th scope="row">Refund if a loan is not approved</th><td>No loan deposit or application fee is charged. Wallet credits are not promised as a 100% refundable deposit; eligible balances follow the standard withdrawal rules.</td></tr>
+                    <tr><th scope="row">Eligible loan amount</th><td>Not available while applications are paused.</td></tr>
+                    <tr><th scope="row">Interest rate and APR</th><td>Not published; no new loan is available.</td></tr>
+                    <tr><th scope="row">Repayment period</th><td>Not available for a new loan.</td></tr>
+                    <tr><th scope="row">Total repayment</th><td>Not available for a new loan.</td></tr>
+                    <tr><th scope="row">Late-payment fee</th><td>Not published for a new loan.</td></tr>
+                    <tr><th scope="row">Approval time</th><td>No applications are being reviewed, so there is no approval timeline.</td></tr>
+                </tbody>
+            </table>
         </div>
-        <p class="loan-form-hint">Your qualifying balance is the lower of your confirmed successful wallet recharges and available wallet balance. It sets your application limit; it is not placed in a separate locked reserve. We check the balance again before approval.</p>
+    </section>
+
+    <section class="review-note loan-disclaimer" role="note">
+        <strong>Borrow responsibly</strong>
+        <p>A wallet recharge is not a loan deposit, loan fee, or guarantee of approval. Wallet balances follow the ordinary withdrawal rules; the current policy does not promise that a recharge is 100% refundable or immediately withdrawable. Read the <a href="{{ url_for('refund_policy') }}">Refund Policy</a> and <a href="{{ url_for('withdrawals') }}">withdrawal rules</a> before adding funds.</p>
     </section>
 
     {% if overdue_loan %}
@@ -86,59 +71,16 @@
 
     <section class="action-panel loan-application-panel">
         <div>
-            <p class="eyebrow">Application</p>
+            <p class="eyebrow">New applications</p>
+            <h3>Applications are not being accepted</h3>
+            <p>There is no application form or loan payment to make right now. Existing requests and repayments remain available in your account history.</p>
             {% if active_request %}
                 <h3>Your request is in review</h3>
-                <p>We have your application for {{ active_request.amount|money }}. We aim to review it within 24 hours.</p>
+                <p>Existing request #{{ active_request.id }} for {{ active_request.amount|money }} is still listed below. New requests are paused; no review time is promised here.</p>
                 {% if active_request.loan_term_months %}<p>If approved, repayment will be due within {{ active_request.loan_term_months }} months from the date the loan is credited.</p>{% else %}<p>This request was submitted before repayment deadlines were introduced, so no repayment term is recorded for it.</p>{% endif %}
                 <span class="loan-status pending">Pending review</span>
-            {% elif overdue_loan %}
-                <h3>Repayment is needed before another loan request</h3>
-                <p>Loan #{{ overdue_loan.id }} is overdue. Contact support for repayment instructions. Once the repayment is received and recorded, you can apply again if you still meet the eligibility requirements.</p>
-            {% elif not loan_deposit_eligible %}
-                <h3>Build your qualifying wallet balance to apply</h3>
-                <p>Your qualifying amount is {{ qualifying_loan_deposit_balance|money }}. Confirmed wallet recharges: {{ wallet.deposit_balance|money }}; available wallet balance: {{ wallet.available_balance|money }}.</p>
-                <p>You need {{ loan_funding_gap|loan_deposit_threshold }} more in successful wallet recharges and available balance to reach the first band.</p>
-            {% else %}
-                <h3>Your current request limit is {{ current_loan_limit|loan_limit }}</h3>
-                <p>Enter an amount at or below this limit, its purpose, and a phone number for application updates.</p>
-                {% if next_loan_band %}
-                <p>{{ next_loan_band_gap|loan_deposit_threshold }} more in qualifying wallet recharges would move you to the next band, with a maximum request of {{ next_loan_band.maximum_loan|loan_limit }}.</p>
-                {% endif %}
             {% endif %}
         </div>
-
-        {% if not active_request and not overdue_loan and not loan_deposit_eligible %}
-        <div class="loan-eligibility-action">
-            <span>Make successful wallet recharges to meet the loan requirement.</span>
-            <a class="button-primary" href="{{ url_for('recharge') }}">Grow your wallet</a>
-        </div>
-        {% elif not active_request and not overdue_loan %}
-        <form class="growth-form loan-form" action="{{ url_for('loans') }}" method="POST">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <label for="loan-amount">Amount requested</label>
-            <div class="money-input">
-                <span>{{ currency_code }}</span>
-                <input id="loan-amount" name="amount" type="number" min="{{ loan_minimum_display if loan_minimum_display is not none else 1000 }}" max="{{ current_loan_limit_display if current_loan_limit_display is not none else 1000 }}" step="{{ '0.01' if currency_code == 'USD' else '500' }}" value="{{ loan_amount_default_display if loan_amount_default_display is not none else 1000 }}" required {% if currency_code == 'USD' and not usd_display_ready %}disabled{% endif %}>
-            </div>
-            <p class="loan-form-hint">Maximum request at your current wallet recharge band: {{ current_loan_limit|loan_limit }}.</p>
-            <label for="loan-purpose">Purpose</label>
-            <select id="loan-purpose" name="purpose" required>
-                {% for key, label in purposes.items() %}
-                    <option value="{{ key }}">{{ label }}</option>
-                {% endfor %}
-            </select>
-            <label for="loan-phone">Contact phone</label>
-            <input id="loan-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{ '07XX XXX XXX' if currency_code == 'KES' else '+ country code and phone number' }}" required>
-            <p class="loan-form-hint">{% if currency_code == 'KES' %}Enter your mobile number, for example 0712 345 678.{% else %}Include + and your country calling code. Your request is shown in USD and converted to KES for review.{% endif %}</p>
-            <div class="loan-repayment-terms">
-                <strong>Repayment term: {{ repayment_months }} months after the loan is credited</strong>
-                <p>The exact due date will be shown after credit. <a href="{{ url_for('support') }}">Contact support</a> for repayment instructions. If you pay late, the company may review your account and restrict access to its services or future financial options. Another loan application is blocked while a credited loan is overdue.</p>
-                <label class="loan-repayment-consent"><input type="checkbox" name="repayment_terms_accepted" value="yes" required><span>I have read and accept this repayment deadline and the possible consequences of late payment.</span></label>
-            </div>
-            <button type="submit" {% if currency_code == 'USD' and not usd_display_ready %}disabled{% endif %}>Submit loan request</button>
-        </form>
-        {% endif %}
     </section>
 
     <section class="loan-history-panel">
@@ -217,8 +159,8 @@
     </section>
 
     <section class="review-note loan-disclaimer">
-        <strong>Repayment and account status</strong>
-        <p>Loan applications are reviewed by the agency. An approved amount is added to your in-app account balance; withdrawing it follows the separate withdrawal process. Repayment instructions are available from support. Late repayment may lead to a review and possible restrictions on company services and future financial options.</p>
+        <strong>Existing loan records</strong>
+        <p>Previously credited loans and repayments are still shown in your account history. Contact <a href="{{ url_for('support') }}">support</a> for help with an existing loan. The terms recorded for that loan continue to apply.</p>
     </section>
 </section>
 {% endblock %}

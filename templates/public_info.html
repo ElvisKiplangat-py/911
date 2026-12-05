@@ -3,11 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if page == 'trust' %}Trust Center{% elif page == 'terms' %}Terms of Service{% elif page == 'privacy' %}Privacy Policy{% else %}Contact{% endif %} - Sky View Agency</title>
-    <meta name="description" content="{% if page == 'trust' %}Learn about Sky View Agency's wallet records, support, service reviews, and published policies.{% elif page == 'terms' %}Review the terms for Sky View Agency wallet recharges, rewards, referrals, packages, agents, and loan requests.{% elif page == 'privacy' %}Read how Sky View Agency uses account, wallet, support, and payment data and how to contact us about privacy.{% else %}Contact Sky View Agency about account access, wallet activity, recharges, rewards, referrals, and service questions.{% endif %}">
+    <script>try { if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}</script>
+    <title>{% if page == 'trust' %}Trust Center{% elif page == 'how-it-works' %}How It Works{% elif page == 'terms' %}Terms of Service{% elif page == 'privacy' %}Privacy Policy{% elif page == 'refund-policy' %}Refund Policy{% else %}Contact{% endif %} - Sky View Agency</title>
+    <meta name="description" content="{% if page == 'trust' %}Learn about Sky View Agency's wallet records, support, service reviews, and published policies.{% elif page == 'how-it-works' %}See Sky View Agency's public wallet, package, task, investment, loan, and withdrawal flow before creating an account.{% elif page == 'terms' %}Review the terms for Sky View Agency wallet recharges, rewards, referrals, packages, agents, and loan requests.{% elif page == 'privacy' %}Read how Sky View Agency uses account, wallet, support, and payment data and how to contact us about privacy.{% elif page == 'refund-policy' %}Read how Sky View Agency reviews payment, wallet recharge, and refund requests.{% else %}Contact Sky View Agency about account access, wallet activity, recharges, rewards, referrals, and service questions.{% endif %}">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ canonical_base_url }}{{ request.path }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/public.css', v='20261031-text-contrast') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reatech-design-system.css', v='20261204-ink-refinement') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261015-footer-contrast') }}">
     <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon.png') }}">
 </head>
@@ -19,10 +21,16 @@
                 <strong>Sky View Agency</strong>
             </a>
             <div>
+                <a href="{{ url_for('how_it_works') }}">How it works</a>
                 <a href="{{ url_for('trust_center') }}">Trust</a>
                 <a href="{{ url_for('terms') }}">Terms</a>
                 <a href="{{ url_for('privacy') }}">Privacy</a>
+                <a href="{{ url_for('refund_policy') }}">Refunds</a>
                 <a href="{{ url_for('contact') }}">Contact</a>
+                <button class="site-theme-toggle" type="button" data-site-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
+                    <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.1 15.1A8.7 8.7 0 0 1 8.9 3.9 8.8 8.8 0 1 0 20.1 15.1Z"/></svg>
+                    <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3 1.42-1.42"/></svg>
+                </button>
             </div>
         </nav>
 
@@ -30,80 +38,198 @@
             <section class="public-hero">
                 <p class="eyebrow">Trust center</p>
                 <h1>Clear wallet rules, accountable support, and transparent reviews.</h1>
-                <p>Sky View Agency provides wallet, package, referral, agent, and loan request tools. Applications are reviewed against their published eligibility requirements.</p>
+                <p>Sky View Agency provides wallet, package, referral, and agent tools. New loan and investment activity is currently paused. Review the verified business identity and support details below before transacting.</p>
             </section>
 
             <section class="public-grid">
                 <article>
-                    <span>Operator</span>
+                    <span>Trading name</span>
                     <strong>{{ company_profile.legal_name }}</strong>
-                    <p>Registration: {{ company_profile.registration_number }}</p>
-                    <p>Address: {{ company_profile.address }}</p>
+                    <p>Registered business name: {{ company_profile.registered_business_name or 'Not provided' }}</p>
+                    <p>Business registration number: {{ company_profile.registration_number or 'Not provided' }}</p>
+                    <p>Business type: Registered business name (not a limited company).</p>
+                    <p>Address: {{ company_profile.address or 'Not provided' }}</p>
+                    <p>Regulatory status for credit services: no verified license or exemption details have been provided on this website.</p>
                 </article>
                 <article>
                     <span>Support</span>
-                    <strong>{{ company_profile.support_email }}</strong>
-                    <p>Phone: {{ company_profile.support_phone }}</p>
+                    <strong>{{ company_profile.support_email or 'Support email not provided' }}</strong>
+                    <p>Phone: {{ company_profile.support_phone or 'Not provided' }}</p>
                     <p>Hours: {{ company_profile.support_hours }}</p>
                 </article>
                 <article>
                     <span>Review Policy</span>
                     <strong>Eligibility and verification</strong>
-                    <p>Agent applications and loans are reviewed against account, payment, and eligibility details.</p>
+                    <p>Agent applications are reviewed against account, payment, and eligibility details. New loans are paused.</p>
                 </article>
             </section>
 
             <section class="public-panel">
                 <h2>What makes the service safer</h2>
                 <ul>
-                    <li>Users can inspect wallet balance and recharge progress before taking action. Reaching the displayed target does not guarantee a cashback payout.</li>
-                    <li>M-PESA wallet recharges are credited after the payment is confirmed.</li>
+                    <li>Users can inspect their confirmed wallet recharge records. A recharge alone does not earn or guarantee cashback, a loan, or a withdrawal.</li>
+                    <li>Wallet recharges are credited only after the selected payment provider confirms the transaction.</li>
                     <li>Support and policy links are visible before and after login.</li>
-                    <li>Task rewards follow the requirements shown on each task, and loan request limits follow the published successful-recharge bands.</li>
+                    <li>We do not publish a bank, lender, or regulator endorsement without verified authorization.</li>
+                    <li>Task rewards follow the requirements shown on each task. New loan applications and investment purchases are paused until complete terms are published.</li>
                 </ul>
             </section>
-        {% elif page == 'terms' %}
+        {% elif page == 'how-it-works' %}
             <section class="public-hero">
-                <p class="eyebrow">Terms of service</p>
-                <h1>Use Sky View Agency responsibly.</h1>
-                <p>Last updated {{ company_profile.policy_last_updated }}. These terms explain the basic rules for using the wallet, rewards, referral, package, agent, and loan request features.</p>
+                <p class="eyebrow">Service and payment guide</p>
+                <h1>Understand the wallet and each service before you pay.</h1>
+                <p>This page describes the current website flow and prices. A wallet recharge is a general account credit; it is not a direct purchase of a particular package or task.</p>
             </section>
 
             <section class="public-panel">
-                <h2>Key Terms</h2>
+                <h2>How a card wallet recharge works</h2>
+                <ol class="public-steps">
+                    <li>Create an account, choose your country, and sign in.</li>
+                    <li>Open <strong>Grow Wallet</strong>, enter a recharge amount of at least {{ minimum_wallet_deposit|money }}, and choose a payment method available for your account.</li>
+                    <li>For card checkout, the site sends you to Paystack-hosted checkout. The site does not collect or store your card number or card PIN.</li>
+                    <li>After checkout, the site checks the transaction with the provider. The wallet is credited only after the amount, currency, and transaction reference are confirmed.</li>
+                </ol>
+                <p>Wallet records are stored in KES. USD checkout and display are available only where enabled and use the exchange rate shown for the transaction. Payment methods depend on country and provider configuration.{% if local_development %} Payment providers are disabled in this local development instance.{% endif %}</p>
+                <p>Wallet funds are not limited to one package: they may be used for the purchases described below. Eligible wallet balances may also be requested for withdrawal under the account’s rules.</p>
+            </section>
+
+            <section class="public-panel">
+                <h2>Packages and task services</h2>
+                <p>Regular tasks are published by the site team. A member buys the matching pass, completes a listed task, submits proof, and waits for manual review. At most one regular task reward can be credited per Nairobi calendar day.</p>
+                <div class="public-product-grid">
+                    {% for key, package in regular_packages.items() %}
+                    <article>
+                        <span>Regular task pass</span>
+                        <strong>{{ package.name }} · {{ package.price|money }}</strong>
+                        <p>{{ package.reward|money }} for one approved regular task per Nairobi day. Task availability and approval are not guaranteed.</p>
+                    </article>
+                    {% endfor %}
+                    {% for key, package in whatsapp_packages.items() %}
+                    <article>
+                        <span>WhatsApp Earn access</span>
+                        <strong>{{ package.name }} · {{ package.price|money }}</strong>
+                        <p>{{ package.summary }} Published campaigns are limited by their funded budgets. Submitted view claims are manually checked at {{ whatsapp_view_reward|money }} per verified view.</p>
+                    </article>
+                    {% endfor %}
+                    <article>
+                        <span>Combined access</span>
+                        <strong>{{ all_inclusive_package.name }} · {{ all_inclusive_package.price|money }}</strong>
+                        <p>Unlocks the regular task passes and WhatsApp tiers and covers the Agent Program fee. It does not guarantee task availability, earnings, or Agent approval.</p>
+                    </article>
+                </div>
+                <p>Task and campaign submissions require their published access rules and manual review. Once earnings are credited, they can be requested under the standard wallet withdrawal rules. No additional recharge or Agent fee is required to release credited task or campaign earnings.</p>
+            </section>
+
+            <section class="public-panel">
+                <h2>Agent applications, investments, and loans</h2>
                 <ul>
-                    <li>You are responsible for keeping your account credentials private and accurate.</li>
-                    <li>Wallet recharges, cashback claims, package activations, agent applications, and loan requests may be reviewed, delayed, approved, declined, or reversed if information is incomplete or suspicious.</li>
-                    <li>Displayed wallet figures are account records and may require reconciliation against payment-provider records.</li>
-                    <li>Referral and package activity must not involve spam, impersonation, coercion, or misleading claims.</li>
-                    <li>Loan request caps depend on successful wallet recharges and available wallet balance. The Loans page shows the current recharge bands, account-currency limits, and application status.</li>
-                    <li>For new loan requests, the repayment deadline starts when the approved loan is credited: the KES 7,000 recharge band has a 2-month term, the KES 10,000 band has a 3-month term, and the KES 15,000-or-more band has a 5-month term. Late repayment may lead to an account review and restrictions on access to company services or future financial options. A new loan request cannot be submitted while a credited loan is overdue. Existing requests made before these terms were introduced do not receive a retroactive deadline.</li>
-                    <li>Contact support promptly if you notice an incorrect transaction or unauthorized account activity.</li>
+                    <li><strong>Agent Program:</strong> the listed fee is {{ agent_program_fee|money }}. Members submit an application and pay the fee through the separate M-PESA flow, unless All-Inclusive covers it. Paying the fee does not grant Agent access; an administrator reviews the application.</li>
+                    <li><strong>Investments:</strong> new investment purchases are {% if new_investments_enabled %}available{% else %}paused{% endif %}. Existing records show their current maturity status. The website has not yet published verified documentation for the source of stated returns, related risks, or all release conditions. Do not make a new investment decision based on an unverified return claim.</li>
+                    <li><strong>Loans:</strong> new loan applications are {% if loan_applications_enabled %}available{% else %}paused{% endif %} while complete cost-of-credit, repayment, late-payment, and regulatory disclosures are prepared. The form does not charge an application fee. Wallet recharges are not described as a security deposit or savings product, do not guarantee approval, and remain subject to separate wallet and withdrawal rules.</li>
                 </ul>
+            </section>
+
+            <section class="public-panel">
+                <h2>Withdrawals and payment problems</h2>
+                <p>Withdrawal requests are reviewed by an administrator. The payout method depends on country: the site currently uses M-PESA for Kenyan accounts and PayPal for other countries. The site aims to review requests within 12 hours; this is a target, not a guaranteed payout time. Available request amounts:{% for amount in withdrawal_packages %} {{ amount|money }}{% if not loop.last %},{% endif %}{% endfor %}.</p>
+                <p>Wallet recharges that do not receive provider confirmation within 15 minutes are marked failed. If a provider charged you but the wallet was not credited, do not pay again while the transaction is unresolved. Contact support with your account email, amount, date, and provider reference so the transaction can be checked.</p>
+                <p>The website does not currently offer self-service cancellation or refunds for package purchases. Contact support about a duplicate, unauthorized, or incorrectly processed charge. Requests are reviewed against provider records and applicable requirements; a refund is not automatic. Read the <a href="{{ url_for('refund_policy') }}">Refund Policy</a> before making a transaction.</p>
+                <p><a href="{{ url_for('contact') }}">Contact support</a> · <a href="{{ url_for('terms') }}">Terms of Service</a> · <a href="{{ url_for('privacy') }}">Privacy Policy</a></p>
+            </section>
+
+        {% elif page == 'terms' %}
+            <section class="public-hero">
+                <p class="eyebrow">Terms of service</p>
+                <h1>Plain-language terms for using this website.</h1>
+                <p>Last updated {{ company_profile.policy_last_updated }}. These terms describe the features currently available on Sky View Agency. New loan applications and investment purchases are paused.</p>
+            </section>
+
+            <section class="public-panel">
+                <h2>1. Who operates the service</h2>
+                <p>The website trading name is {{ company_profile.legal_name }}. The supplied certificate registers the business name {{ company_profile.registered_business_name or 'not provided' }}, under business registration number {{ company_profile.registration_number or 'not provided' }}. This is a business-name registration, not incorporation as a limited company. Credit-service licence or exemption details have not been verified or published on this website. These Terms do not claim that Sky View Agency is a bank, deposit-taking institution, or a CBK-licensed digital credit provider.</p>
+                <h2>2. Your account</h2>
+                <ul>
+                    <li>Give accurate account information and keep your password and sign-in codes private.</li>
+                    <li>You are responsible for activity completed through your account. Contact support promptly if you believe someone accessed it without permission.</li>
+                    <li>Do not impersonate another person, misuse referral codes, submit false task evidence, or use the website to threaten, deceive, or harass anyone.</li>
+                </ul>
+                <h2>3. Wallet credits and where funds are held</h2>
+                <p>A wallet balance is an account record of confirmed wallet credits and other recorded credits or deductions. It is not a bank account, savings product, loan deposit, security payment, or guarantee that a loan will be approved. A payment provider must confirm a recharge before the website records it as credited.</p>
+                <p><strong>Funds custodian:</strong> this website has not published verified information identifying the bank or other institution holding payment-settlement funds, or confirming that customer funds are kept in a separate or safeguarded account. Do not treat a website wallet balance as a bank deposit or assume it is covered by deposit insurance.</p>
+                <p>You can request withdrawal of eligible available wallet funds using one of the amounts shown on the Withdrawals page. Kenyan accounts use the payout method shown there for M-PESA; accounts outside Kenya use PayPal where available. Requests are reviewed and pending requests reserve the amount. The website currently describes a 12-hour review aim; this is not a guaranteed approval or payment time.</p>
+                <h2>4. Prices and fees</h2>
+                <p>Before you confirm a recharge, package, or other paid service, check the amount and currency shown on the screen. Sky View Agency will not ask you to pay a fee that was not shown before confirmation. Package, WhatsApp, All-Inclusive, and Agent service prices are shown on their respective pages. A payment provider or mobile network may have its own charges under its terms; check its checkout information before paying. No new loan application fee is currently charged because new loan applications are paused.</p>
+                <h2>5. Loans and declined applications</h2>
+                <p>New loan applications are paused. There is no current loan approval timeline, and the website does not accept a wallet recharge as a condition for applying for or receiving a loan. The loan form does not charge an application fee. If a previous loan request was declined, no loan-application fee is due for that decision; any wallet balance remains subject to the ordinary withdrawal rules and is not automatically refunded as a loan deposit.</p>
+                <p>If loan applications reopen, the website must first publish the lender’s verified legal and regulatory details, the amount advanced, interest and total cost, repayment dates, late-payment charges, any other fees, complaint process, and the time target for reviewing applications. Existing credited loans remain subject to the terms recorded in the member’s account and applicable law.</p>
+                <h2>6. Recharges, package purchases, and refunds</h2>
+                <ul>
+                    <li>A recharge adds general wallet credit; it does not itself buy a package or guarantee a reward, withdrawal, or loan.</li>
+                    <li>Unconfirmed wallet recharges are marked failed after 15 minutes. If your provider charged you but your wallet was not credited, do not pay again while the first payment is unresolved. Contact support with the provider reference, amount, and approximate date.</li>
+                    <li>Completed package purchases do not have a self-service cancellation option and are not automatically refundable. Contact support to request review of a duplicate, unauthorized, or incorrectly processed charge. The outcome is checked against provider and account records; no refund decision or processing time is promised in advance.</li>
+                    <li>This section does not remove any right you have under applicable consumer or other law.</li>
+                </ul>
+                <h2>7. Tasks, rewards, and referrals</h2>
+                <p>Task passes unlock access to the matching published tasks. You must complete a task and submit the requested evidence. Submissions are reviewed manually; task availability, approval, and earnings are not guaranteed. The current limit is at most one approved regular-task reward per member per Nairobi day. Credited task and campaign earnings can be requested under the standard withdrawal rules; no extra recharge or Agent fee is required to release them. Referral and campaign rules are shown on their pages.</p>
+                <h2>8. Personal information</h2>
+                <p>The <a href="{{ url_for('privacy') }}">Privacy Policy</a> explains the personal information used to operate accounts, payments, tasks, security, and support, and how to make a data-rights request. You may ask for access to or correction of your information and raise an objection or deletion request through {{ company_profile.support_email or 'the support channel on the Contact page' }}. Some records may need to be retained for payment reconciliation, disputes, security, or legal duties. Do not send passwords, PINs, card security codes, or one-time codes in a support message.</p>
+                <h2>9. Complaints</h2>
+                <p>Email {{ company_profile.support_email or 'the support channel listed on the Contact page' }} or use the <a href="{{ url_for('contact') }}">Contact page</a>. Include the email on your account, a short description, the relevant date and any transaction reference. Keep a copy of your message. If the issue is not resolved, reply to the same message with the reference and ask for escalation. Where the CBK Digital Credit Providers Regulations apply to a service, complaints must be handled promptly and, if they cannot be resolved immediately, within 30 days. For a complaint about personal-data handling, you may also contact the <a href="https://www.odpc.go.ke/" target="_blank" rel="noopener noreferrer">Office of the Data Protection Commissioner</a>.</p>
+                <h2>10. Changes and governing law</h2>
+                <p>We will update these Terms when the website’s services or rules change and show the revised date above. Kenyan law applies, subject to any consumer rights that cannot lawfully be limited. Questions about these Terms can be sent through the Contact page.</p>
+                <p><a href="{{ url_for('refund_policy') }}">Refund Policy</a> · <a href="{{ url_for('privacy') }}">Privacy Policy</a> · <a href="{{ url_for('contact') }}">Contact and complaints</a></p>
             </section>
         {% elif page == 'privacy' %}
             <section class="public-hero">
                 <p class="eyebrow">Privacy policy</p>
                 <h1>Your account data should have a clear purpose.</h1>
-                <p>Last updated {{ company_profile.policy_last_updated }}. This page summarizes how Sky View Agency uses data needed to operate account, wallet, referral, support, and payment features.</p>
+                <p>Last updated {{ company_profile.policy_last_updated }}. This notice explains what information the website uses, why it is needed, and how to ask questions about it.</p>
             </section>
 
             <section class="public-panel">
-                <h2>Data We Use</h2>
+                <h2>Who is responsible for your information?</h2>
+                <p>The website trading name is {{ company_profile.legal_name }}. The supplied certificate registers the business name {{ company_profile.registered_business_name or 'not provided' }}, under business registration number {{ company_profile.registration_number or 'not provided' }}. This is a business-name registration, not incorporation as a limited company. For privacy questions, contact {{ company_profile.support_email or 'the support channel on the Contact page' }}. The website has not published a separate Data Protection Officer contact or its ODPC controller/processor registration details.</p>
+                <h2>Information we use and why</h2>
                 <ul>
-                    <li>Account details such as name, email, password hash, and optional phone number.</li>
-                    <li>Email confirmation and password reset messages are used to verify account access and protect sign-in.</li>
-                    <li>Referral codes, wallet balances, wallet recharges, payment status, and related provider references.</li>
-                    <li>Support messages submitted through the support chat or contact channels.</li>
-                    <li>Operational logs needed for security, debugging, fraud prevention, and account support.</li>
+                    <li>Name, email, phone number, country and password hash are used to create and protect your account and provide account features.</li>
+                    <li>Wallet, payment, withdrawal, package, task, referral and agent records are used to deliver the service, reconcile transactions, review submissions and prevent misuse.</li>
+                    <li>Support messages and security logs are used to answer questions, protect accounts, investigate errors and keep the website working.</li>
+                    <li>Some information is required to use a feature. If you do not provide it, that feature may not work. We do not ask you to send passwords, payment PINs, card security codes or one-time codes to support.</li>
                 </ul>
-                <h2>Your Choices</h2>
+                <p>We use information needed to provide an account or feature you request, keep transaction records required by law, and protect the website and users from misuse. The website has not published a detailed legal basis for each separate data use.</p>
+                <h2>When information is shared</h2>
+                <p>Information is shared only as needed to provide a feature, protect the service or meet a legal requirement. Depending on which features are enabled and used, service providers may include Safaricom M-PESA, Paystack, PayPal, Google sign-in, Resend email, and Cloudflare Turnstile. Payment providers receive the details needed to process or confirm a payment.</p>
+                <p>When AI support is enabled, the support message and selected topic are sent to Google Gemini to prepare a reply. Do not include private account or payment details in support chat. The integration requests a non-stored response, but Google may process the request under its own terms and privacy notice.</p>
+                <p>Some service providers may process information outside Kenya. This website has not yet published a complete list of processing locations, retention periods, or the safeguards used for every international transfer. Check the relevant provider’s privacy notice and contact support if you need details before using a feature.</p>
+                <h2>How long information is kept</h2>
+                <p>Account information is kept while the account is active. Payment, task, withdrawal, support and security records may be kept for as long as they are needed to provide the service, reconcile payments, resolve disputes, protect the website or meet legal requirements. The website has not published fixed retention periods for each record type. When you close an account, some transaction records may remain for these purposes.</p>
+                <h2>Your data rights and choices</h2>
                 <ul>
-                    <li>Use account settings or support to request correction of profile details.</li>
-                    <li>You can request account closure in Account Settings regardless of remaining wallet funds. Any funds or unpaid earnings left at closure are not paid out and will no longer be accessible. In-progress payments, withdrawals, loans, agent applications, and task reviews must be resolved first. Profile identifiers are removed, while limited transaction records may be retained where needed for accounting, disputes, or legal requirements.</li>
-                    <li>Do not share passwords, one-time codes, M-PESA PINs, or sensitive documents in chat.</li>
-                    <li>Contact {{ company_profile.support_email }} for privacy or data access questions.</li>
+                    <li>You may ask what information we hold about you, ask us to correct inaccurate information, object to some uses, request a usable copy, ask for processing to be restricted, or request deletion where the law allows it. Some records may need to be kept for legal, payment or dispute reasons.</li>
+                    <li>Send a request from your account email to {{ company_profile.support_email or 'the support channel on the Contact page' }} and say what you want us to do. We may need to confirm your identity before acting.</li>
+                    <li>You may request account closure in Account Settings after in-progress payments, withdrawals, applications and reviews are resolved. Remaining wallet funds or unpaid earnings are not paid out automatically when an account is closed; request any eligible withdrawal first.</li>
+                    <li>If you are not satisfied with how a personal-data request is handled, you may complain to the <a href="https://www.odpc.go.ke/" target="_blank" rel="noopener noreferrer">Office of the Data Protection Commissioner</a>.</li>
                 </ul>
+                <h2>Cookies and local storage</h2>
+                <p>The website uses a session cookie for sign-in, security and request processing. The dashboard can store your theme preference in this browser’s local storage. The website does not currently load advertising or analytics cookies. Optional tracking should be disclosed and consent controls provided before it is enabled.</p>
+                <h2>Security</h2>
+                <p>Passwords are stored as hashes, and access to protected account and staff features is controlled. We use technical measures intended to protect account and transaction records. No website can promise that every system or data transfer is risk-free. Contact support promptly if you believe your account or information has been exposed.</p>
+            </section>
+        {% elif page == 'refund-policy' %}
+            <section class="public-hero">
+                <p class="eyebrow">Refund policy</p>
+                <h1>How payment and refund requests are handled.</h1>
+                <p>Last updated {{ company_profile.policy_last_updated }}. This page describes the current website flow; a refund is not guaranteed until reviewed against provider records and applicable requirements.</p>
+            </section>
+            <section class="public-panel">
+                <h2>Loan requests</h2>
+                <p>The loan application form does not charge an application fee. New loan applications are currently paused. A declined loan request does not itself trigger a charge or refund. Wallet recharges remain wallet transactions and are subject to the separate wallet and withdrawal rules; do not treat them as a loan deposit or assume they can be withdrawn immediately or in full.</p>
+                <h2>Wallet recharges and purchases</h2>
+                <p>If a provider charged you but the wallet was not credited, or if you see a duplicate or unauthorized charge, contact support with your account email, provider reference, amount, and approximate transaction date. Do not repeat a payment while the first transaction is unresolved.</p>
+                <p>Completed package purchases do not currently have a self-service cancellation option. Contact support to request a review. The team checks the website and provider records and will communicate the outcome and any next steps. This policy does not promise a particular refund result or processing time.</p>
+                <h2>Contact and complaints</h2>
+                <p>Send the issue and relevant transaction reference to {{ company_profile.support_email or 'the support address listed on the Contact page' }}. Keep a copy of your message and any provider receipt. If the issue remains unresolved, reply to the same thread with the original reference so the history is retained.</p>
+                <p><a href="{{ url_for('contact') }}">Contact support</a> · <a href="{{ url_for('terms') }}">Terms of Service</a></p>
             </section>
         {% else %}
             <section class="public-hero">
@@ -115,12 +241,12 @@
             <section class="public-grid">
                 <article>
                     <span>Email</span>
-                    <strong>{{ company_profile.support_email }}</strong>
+                    <strong>{{ company_profile.support_email or 'Support email not provided' }}</strong>
                     <p>Best for transaction records, account access, and detailed review requests.</p>
                 </article>
                 <article>
                     <span>Phone</span>
-                    <strong>{{ company_profile.support_phone }}</strong>
+                    <strong>{{ company_profile.support_phone or 'Not provided' }}</strong>
                     <p>Use during support hours when a time-sensitive wallet issue needs follow-up.</p>
                 </article>
                 <article>
@@ -128,10 +254,17 @@
                     <strong>{{ company_profile.support_hours }}</strong>
                     <p>Response times can vary by payment-provider and review queue availability.</p>
                 </article>
+                <article>
+                    <span>Business address</span>
+                    <strong>{{ company_profile.address or 'Not provided' }}</strong>
+                    <p>Registered business address.</p>
+                </article>
             </section>
         {% endif %}
 
         {% include 'site_footer.html' %}
     </main>
+    <script src="{{ url_for('static', filename='js/site-theme.js', v='20261204-dark-theme') }}"></script>
+    <script src="{{ url_for('static', filename='js/image-interaction-guard.js', v='20261205-images-static') }}" defer></script>
 </body>
 </html>

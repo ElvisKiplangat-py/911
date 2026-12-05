@@ -17,7 +17,7 @@
         <div class="package-wallet-balance">
             <span>Available wallet funds</span>
             <strong>{{ wallet.pass_purchase_balance|money }}</strong>
-            <small>Package purchases use available funds. Approved campaign rewards are subject to review, Agent approval, and wallet withdrawal requirements.</small>
+            <small>Package purchases use available funds. Campaign claims are reviewed manually. Credited rewards can be requested under the standard wallet withdrawal rules; no extra recharge or Agent fee is required.</small>
             <a href="{{ url_for('recharge') }}">Grow wallet</a>
         </div>
     </div>
@@ -110,7 +110,7 @@
                 {% if offer.destination_url %}<a class="task-destination-link" href="{{ offer.destination_url }}" target="_blank" rel="noopener noreferrer">Open company profile <span aria-hidden="true">↗</span></a>{% endif %}
                 {% if submission %}
                 <div class="task-submission-status"><span class="loan-status {{ submission.status }}">{{ submission.status|title }}</span>
-                    {% if submission.status == 'approved' %}<strong>{{ submission.reward_amount|money }}{% if submission.reward_credited_at %} credited · {% if has_agent_role and not withdrawal_gate.required %}available under wallet rules{% else %}complete Agent and wallet requirements before withdrawal{% endif %}{% endif %}</strong>
+                    {% if submission.status == 'approved' %}<strong>{{ submission.reward_amount|money }}{% if submission.reward_credited_at %} credited · request under standard wallet withdrawal rules{% endif %}</strong>
                     {% elif submission.status == 'declined' and submission.review_note %}<p>{{ submission.review_note }}</p>{% else %}<p>Your submission is waiting for admin review.</p>{% endif %}
                 </div>
                 {% elif quota and not quota.allowed %}
@@ -133,7 +133,7 @@
             {% endfor %}
         </div>
         {% else %}
-        <div class="task-empty-state"><span aria-hidden="true">✓</span><strong>{% if not active_package_keys %}WhatsApp campaigns are locked{% else %}No campaigns are available right now{% endif %}</strong><p>{% if not active_package_keys %}Purchase a WhatsApp tier or All-Inclusive to unlock published campaigns. You can browse the package options above.{% else %}New campaigns will appear here when the team publishes them for your country and package.{% endif %}</p></div>
+        <div class="task-empty-state"><strong>{% if not active_package_keys %}WhatsApp campaigns are locked{% else %}No campaigns are available right now{% endif %}</strong><p>{% if not active_package_keys %}Purchase a WhatsApp tier or All-Inclusive to unlock published campaigns. You can browse the package options above.{% else %}New campaigns will appear here when the team publishes them for your country and package.{% endif %}</p></div>
         {% endif %}
         <div class="task-board-note">Every claim is reviewed. Approved views pay {{ whatsapp_view_reward|money }} each, limited by the remaining funded campaign budget.</div>
     </section>

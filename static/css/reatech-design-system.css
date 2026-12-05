@@ -1,0 +1,500 @@
+/* ReaTech360 visual tokens adapted to Sky View's existing components.
+   This intentionally contains no copied application selectors or logic. */
+:root {
+    --reference-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    --blue: #0068b5;
+    --blue-dk: #0057a0;
+    --blue-rgb: 0, 104, 181;
+    --blue-light: #60a5fa;
+    --blue-light-rgb: 96, 165, 250;
+    --ink: #0a1628;
+    --ink-2: #1e293b;
+    --ink-3: #475569;
+    --muted: #475569;
+    --soft-muted: #64748b;
+    --page: #f8fafc;
+    --panel: #ffffff;
+    --panel-soft: #f1f5f9;
+    --line: #e2e8f0;
+    --line-strong: #cbd5e1;
+    --primary: var(--blue);
+    --primary-deep: var(--blue-dk);
+    --primary-soft: #eaf3fb;
+    --accent: var(--blue-light);
+    --accent-strong: var(--blue-dk);
+    --accent-soft: #eff6ff;
+    --shadow: 0 8px 24px rgba(10, 22, 40, 0.06);
+    --radius: 12px;
+}
+
+body,
+body *:not(code):not(pre):not(kbd):not(samp) {
+    font-family: var(--reference-font-family) !important;
+}
+
+body {
+    color: var(--ink);
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: var(--reference-font-family) !important;
+    letter-spacing: -0.025em;
+}
+
+a {
+    color: var(--primary);
+}
+
+a:hover {
+    color: var(--primary-deep);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid rgba(var(--blue-rgb), 0.28);
+    outline-offset: 2px;
+}
+
+/* Dashboard and control center share these existing semantic selectors. */
+.dashboard-layout {
+    background: var(--page);
+}
+
+.sidebar {
+    border-right-color: var(--line);
+    box-shadow: 2px 0 14px rgba(10, 22, 40, 0.025);
+}
+
+.nav-section > p,
+.page-kicker {
+    letter-spacing: 0.08em;
+}
+
+.nav-link {
+    border-radius: 8px;
+}
+
+.nav-link.active {
+    background: var(--primary-soft);
+    color: var(--primary-deep);
+}
+
+.nav-link.active .nav-icon {
+    color: var(--primary);
+}
+
+/* ReaTech reserves its darkest ink for primary headings and uses a softer
+   slate ink for card values, activity details, and supporting controls. */
+.dashboard-welcome h2 {
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+
+.dashboard-welcome-action,
+.dashboard-overview-action {
+    font-weight: 650;
+}
+
+.dashboard-overview-value {
+    color: var(--ink-2);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+
+.withdrawal-activity-destination,
+.withdrawal-activity-amount {
+    color: var(--ink-2);
+    font-weight: 600;
+}
+
+.main-app-content > header {
+    border-bottom-color: var(--line);
+}
+
+.control-center-topnav a.active {
+    color: var(--primary);
+}
+
+/* The public/auth pages predate the shared variables in a few hero rules;
+   map those surfaces to the same restrained blue palette as the dashboard. */
+.auth-shell--mobile-home {
+    background: var(--page);
+}
+
+.auth-shell--mobile-home .brand-panel {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.42), rgba(245, 245, 245, 0.50)),
+        url("../img/landing_page.webp") center / cover no-repeat,
+        radial-gradient(circle at 10% 90%, rgba(var(--blue-rgb), 0.055), transparent 34%),
+        radial-gradient(circle at 100% 8%, rgba(var(--blue-rgb), 0.10), transparent 32%),
+        #f5f5f5;
+}
+
+.auth-shell--mobile-home .brand-panel::after {
+    border-color: rgba(var(--blue-rgb), 0.07);
+}
+
+.welcome-eyebrow {
+    border-color: rgba(var(--blue-rgb), 0.14);
+    background: rgba(var(--blue-rgb), 0.07);
+    color: var(--primary);
+}
+
+.welcome-eyebrow-dot {
+    background: var(--primary);
+}
+
+.auth-shell--mobile-home .hero-copy h1 {
+    color: var(--ink);
+    font-size: clamp(26px, 2.8vw, 38px);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+}
+
+.auth-shell--mobile-home .hero-copy h1 span {
+    color: var(--primary);
+}
+
+.auth-shell--mobile-home .mobile-auth-actions {
+    border-color: var(--line);
+    box-shadow: 0 18px 48px rgba(10, 22, 40, 0.08);
+}
+
+.auth-shell--mobile-home .mobile-auth-link--primary {
+    background: var(--primary);
+    box-shadow: 0 8px 18px rgba(var(--blue-rgb), 0.18);
+}
+
+.auth-shell--mobile-home .mobile-auth-link--primary:hover {
+    background: var(--primary-deep);
+}
+
+.auth-shell--mobile-home .mobile-auth-link--secondary {
+    border-color: var(--line-strong);
+    color: var(--primary);
+}
+
+.public-hero {
+    background:
+        radial-gradient(ellipse at 96% 0%, rgba(var(--blue-rgb), 0.09), transparent 36%),
+        linear-gradient(115deg, #fff, #f8fafc);
+}
+
+/* Apply the reference's compact, crisp control treatment without
+   changing button variants, disabled states, or application behavior. */
+input,
+select,
+textarea {
+    border-color: var(--line-strong);
+    border-radius: 8px;
+}
+
+html.dark,
+body.dark-mode {
+    color-scheme: dark;
+    --ink: #f1f5f9;
+    --ink-2: #e2e8f0;
+    --ink-3: #cbd5e1;
+    --muted: #94a3b8;
+    --soft-muted: #8b96a8;
+    --page: #0a0e17;
+    --panel: #0d1420;
+    --panel-soft: #111a28;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --primary: #60a5fa;
+    --primary-deep: #3b82f6;
+    --primary-soft: #14243a;
+    --accent: #60a5fa;
+    --accent-strong: #60a5fa;
+    --accent-soft: rgba(96, 165, 250, 0.12);
+    --shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+html.dark body,
+body.dark-mode {
+    background: var(--page);
+    color: var(--ink);
+}
+
+html.dark .auth-shell--mobile-home,
+html.dark .auth-shell--mobile-home .welcome-header,
+html.dark .auth-shell--mobile-home .brand-panel,
+html.dark .auth-shell--mobile-home .welcome-sections,
+html.dark .auth-shell--mobile-form,
+html.dark .auth-shell--mobile-form .welcome-header,
+html.dark .auth-shell--mobile-form .brand-panel,
+html.dark .auth-shell--mobile-form .auth-panel,
+html.dark .public-shell {
+    background: #0a0e17;
+}
+
+html.dark .auth-shell--mobile-home .welcome-header,
+html.dark .auth-shell--mobile-form .welcome-header {
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .auth-shell--mobile-home .brand-panel {
+    background:
+        linear-gradient(rgba(10, 14, 23, 0.58), rgba(10, 14, 23, 0.68)),
+        url("../img/landing_page.webp") center / cover no-repeat,
+        radial-gradient(circle at 10% 90%, rgba(var(--blue-light-rgb, 96, 165, 250), 0.035), transparent 34%),
+        #0a0e17;
+}
+
+html.dark .auth-shell--mobile-home .hero-copy h1,
+html.dark .auth-shell--mobile-home .welcome-brand-copy strong,
+html.dark .public-hero h1,
+html.dark .public-panel h2,
+html.dark .public-grid strong {
+    color: #f1f5f9;
+}
+
+html.dark .auth-shell--mobile-home .hero-description,
+html.dark .welcome-trust-note,
+html.dark .public-hero > p:last-child,
+html.dark .public-grid p,
+html.dark .public-panel > p,
+html.dark .public-panel ul,
+html.dark .public-steps {
+    color: #8b96a8;
+}
+
+html.dark .auth-shell--mobile-home .mobile-auth-actions,
+html.dark .welcome-section,
+html.dark .auth-card,
+html.dark .public-hero,
+html.dark .public-panel,
+html.dark .public-grid article {
+    border-color: rgba(255, 255, 255, 0.08);
+    background: #0d1420;
+    box-shadow: none;
+}
+
+html.dark .welcome-building-photo {
+    border-color: rgba(255, 255, 255, .18);
+    background: rgba(10, 14, 23, .72);
+    color: #8b96a8;
+}
+
+html.dark .public-product-grid article {
+    border-color: rgba(255, 255, 255, 0.08);
+    background: #0a0e17;
+}
+
+html.dark .public-nav a:not(.brand-mark),
+html.dark .auth-shell--mobile-home .ghost-link {
+    color: #94a3b8;
+}
+
+html.dark .public-nav a:not(.brand-mark):hover,
+html.dark .auth-shell--mobile-home .ghost-link:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f1f5f9;
+}
+
+html.dark .auth-shell--mobile-home .mobile-auth-link--secondary {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: #0d1420;
+    color: #60a5fa;
+}
+
+html.dark .auth-card input,
+html.dark .auth-card select,
+html.dark .auth-card textarea {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: #0a0e17;
+    color: #f1f5f9;
+}
+
+html.dark .auth-card label,
+html.dark .auth-card .form-heading h2 {
+    color: #f1f5f9;
+}
+
+html.dark .welcome-section-heading h2,
+html.dark .welcome-identity-card > strong,
+html.dark .welcome-steps li strong,
+html.dark .welcome-faq-list summary,
+html.dark .welcome-footer-brand strong {
+    color: #f1f5f9;
+}
+
+html.dark .welcome-section-heading > p:not(.welcome-section-kicker),
+html.dark .welcome-identity-card > span,
+html.dark .welcome-identity-card p,
+html.dark .welcome-steps li span,
+html.dark .welcome-faq-list details p,
+html.dark .welcome-footer-description,
+html.dark .welcome-copyright {
+    color: #8b96a8;
+}
+
+html.dark .welcome-footer-links a {
+    color: var(--primary);
+}
+
+html.dark .welcome-section-kicker {
+    color: #60a5fa;
+}
+
+html.dark .welcome-identity-card,
+html.dark .welcome-steps li,
+html.dark .welcome-faq-list details,
+html.dark .welcome-safety-card,
+html.dark .welcome-safety-note {
+    border-color: rgba(255, 255, 255, 0.08);
+    background: #0a0e17;
+}
+
+html.dark .welcome-safety-card h3,
+html.dark .welcome-safety-note strong {
+    color: #f1f5f9;
+}
+
+html.dark .welcome-safety-card p,
+html.dark .welcome-safety-note p {
+    color: #8b96a8;
+}
+
+html.dark .welcome-safety-note a {
+    color: #60a5fa;
+}
+
+html.dark .welcome-policy-note {
+    border-left-color: #60a5fa;
+    background: #111a28;
+    color: #cbd5e1;
+}
+
+html.dark .welcome-calculator-status {
+    border-color: rgba(251, 191, 36, 0.22);
+    background: #191712;
+    color: #fcd34d;
+}
+
+html.dark .welcome-calculator-status p {
+    color: #c1ad80;
+}
+
+html.dark .welcome-identity-card a,
+html.dark .welcome-text-link,
+html.dark .welcome-calculator-status a,
+html.dark .welcome-footer-links a:hover {
+    color: #60a5fa;
+}
+
+html.dark .welcome-copyright {
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .auth-page .site-footer.welcome-footer {
+    border-color: rgba(255, 255, 255, 0.08);
+    background: #0a0e17;
+    color: #94a3b8;
+}
+
+html.dark .public-footer {
+    color: #8b96a8;
+}
+
+html.dark .site-footer,
+body.dark-mode .site-footer {
+    --footer-bg: #0a0e17;
+    --footer-copy: #8b96a8;
+    --footer-heading: #f1f5f9;
+    --footer-link: #cbd5e1;
+    --footer-border: rgba(255, 255, 255, 0.08);
+}
+
+.site-theme-toggle {
+    display: inline-grid;
+    width: 54px;
+    height: 40px;
+    flex: 0 0 auto;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 22px;
+    background: var(--panel);
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.theme-icon-button {
+    width: 54px;
+    height: 40px;
+    border-radius: 22px;
+}
+
+.site-theme-toggle:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.site-theme-toggle svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.site-theme-toggle .theme-icon-sun,
+html.dark .site-theme-toggle .theme-icon-moon {
+    display: none;
+}
+
+html.dark .site-theme-toggle .theme-icon-sun {
+    display: block;
+}
+
+html.dark .site-theme-toggle {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: #111a28;
+    color: #cbd5e1;
+}
+
+body.dark-mode .deposit-form button,
+body.dark-mode .growth-form button,
+body.dark-mode .button-primary,
+body.dark-mode .select-package,
+body.dark-mode .primary-link,
+body.dark-mode .claim-action,
+body.dark-mode .chat-input-form button,
+body.dark-mode .hero-actions a,
+body.dark-mode .settings-action,
+body.dark-mode .container-fluid .btn-primary {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #0a1628;
+}
+
+body.dark-mode .deposit-form button:hover,
+body.dark-mode .growth-form button:hover,
+body.dark-mode .button-primary:hover,
+body.dark-mode .select-package:hover,
+body.dark-mode .primary-link:hover,
+body.dark-mode .claim-action:hover:not(:disabled),
+body.dark-mode .chat-input-form button:hover,
+body.dark-mode .hero-actions a:hover,
+body.dark-mode .settings-action:hover,
+body.dark-mode .container-fluid .btn-primary:hover {
+    border-color: var(--primary-deep);
+    background: var(--primary-deep);
+    color: #0a1628;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

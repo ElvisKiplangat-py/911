@@ -136,7 +136,6 @@
             </div>
             {% else %}
             <div class="loan-empty-state">
-                <span class="loan-empty-icon" aria-hidden="true">✓</span>
                 <strong>No pending appeals</strong>
                 <p>New appeals from revoked agents will appear here.</p>
             </div>
@@ -231,7 +230,6 @@
         </div>
         {% else %}
         <div class="loan-empty-state">
-            <span class="loan-empty-icon" aria-hidden="true">✓</span>
             <strong>No {{ selected_status if selected_status != 'all' else '' }} applications here</strong>
             <p>New agent applications will appear here when members submit them.</p>
         </div>

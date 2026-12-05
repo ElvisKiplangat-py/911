@@ -98,7 +98,6 @@
 
     {% if incoming_referral %}
     <section class="referral-notice {{ 'rewarded' if incoming_reward else '' }}">
-        <span class="referral-notice-icon" aria-hidden="true">{{ '✓' if incoming_reward else '↗' }}</span>
         <div>
             <strong>You joined through {{ incoming_referral.referrer.full_name }}’s invite</strong>
             {% if incoming_reward %}

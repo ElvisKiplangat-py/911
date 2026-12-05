@@ -12,6 +12,7 @@ Sky View Agency is a Flask web application for wallet activity, recharge trackin
 - Purchased regular task passes and WhatsApp Earn campaigns with manual view verification and campaign budget caps
 - Authenticator-based MFA and role checks for the Control Center
 - Country-aware task and currency display
+- Public service guide describing wallet funding, prices, reviews, withdrawal rules, and payment support
 
 Payment providers require valid credentials, callback configuration, and provider-side approval. WhatsApp campaign views are reviewed manually from submitted evidence; the app does not use a WhatsApp API to independently count status views.
 
@@ -20,14 +21,14 @@ Payment providers require valid credentials, callback configuration, and provide
 The app uses a local SQLite database by default. If database environment variables are set, it uses the configured MySQL or PostgreSQL database instead.
 
 ```bash
-python3.15 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 cp .env.example .env
 python app.py
 ```
 
-Open `http://127.0.0.1:5000`. Set a local `SECRET_KEY` and the credentials for any external service you want to exercise. Keep `.env` out of Git; `.env.example` contains configuration names and safe defaults, not live keys.
+Open `http://127.0.0.1:5000`. The example configuration leaves payment providers disabled. To use a local MariaDB or another external service, add its local credentials to `.env`; never commit that file. The public `/how-it-works` page explains the website's current products and wallet flow without requiring an account.
 
 For database access, see [LOCAL_DATABASE_GUIDE.md](LOCAL_DATABASE_GUIDE.md). Payment setup notes are in [PAYPAL_SETUP.md](PAYPAL_SETUP.md) and [EMAIL_SETUP.md](EMAIL_SETUP.md).
 

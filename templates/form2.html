@@ -3,11 +3,13 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>try { if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}</script>
     <title>Sky View Agency | Welcome</title>
-    <meta name="description" content="Access your Sky View Agency wallet, rewards and account services through one convenient platform.">
+    <meta name="description" content="Learn about Sky View Agency accounts, wallet credits, tasks, withdrawals, refunds, and support before signing up.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ canonical_base_url }}/">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261031-text-contrast') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/form2.css', v='20261205-image-frame-fit') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reatech-design-system.css', v='20261205-fraud-awareness') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site_footer.css', v='20261016-footer-inverted-theme') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/country-picker.css', v='20261031-text-contrast') }}">
     {% if referral_support_whatsapp_url %}<link rel="stylesheet" href="{{ url_for('static', filename='css/referral_whatsapp.css') }}">{% endif %}
@@ -15,6 +17,7 @@
 </head>
 <body class="auth-page">
     <main class="auth-shell auth-shell--mobile-home">
+        <div class="kes-scroll-layer" id="kes-scroll-layer" aria-hidden="true"></div>
         <header class="welcome-header">
             <a class="brand-mark" href="{{ url_for('form2') }}" aria-label="Sky View Agency home">
                 <span class="brand-emblem-window brand-emblem-window--nav" aria-hidden="true"><img src="{{ url_for('static', filename='logo.jpeg', v='20261020') }}" alt=""></span>
@@ -23,22 +26,31 @@
                 </span>
             </a>
             <nav class="top-actions" aria-label="Sky View Agency navigation">
-                <a class="ghost-link" href="{{ url_for('trust_center') }}">Trust</a>
+                <a class="ghost-link" href="#about">About</a>
+                <a class="ghost-link" href="#how-it-works-home">How it works</a>
+                <a class="ghost-link" href="#loan-calculator">Loans</a>
+                <a class="ghost-link" href="#refunds-home">Refunds</a>
+                <a class="ghost-link" href="#faq-home">FAQ</a>
+                <a class="ghost-link" href="#contact-home">Contact</a>
                 <a class="ghost-link" href="{{ url_for('form2', next='login') }}" onclick="showSection('login'); return false;">Login</a>
                 <a class="ghost-link" href="{{ url_for('form2', next='register') }}" onclick="showSection('register'); return false;">Register</a>
+                <button class="site-theme-toggle" type="button" data-site-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
+                    <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.1 15.1A8.7 8.7 0 0 1 8.9 3.9 8.8 8.8 0 1 0 20.1 15.1Z"/></svg>
+                    <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3 1.42-1.42"/></svg>
+                </button>
             </nav>
         </header>
         <section class="brand-panel">
             <div class="hero-copy">
-                <p class="welcome-eyebrow"><span class="welcome-eyebrow-dot" aria-hidden="true"></span>Welcome to Sky View Agency</p>
-                <h1 id="visualTitle">Your next step starts with <span>Sky View.</span></h1>
-                <p class="hero-description" id="visualText">Access your wallet, rewards and account services through one convenient platform.</p>
+                <p class="welcome-eyebrow"><span class="welcome-eyebrow-dot" aria-hidden="true"></span>Sky View Agency · Kenya</p>
+                <h1 id="visualTitle">Wallet and task services for members.</h1>
+                <p class="hero-description" id="visualText">See how wallet credits, tasks, withdrawals and support work before you sign up.</p>
             </div>
 
             <nav class="mobile-auth-actions" aria-label="Account access">
-                <a class="mobile-auth-link mobile-auth-link--primary" href="{{ url_for('form2', next='register') }}" onclick="showSection('register'); return false;">Create your account <span aria-hidden="true">→</span></a>
+                <a class="mobile-auth-link mobile-auth-link--primary" href="{{ url_for('form2', next='register') }}" onclick="showSection('register'); return false;">Create your account</a>
                 <a class="mobile-auth-link mobile-auth-link--secondary" href="{{ url_for('form2', next='login') }}" onclick="showSection('login'); return false;">Log in to your account</a>
-                <p class="welcome-trust-note">Already have an account? You can log in above.</p>
+                <p class="welcome-trust-note">Already have an account? Log in here.</p>
             </nav>
 
         </section>
@@ -192,15 +204,196 @@
                 {% endif %}
 
                 <div class="auth-legal">
-                    <p>Task rewards follow the listed requirements. Loan request limits are shown in your account currency on the Loans page.</p>
+                    <p>Task rewards follow the listed requirements. New loan applications and investment purchases are currently paused.</p>
                     <nav aria-label="Legal links">
                         <a href="{{ url_for('terms') }}">Terms</a>
                         <a href="{{ url_for('privacy') }}">Privacy</a>
+                        <a href="{{ url_for('refund_policy') }}">Refunds</a>
                         <a href="{{ url_for('contact') }}">Contact</a>
                     </nav>
                 </div>
             </form>
         </section>
+
+        <div class="welcome-sections">
+            <section class="welcome-section welcome-about" id="about" aria-labelledby="welcome-about-title">
+                <div class="welcome-section-heading">
+                    <p class="welcome-section-kicker">About us</p>
+                    <h2 id="welcome-about-title">What Sky View Agency offers</h2>
+                    <p>Sky View Agency provides member accounts, wallet and task services. New loan applications and investment purchases are paused while their terms and disclosures are prepared.</p>
+                </div>
+                <div class="welcome-identity-card">
+                    <span>Business information</span>
+                    <strong>{{ company_profile.registered_business_name or 'Registered business name not provided' }}</strong>
+                    <p>Trading name: {{ company_profile.legal_name }}</p>
+                    <p>Business type: Registered business name (not a limited company).</p>
+                    <p>Registration number: {{ company_profile.registration_number or 'Not provided' }}</p>
+                    <p>Business address: {{ company_profile.address or 'Not provided' }}</p>
+                    <p>Credit-service license or exemption details have not been verified on this website.</p>
+                    <a href="{{ url_for('trust_center') }}">Read the Trust Center</a>
+                </div>
+                <figure class="welcome-certificate">
+                    <div class="welcome-image-frame"><img src="{{ url_for('static', filename='img/business-registration-certificate.png') }}" alt="Business registration certificate for AVEQIC Technologies, Business No. BN-2OS9JB3W" loading="lazy" decoding="async" draggable="false"></div>
+                    <figcaption>Registration certificate · AVEQIC Technologies · BN-2OS9JB3W</figcaption>
+                </figure>
+            </section>
+
+            <section class="welcome-section welcome-building" id="business-building" aria-labelledby="business-building-title">
+                <div class="welcome-section-heading">
+                    <p class="welcome-section-kicker">Business premises</p>
+                    <h2 id="business-building-title">Office photos</h2>
+                    <p>Exterior, main office and staff room.</p>
+                </div>
+                <div class="welcome-building-gallery">
+                    <figure class="welcome-building-photo">
+                        <div class="welcome-image-frame"><img src="{{ url_for('static', filename='img/business-building.jpg') }}" alt="Exterior of the building displaying the AVEQIC Technologies name" loading="lazy" decoding="async" draggable="false"></div>
+                        <figcaption>AVEQIC Technologies · Building exterior</figcaption>
+                    </figure>
+                    <figure class="welcome-building-photo">
+                        <div class="welcome-image-frame"><img src="{{ url_for('static', filename='img/main-office.jpeg') }}" alt="Main office interior" loading="lazy" decoding="async" draggable="false"></div>
+                        <figcaption>Main office</figcaption>
+                    </figure>
+                    <figure class="welcome-building-photo">
+                        <div class="welcome-image-frame"><img src="{{ url_for('static', filename='img/staffroom.jpeg') }}" alt="Staff room interior" loading="lazy" decoding="async" draggable="false"></div>
+                        <figcaption>Staff room</figcaption>
+                    </figure>
+                </div>
+            </section>
+
+            <section class="welcome-section" id="how-it-works-home" aria-labelledby="welcome-how-title">
+                <div class="welcome-section-heading">
+                    <p class="welcome-section-kicker">How it works</p>
+                    <h2 id="welcome-how-title">Before you get started</h2>
+                </div>
+                <ol class="welcome-steps">
+                    <li><strong>Make an account</strong><span>Register with your email, phone number and country.</span></li>
+                    <li><strong>Check the price and rules</strong><span>Read the task instructions, package price, withdrawal rules and refund policy before paying.</span></li>
+                    <li><strong>Add wallet funds if needed</strong><span>Confirmed recharges appear as wallet credits. They do not qualify you for a loan or guarantee a reward.</span></li>
+                    <li><strong>Submit completed tasks</strong><span>We review submissions. Tasks may be limited, and approval or payment is not guaranteed.</span></li>
+                </ol>
+                <p class="welcome-policy-note">Wallet credits are not loan fees or security deposits. Withdrawals are subject to the eligibility rules and amounts shown on the Withdrawals page. Package purchases are separate.</p>
+                <a class="welcome-text-link" href="{{ url_for('how_it_works') }}">See all service steps</a>
+            </section>
+
+            <section class="welcome-section welcome-loan-section" id="loan-calculator" aria-labelledby="welcome-loan-title">
+                <div class="welcome-section-heading">
+                    <p class="welcome-section-kicker">Loan calculator</p>
+                    <h2 id="welcome-loan-title">Loans are currently paused</h2>
+                    <p>We are not accepting applications or showing estimates. Interest, APR, repayment, late-payment and licensing details have not been published.</p>
+                </div>
+                <div class="welcome-calculator-status" role="status">
+                    <strong>No applications are being taken</strong>
+                    <p>Do not recharge your wallet or buy a package to qualify for a loan.</p>
+                    <a href="{{ url_for('trust_center') }}">Read current service information</a>
+                </div>
+            </section>
+
+            <section class="welcome-section welcome-safety-section" id="fraud-awareness" aria-labelledby="welcome-safety-title">
+                <div class="welcome-section-heading">
+                    <p class="welcome-section-kicker">Fraud awareness</p>
+                    <h2 id="welcome-safety-title">Watch out for payment scams</h2>
+                    <p>Check who you are paying and what the payment is for. Be cautious of anyone promising guaranteed loans, rewards or refunds.</p>
+                </div>
+                <div class="welcome-safety-grid">
+                    <article class="welcome-safety-card">
+                        <h3>Do not pay to get a loan</h3>
+                        <p>Applications are paused. Do not recharge, buy a package or send money to anyone promising to approve or release a Sky View Agency loan.</p>
+                    </article>
+                    <article class="welcome-safety-card">
+                        <h3>Keep your codes private</h3>
+                        <p>Never share your password, M-PESA PIN, one-time code or card CVV. Do not give anyone remote access to your device.</p>
+                    </article>
+                    <article class="welcome-safety-card">
+                        <h3>Check before you pay</h3>
+                        <p>Confirm the service, price and payment recipient. Keep your provider receipt and check that the transaction appears in your account.</p>
+                    </article>
+                    <article class="welcome-safety-card">
+                        <h3>Report a problem</h3>
+                        <p>If a charge looks wrong or someone claims to represent us, contact support with the amount, date and provider reference. Do not include your PIN or one-time code.</p>
+                    </article>
+                </div>
+                <div class="welcome-safety-note" role="note">
+                    <strong>How wallet funds and refunds work</strong>
+                    <p>Wallet credits are not loan deposits. Withdrawals follow the published eligibility rules, and payout timing can vary. Package purchases are separate and are not automatically refunded. Read the <a href="{{ url_for('refund_policy') }}">Refund Policy</a> before paying.</p>
+                </div>
+                <a class="welcome-text-link" href="{{ url_for('contact') }}">Contact support or make a complaint</a>
+            </section>
+
+            <section class="welcome-section" id="refunds-home" aria-labelledby="welcome-refunds-title">
+                <div class="welcome-section-heading">
+                    <p class="welcome-section-kicker">Refund policy</p>
+                    <h2 id="welcome-refunds-title">Withdrawals and refunds</h2>
+                    <p>You can request eligible available wallet funds using the amounts shown on the Withdrawals page. Requests are reviewed; payout timing is not guaranteed.</p>
+                    <p>Package purchases cannot currently be cancelled through the website and are not automatically refunded. Contact support about a duplicate, unauthorised or incorrectly processed charge.</p>
+                    <a class="welcome-text-link" href="{{ url_for('refund_policy') }}">Read the refund policy</a>
+                </div>
+            </section>
+
+            <section class="welcome-section" id="faq-home" aria-label="Frequently asked questions">
+                <div class="welcome-section-heading">
+                    <p class="welcome-section-kicker" id="welcome-faq-title">Frequently asked questions</p>
+                </div>
+                <div class="welcome-faq-list">
+                    <details><summary>Can I apply for a loan now?</summary><div class="welcome-faq-answer"><div><p>No. New loan applications are paused. Existing loan accounts can still be reviewed in the Loans section.</p></div></div></details>
+                    <details><summary>Is a wallet recharge a loan deposit or fee?</summary><div class="welcome-faq-answer"><div><p>No. A confirmed recharge is recorded as wallet credit. It does not qualify you for or guarantee a loan. Withdrawals follow the published rules.</p></div></div></details>
+                    <details><summary>Are tasks or rewards guaranteed?</summary><div class="welcome-faq-answer"><div><p>No. Tasks may be limited, submissions are reviewed manually, and completing work does not guarantee approval or a reward.</p></div></div></details>
+                    <details><summary>Do I need to pay an extra fee to withdraw task earnings?</summary><div class="welcome-faq-answer"><div><p>No extra recharge or Agent fee is required to request withdrawal of credited task or campaign earnings. The standard withdrawal rules still apply.</p></div></div></details>
+                    <details><summary>Can I automatically refund a package purchase?</summary><div class="welcome-faq-answer"><div><p>No. There is no self-service cancellation. Contact support about a duplicate, unauthorised or incorrectly processed charge. Refunds are reviewed and are not automatic.</p></div></div></details>
+                    <details><summary>How can I protect myself from payment fraud?</summary><div class="welcome-faq-answer"><div><p>Never share your PIN, password, one-time code or CVV. New loans are paused, so do not pay anyone who promises loan approval or release. <a href="#fraud-awareness">Read the fraud awareness guidance</a>.</p></div></div></details>
+                </div>
+            </section>
+
+            <section class="welcome-section welcome-contact" id="contact-home" aria-labelledby="welcome-contact-title">
+                <div class="welcome-section-heading">
+                    <p class="welcome-section-kicker">Contact</p>
+                    <h2 id="welcome-contact-title">Questions about your account or a payment?</h2>
+                    <p>When reporting a payment issue, include your account email, amount, date and provider reference. Do not send your password, PIN, card CVV or one-time code.</p>
+                </div>
+                <div class="welcome-identity-card">
+                    <span>Support email</span>
+                    <strong>{{ company_profile.support_email or 'Not provided' }}</strong>
+                    <p>Phone: {{ company_profile.support_phone or 'Not provided' }}</p>
+                    <p>Hours: {{ company_profile.support_hours }}</p>
+                    <a href="{{ url_for('contact') }}">Contact and complaints information</a>
+                </div>
+            </section>
+
+            <section class="welcome-section welcome-gallery" id="website-gallery" aria-labelledby="website-gallery-title">
+                <div class="welcome-section-heading">
+                    <p class="welcome-section-kicker">Website gallery</p>
+                    <h2 id="website-gallery-title">Images used on this website</h2>
+                    <p>A few images that appear across the site.</p>
+                </div>
+                <div class="welcome-gallery-window" aria-label="Moving gallery of website images. Hover or focus the gallery to pause it.">
+                    <div class="welcome-gallery-track">
+                        <div class="welcome-gallery-group">
+                            <div class="welcome-gallery-card">
+                                <img src="{{ url_for('static', filename='img/pages/agent-program.jpg') }}" alt="A customer service professional working at a laptop" loading="lazy" decoding="async" draggable="false">
+                                <span>Agent support</span>
+                            </div>
+                            <div class="welcome-gallery-card">
+                                <img src="{{ url_for('static', filename='img/pages/whatsapp-earn.jpg') }}" alt="A person using a phone for online communication" loading="lazy" decoding="async" draggable="false">
+                                <span>WhatsApp information</span>
+                            </div>
+                            <div class="welcome-gallery-card">
+                                <img src="{{ url_for('static', filename='img/pages/referrals.jpg') }}" alt="Referral information graphic" loading="lazy" decoding="async" draggable="false">
+                                <span>Referrals</span>
+                            </div>
+                            <div class="welcome-gallery-card">
+                                <img src="{{ url_for('static', filename='img/pages/wallet-recharge.jpg') }}" alt="Wallet recharge information image" loading="lazy" decoding="async" draggable="false">
+                                <span>Wallet information</span>
+                            </div>
+                        </div>
+                        <div class="welcome-gallery-group" aria-hidden="true" inert>
+                            <div class="welcome-gallery-card"><img src="{{ url_for('static', filename='img/pages/agent-program.jpg') }}" alt="" loading="lazy" decoding="async" draggable="false"><span>Agent support</span></div>
+                            <div class="welcome-gallery-card"><img src="{{ url_for('static', filename='img/pages/whatsapp-earn.jpg') }}" alt="" loading="lazy" decoding="async" draggable="false"><span>WhatsApp information</span></div>
+                            <div class="welcome-gallery-card"><img src="{{ url_for('static', filename='img/pages/referrals.jpg') }}" alt="" loading="lazy" decoding="async" draggable="false"><span>Referrals</span></div>
+                            <div class="welcome-gallery-card"><img src="{{ url_for('static', filename='img/pages/wallet-recharge.jpg') }}" alt="" loading="lazy" decoding="async" draggable="false"><span>Wallet information</span></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
     </main>
     <footer class="site-footer welcome-footer">
         <div class="welcome-footer-inner">
@@ -210,9 +403,14 @@
                 </span>
                 <strong>{{ company_profile.legal_name }}</strong>
             </div>
-            <p class="welcome-footer-description">Wallet, rewards and account services with clear information to help you manage your account.</p>
+            <p class="welcome-footer-description">Wallet and task services. Loans and new investment purchases are paused.</p>
             <nav class="welcome-footer-links" aria-label="Footer navigation">
-                <a href="{{ url_for('trust_center') }}">About us</a>
+                <a href="#about">About us</a>
+                <a href="#website-gallery">Website gallery</a>
+                <a href="#fraud-awareness">Fraud awareness</a>
+                <a href="{{ url_for('how_it_works') }}">How it works</a>
+                <a href="#loan-calculator">Loans</a>
+                <a href="{{ url_for('refund_policy') }}">Refund policy</a>
                 <a href="{{ url_for('contact') }}">Contact</a>
                 <a href="{{ url_for('privacy') }}">Privacy</a>
                 <a href="{{ url_for('terms') }}">Terms</a>
@@ -224,6 +422,9 @@
     {% include 'referral_whatsapp_bubble.html' %}
     <script src="{{ url_for('static', filename='js/country-picker.js', v='20261018-dropdown-search') }}"></script>
     {% if turnstile_enabled %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
-    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261031-short-referral-links') }}"></script>
+    <script src="{{ url_for('static', filename='js/site-theme.js', v='20261204-dark-theme') }}"></script>
+    <script src="{{ url_for('static', filename='js/form2-auth.js', v='20261205-plain-homepage-copy') }}"></script>
+    <script src="{{ url_for('static', filename='js/kes-scroll-notes.js', v='20261205-kenyan-notes-visibility') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/image-interaction-guard.js', v='20261205-images-static') }}" defer></script>
 </body>
 </html>

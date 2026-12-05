@@ -18,8 +18,14 @@ DATABASE_URL=<Postgres service's private DATABASE_URL reference>
 RATELIMIT_STORAGE_URI=<Redis service's private REDIS_URL reference>
 ADMIN_EMAILS=importmailandchill@gmail.com
 SUPPORT_EMAIL=<monitored public support mailbox>
+SUPPORT_PHONE=<monitored public support phone>
+COMPANY_LEGAL_NAME=<exact registered legal entity name>
+COMPANY_REGISTRATION_NUMBER=<verifiable business registration number>
+COMPANY_ADDRESS=<verifiable business address>
 AUTO_CREATE_TABLES=true
 ```
+
+Production startup refuses to proceed without the verified legal name, registration number, address, support email, and support phone. Do not use brand copy or placeholders in these fields. Confirm that the public `/how-it-works`, `/terms`, and `/contact` pages accurately reflect the services, refund handling, and contact channels before enabling payment providers.
 
 Generate `SECRET_KEY` and the Cloudflare origin token with a cryptographically secure random generator. Keep the `SECRET_KEY` stable after deployment: it signs member sessions and encrypts stored Control Center authenticator secrets.
 

@@ -23,8 +23,6 @@
         <div class="passport-hero-art" role="img" aria-label="A preview area for SkyView Passport artwork">
             <span class="passport-orbit passport-orbit-one"></span>
             <span class="passport-orbit passport-orbit-two"></span>
-            <span class="passport-spark passport-spark-one">✦</span>
-            <span class="passport-spark passport-spark-two">✦</span>
             <div class="passport-art-card">
                 <span class="passport-art-mark">SV</span>
                 <span>YOUR JOURNEY</span>
@@ -44,7 +42,6 @@
         </div>
         <div class="passport-stats-grid">
             <article class="passport-stat-card">
-                <span class="passport-stat-icon task" aria-hidden="true">✓</span>
                 <span>Tasks completed</span>
                 <strong>{{ passport.completed_tasks }}</strong>
             </article>
@@ -54,7 +51,6 @@
                 <strong>{{ passport.invited_members }}</strong>
             </article>
             <article class="passport-stat-card">
-                <span class="passport-stat-icon community" aria-hidden="true">◎</span>
                 <span>Invited friends with a successful first wallet recharge</span>
                 <strong>{{ passport.qualified_invites }}</strong>
             </article>
@@ -109,12 +105,11 @@
             {% if passport.milestones %}
             <ul class="passport-milestone-list">
                 {% for milestone in passport.milestones %}
-                <li><span aria-hidden="true">✦</span><strong>{{ milestone }}</strong><span class="passport-earned-label">Verified</span></li>
+                <li><strong>{{ milestone }}</strong><span class="passport-earned-label">Verified</span></li>
                 {% endfor %}
             </ul>
             {% else %}
             <div class="passport-empty-state">
-                <span class="passport-empty-star" aria-hidden="true">✧</span>
                 <strong>Every journey starts somewhere.</strong>
                 <p>Complete an approved task or invite a friend to unlock your first milestone.</p>
                 <a href="{{ url_for('packages') }}">Explore tasks</a>

@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">Support desk</p>
             <h2>Get help with wallet activity</h2>
-            <p>Ask about wallet recharges, cashback progress, referral codes, package activation, agent applications, loans, and account access.</p>
+            <p>Ask about wallet transactions, referral codes, package activation, agent applications, paused loan services, and account access.</p>
         </div>
         <div class="support-contact">
             <span>Email</span>
@@ -31,9 +31,9 @@
             <p>Contact support directly, outside this chat, with the provider, amount, payment time, and receipt reference for a missing wallet recharge.</p>
         </article>
         <article>
-            <span>Cashback</span>
-            <strong>Claim review</strong>
-            <p>Confirm claim availability and terms with support. Reaching the displayed wallet target does not guarantee a payout.</p>
+            <span>Credit services</span>
+            <strong>New loan requests paused</strong>
+            <p>Do not recharge money to try to qualify for a loan. Complete pricing and regulatory disclosures are being prepared.</p>
         </article>
         <article>
             <span>Account</span>
@@ -75,7 +75,7 @@
         <div class="chat-window" id="chat-window" aria-live="polite" aria-label="Support conversation">
             <div class="message bot-message">
                 <div class="message-content">
-                    <p>Hi! I can help with wallet recharges, withdrawals, packages and tasks, wallet and cashback, referrals and agents, loans, and account access. Choose a topic above or ask a short website question. Never share passwords, reset links, {% if support_is_kenyan %}M-PESA{% else %}payment{% endif %} PINs, card CVVs, or one-time codes.</p>
+                    <p>Hi! I can help with wallet recharges, withdrawals, packages and tasks, wallet and rewards, referrals and agents, paused loan services, and account access. Choose a topic above or ask a short website question. A wallet recharge does not guarantee cashback or loan approval. Never share passwords, reset links, {% if support_is_kenyan %}M-PESA{% else %}payment{% endif %} PINs, card CVVs, or one-time codes.</p>
                 </div>
             </div>
         </div>
@@ -98,8 +98,8 @@
                 <p>{% if support_is_kenyan %}Send the M-PESA receipt, amount, phone number used, and approximate payment time{% else %}Send the payment provider, amount, payment time, and receipt reference{% endif %} to support.</p>
             </article>
             <article>
-                <strong>How do task rewards and loan eligibility work?</strong>
-                <p>Purchase a regular task pass before viewing and submitting matching tasks. Starter is {{ 2000|money }} for {{ packages['whatsapp-earn'].reward|money }} per approved task/day, Growth is {{ 5000|money }} for {{ packages['authorized-agent'].reward|money }}, and Pro is {{ 7000|money }} for {{ packages['investment-plan'].reward|money }}. Complete and submit a task for review; only one regular task reward is credited per day, with automatic daily credit. All-Inclusive unlocks all regular task packages and WhatsApp tiers and covers the {{ agent_program_fee|money }} Agent Program fee. Task listings last five days. WhatsApp view campaigns pay {{ whatsapp_view_reward|money }} per verified view, subject to campaign funding. Agent applications still need approval. Loan wallet-recharge bands, limits, and review remain unchanged; the Loans page shows your current maximum </p>
+                <strong>How do task rewards work?</strong>
+                <p>Purchase the matching task pass before viewing and submitting listed work. The site team reviews each submission against its instructions; at most one regular task reward can be credited per Nairobi day. New loan applications are paused and are not a reason to recharge.</p>
             </article>
             <article>
                 <strong>How do I update account details?</strong>

@@ -17,7 +17,7 @@ from functools import wraps
 from base64 import b32encode, b32decode, urlsafe_b64encode
 from urllib import error as urllib_error
 from urllib import request as urllib_request
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote_plus, urlencode, urlsplit, urlunsplit
 
 
 from flask import (
@@ -117,6 +117,13 @@ app = Flask(__name__)
 app.config["WITHDRAWAL_TEST_LOOP_ENABLED"] = (
     not is_production and env_bool("WITHDRAWAL_TEST_LOOP_ENABLED", default=False)
 )
+# Keep new loan requests and approvals disabled until verified pricing,
+# repayment/late-fee terms, lender and licensing disclosures, and refund rules
+# are published. The dormant eligibility rules below currently use retained
+# wallet recharges to determine loan limits; reconcile that with the public
+# no-recharge-to-qualify disclosure before changing this gate.
+app.config["LOAN_APPLICATIONS_ENABLED"] = False
+app.config["NEW_INVESTMENTS_ENABLED"] = False
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key")
 if not app.secret_key:
     raise RuntimeError("SECRET_KEY is required")
@@ -180,8 +187,11 @@ if not database_uri:
         os.makedirs(app.instance_path, exist_ok=True)
         database_uri = f"sqlite:///{os.path.join(app.instance_path, 'app-dev.sqlite')}"
     else:
+        encoded_db_user = quote_plus(db_user)
+        encoded_db_password = quote_plus(db_password)
+        encoded_db_name = quote_plus(db_name)
         database_uri = (
-            f"mysql+pymysql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}"
+            f"mysql+pymysql://{encoded_db_user}:{encoded_db_password}@{db_host}:{db_port}/{encoded_db_name}"
         )
 
 if is_production and database_uri.startswith("sqlite:"):
@@ -307,18 +317,39 @@ if app.config["PAYSTACK_SECRET_KEY"]:
     if not app.config["PAYSTACK_SECRET_KEY"].startswith(expected_paystack_prefix):
         raise RuntimeError(f"PAYSTACK_SECRET_KEY must be a {app.config['PAYSTACK_ENV']} secret key.")
 app.config["MPESA_RETRY_DELAY_SECONDS"] = max(0, env_int("MPESA_RETRY_DELAY_SECONDS", default=1))
-app.config["COMPANY_LEGAL_NAME"] = env_first("COMPANY_LEGAL_NAME", default="Sky View Agency")
-app.config["COMPANY_REGISTRATION_NUMBER"] = env_first("COMPANY_REGISTRATION_NUMBER", default="Certified by the County Government")
-app.config["COMPANY_ADDRESS"] = env_first("COMPANY_ADDRESS", default="P.O BOX 10-20200")
-app.config["SUPPORT_EMAIL"] = env_first(
-    "SUPPORT_EMAIL",
-    default="" if is_production else "mymail9115@proton.me",
+company_legal_name_setting = env_first("COMPANY_LEGAL_NAME")
+app.config["COMPANY_LEGAL_NAME"] = company_legal_name_setting or "Sky View Agency"
+app.config["COMPANY_REGISTERED_BUSINESS_NAME"] = env_first(
+    "COMPANY_REGISTERED_BUSINESS_NAME", default="AVEQIC TECHNOLOGIES"
 )
-if is_production and not app.config["SUPPORT_EMAIL"]:
-    raise RuntimeError("Set SUPPORT_EMAIL to the public support mailbox before starting production.")
-app.config["SUPPORT_PHONE"] = env_first("SUPPORT_PHONE", default="Contact Referee for support")
-app.config["SUPPORT_HOURS"] = env_first("SUPPORT_HOURS", default="Monday to Friday, 9:00 AM - 5:00 PM")
-app.config["POLICY_LAST_UPDATED"] = env_first("POLICY_LAST_UPDATED", default="July 8, 2026")
+app.config["COMPANY_REGISTRATION_NUMBER"] = env_first(
+    "COMPANY_REGISTRATION_NUMBER", default="BN-2OS9JB3W"
+)
+app.config["COMPANY_ADDRESS"] = env_first("COMPANY_ADDRESS", default="")
+app.config["SUPPORT_EMAIL"] = env_first(
+    "SUPPORT_EMAIL", default="importmailandchill@gmail.com"
+)
+app.config["SUPPORT_PHONE"] = env_first("SUPPORT_PHONE", default="+254182880411")
+app.config["SUPPORT_HOURS"] = env_first(
+    "SUPPORT_HOURS",
+    default="24/7 support",
+)
+if is_production:
+    missing_business_profile = [
+        name for name, value in (
+            ("COMPANY_LEGAL_NAME", company_legal_name_setting),
+            ("COMPANY_REGISTRATION_NUMBER", app.config["COMPANY_REGISTRATION_NUMBER"]),
+            ("COMPANY_ADDRESS", app.config["COMPANY_ADDRESS"]),
+            ("SUPPORT_EMAIL", app.config["SUPPORT_EMAIL"]),
+            ("SUPPORT_PHONE", app.config["SUPPORT_PHONE"]),
+        ) if not value
+    ]
+    if missing_business_profile:
+        raise RuntimeError(
+            "Set the verified public business profile before production startup: "
+            + ", ".join(missing_business_profile)
+        )
+app.config["POLICY_LAST_UPDATED"] = env_first("POLICY_LAST_UPDATED", default="December 4, 2026")
 app.config["ADMIN_EMAILS"] = env_first("ADMIN_EMAILS", default="")
 app.config["TURNSTILE_SITE_KEY"] = env_first("TURNSTILE_SITE_KEY", default="")
 app.config["TURNSTILE_SECRET_KEY"] = env_first("TURNSTILE_SECRET_KEY", default="")
@@ -1061,8 +1092,10 @@ def inject_company_profile():
         ),
         "csrf_token": get_csrf_token(),
         "canonical_base_url": base_url,
+        "local_development": local_development,
         "company_profile": {
             "legal_name": app.config["COMPANY_LEGAL_NAME"],
+            "registered_business_name": app.config["COMPANY_REGISTERED_BUSINESS_NAME"],
             "registration_number": app.config["COMPANY_REGISTRATION_NUMBER"],
             "address": app.config["COMPANY_ADDRESS"],
             "support_email": app.config["SUPPORT_EMAIL"],
@@ -3048,7 +3081,7 @@ def robots_txt():
 
 @app.route("/sitemap.xml")
 def sitemap_xml():
-    public_endpoints = ("form2", "trust_center", "terms", "privacy", "contact")
+    public_endpoints = ("form2", "how_it_works", "trust_center", "terms", "privacy", "contact")
     urls = [f"{base_url}{url_for(endpoint)}" for endpoint in public_endpoints]
     xml_lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -3449,6 +3482,32 @@ def trust_center():
     return render_template("public_info.html", page="trust")
 
 
+@app.route("/how-it-works")
+def how_it_works():
+    return render_template(
+        "public_info.html",
+        page="how-it-works",
+        regular_packages=PACKAGE_OPTIONS,
+        whatsapp_packages=WHATSAPP_EARN_PACKAGES,
+        all_inclusive_package=ALL_INCLUSIVE_PACKAGE,
+        investment_packages=INVESTMENT_PACKAGES,
+        investment_terms=INVESTMENT_TERMS,
+        agent_program_fee=AGENT_PROGRAM_FEE,
+        loan_deposit_bands=LOAN_DEPOSIT_BANDS,
+        loan_applications_enabled=app.config["LOAN_APPLICATIONS_ENABLED"],
+        new_investments_enabled=app.config["NEW_INVESTMENTS_ENABLED"],
+        minimum_wallet_deposit=MINIMUM_WALLET_DEPOSIT,
+        whatsapp_view_reward=WHATSAPP_VIEW_REWARD,
+        withdrawal_packages=WITHDRAWAL_PACKAGES,
+        local_development=local_development,
+    )
+
+
+@app.route("/refund-policy")
+def refund_policy():
+    return render_template("public_info.html", page="refund-policy")
+
+
 @app.route("/terms")
 def terms():
     return render_template("public_info.html", page="terms")
@@ -3482,10 +3541,7 @@ def validate_referral_code():
 
 
 # ----------------- DASHBOARD -----------------
-CLAIMABLE_CASHBACK = 5500
-DEPOSIT_REQUIREMENT_RATE = 0.40
 MINIMUM_WALLET_DEPOSIT = 500
-TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET = 2200
 TASK_OFFER_AVAILABLE_DAYS = 5
 WHATSAPP_VIEW_REWARD = 100
 LOAN_DEPOSIT_BANDS = (
@@ -3575,18 +3631,9 @@ def wallet_summary_for_user(user_id):
             TaskSubmission.reward_credited_at.isnot(None),
         )
     )
-    task_entitlement_exists = db.exists().where(
-        db.and_(
-            PackagePurchase.user_id == TaskSubmission.user_id,
-            db.or_(
-                PackagePurchase.package_key == TaskOffer.package_key,
-                PackagePurchase.package_key == ALL_INCLUSIVE_PACKAGE_KEY,
-            ),
-        )
-    )
-    task_credit_total = task_credit_query.filter(task_entitlement_exists).scalar()
-    locked_task_credit_total = task_credit_query.filter(~task_entitlement_exists).scalar()
-    all_task_credit_total = int(task_credit_total or 0) + int(locked_task_credit_total or 0)
+    task_credit_total = int(task_credit_query.scalar() or 0)
+    locked_task_credit_total = 0
+    all_task_credit_total = task_credit_total
     package_spend_total = (
         db.session.query(db.func.coalesce(db.func.sum(PackagePurchase.amount), 0))
         .filter_by(user_id=user_id)
@@ -3627,13 +3674,7 @@ def wallet_summary_for_user(user_id):
         - int(reserved_withdrawal_total),
         0,
     )
-    deposit_required = int(CLAIMABLE_CASHBACK * DEPOSIT_REQUIREMENT_RATE)
-    amount_needed = max(deposit_required - int(paid_total), 0)
-    progress = 100 if deposit_required == 0 else min(100, int((int(paid_total) / deposit_required) * 100))
-
     return {
-        "cashback": CLAIMABLE_CASHBACK,
-        "deposit_required": deposit_required,
         "deposit_balance": int(paid_total),
         "loan_credits": int(awarded_loan_total),
         "referral_credits": int(referral_credit_total),
@@ -3651,9 +3692,6 @@ def wallet_summary_for_user(user_id):
         "pass_purchase_balance": int(available_balance),
         "withdrawn_total": int(withdrawn_total),
         "withdrawal_reserved": int(reserved_withdrawal_total),
-        "amount_needed": amount_needed,
-        "progress": progress,
-        "claim_ready": amount_needed == 0,
     }
 
 
@@ -3741,30 +3779,6 @@ def dashboard():
         })
     dashboard_activity.sort(key=lambda activity: activity["created_at"] or datetime.min, reverse=True)
 
-    sample_dashboard_activity = [
-        {"kind": "Withdrawal", "phone": "071 **** 248", "email": "j***@gmail.com", "amount": WITHDRAWAL_PACKAGES[0], "status": "pending", "status_label": "Pending", "time_label": "Just now"},
-        {"kind": "Withdrawal", "phone": "072 **** 631", "email": "a***@outlook.com", "amount": WITHDRAWAL_PACKAGES[1], "status": "paid", "status_label": "Withdrawn successfully", "time_label": "2 min ago"},
-        {"kind": "Withdrawal", "phone": "074 **** 905", "email": "m***@gmail.com", "amount": WITHDRAWAL_PACKAGES[2], "status": "paid", "status_label": "Withdrawn successfully", "time_label": "4 min ago"},
-        {"kind": "Withdrawal", "phone": "075 **** 117", "email": "s***@yahoo.com", "amount": WITHDRAWAL_PACKAGES[3], "status": "processing", "status_label": "Processing", "time_label": "6 min ago"},
-        {"kind": "Withdrawal", "phone": "079 **** 482", "email": "k***@gmail.com", "amount": WITHDRAWAL_PACKAGES[4], "status": "pending", "status_label": "Pending", "time_label": "8 min ago"},
-        {"kind": "Deposit", "phone": "071 **** 316", "email": "j***@gmail.com", "amount": 500, "status": "paid", "status_label": "Deposit confirmed", "time_label": "1 min ago"},
-        {"kind": "Deposit", "phone": "072 **** 804", "email": "a***@outlook.com", "amount": 1000, "status": "paid", "status_label": "Deposit confirmed", "time_label": "3 min ago"},
-        {"kind": "Deposit", "phone": "074 **** 029", "email": "m***@gmail.com", "amount": 2200, "status": "paid", "status_label": "Deposit confirmed", "time_label": "5 min ago"},
-        {"kind": "Deposit", "phone": "075 **** 671", "email": "s***@yahoo.com", "amount": 5000, "status": "pending", "status_label": "Deposit pending", "time_label": "7 min ago"},
-        {"kind": "Deposit", "phone": "079 **** 435", "email": "k***@gmail.com", "amount": 2000, "status": "paid", "status_label": "Deposit confirmed", "time_label": "9 min ago"},
-    ]
-    sample_rng = secrets.SystemRandom()
-    sample_rng.shuffle(sample_dashboard_activity)
-    for sample_activity in sample_dashboard_activity:
-        sample_entry = {
-            **sample_activity,
-            "is_sample": True,
-            "created_at": None,
-            "payout_amount": None,
-            "payout_currency": "KES",
-        }
-        dashboard_activity.insert(sample_rng.randrange(len(dashboard_activity) + 1), sample_entry)
-
     package_catalog = {
         **PACKAGE_OPTIONS,
         **WHATSAPP_EARN_PACKAGES,
@@ -3830,71 +3844,6 @@ def dashboard():
     )
 
 
-def investment_task_package_access_for_user(user_id):
-    qualifying_package_keys = [*PACKAGE_OPTIONS, ALL_INCLUSIVE_PACKAGE_KEY]
-    return PackagePurchase.query.filter(
-        PackagePurchase.user_id == user_id,
-        PackagePurchase.package_key.in_(qualifying_package_keys),
-    ).first() is not None
-
-
-def investment_agent_program_access_for_user(user_id):
-    user = db.session.get(User, user_id)
-    return user_has_role(user, "agent")
-
-
-def investment_withdrawable_balance_for_user(user_id):
-    """Return the unspent matured-investment amount available for cash withdrawal."""
-    if (
-        not investment_task_package_access_for_user(user_id)
-        or not investment_agent_program_access_for_user(user_id)
-    ):
-        return 0
-
-    events = []
-    released_investments = Investment.query.filter(
-        Investment.user_id == user_id,
-        Investment.status == "paid",
-        Investment.withdrawn_at.isnot(None),
-    ).with_entities(Investment.withdrawn_at, Investment.maturity_amount).all()
-    if not released_investments:
-        return 0
-    for released_at, amount in released_investments:
-        events.append((released_at, 0, int(amount)))
-
-    package_spends = PackagePurchase.query.filter_by(user_id=user_id).with_entities(
-        PackagePurchase.created_at,
-        PackagePurchase.amount,
-    ).all()
-    for spent_at, amount in package_spends:
-        events.append((spent_at, 1, int(amount)))
-
-    cash_withdrawals = WithdrawalRequest.query.filter(
-        WithdrawalRequest.user_id == user_id,
-        WithdrawalRequest.status.in_(("pending", "processing", "paid")),
-    ).with_entities(WithdrawalRequest.created_at, WithdrawalRequest.amount).all()
-    for spent_at, amount in cash_withdrawals:
-        events.append((spent_at, 1, int(amount)))
-
-    events.sort(key=lambda event: (event[0] or datetime.min, event[1]))
-    investment_funds = 0
-    for _event_at, event_type, amount in events:
-        if event_type == 0:
-            investment_funds += amount
-        else:
-            investment_funds = max(investment_funds - amount, 0)
-
-    return min(investment_funds, wallet_summary_for_user(user_id)["available_balance"])
-
-
-def investment_amount_can_skip_task_recharge_gate(user_id, amount):
-    try:
-        amount = int(amount)
-    except (TypeError, ValueError):
-        return False
-    return amount > 0 and amount <= investment_withdrawable_balance_for_user(user_id)
-
-
 def investment_claim_resume_redirect(user_id):
     investment_id = session.get("investment_withdrawal_resume_id")
     if not investment_id:
@@ -3913,20 +3862,9 @@ def investment_claim_resume_redirect(user_id):
         session.pop("investment_withdrawal_resume_id", None)
         return None
     if investment.matures_at <= utc_now_naive():
-        if not investment_task_package_access_for_user(user_id):
-            return redirect(url_for(
-                "packages",
-                investment_withdrawal=investment.id,
-                _anchor="task-center",
-            ))
-        if not investment_agent_program_access_for_user(user_id):
-            return redirect(url_for(
-                "agent_program",
-                investment_withdrawal=investment.id,
-            ))
         session.pop("investment_withdrawal_resume_id", None)
         flash(
-            "Your task package and Agent Program are active. The matured investment is ready for release from Investments.",
+            "Your investment has matured and is ready for release from Investments. No additional task package or Agent purchase is required.",
             "success",
         )
         return redirect(url_for("investments", claim_investment=investment.id))
@@ -4026,6 +3964,13 @@ def investments():
             abort(404)
 
         if action == "buy_investment":
+            if not app.config["NEW_INVESTMENTS_ENABLED"]:
+                flash(
+                    "New investment purchases are paused while the return source, risks, and release conditions are documented. "
+                    "Existing investment records remain available for servicing.",
+                    "warning",
+                )
+                return redirect(url_for("investments"))
             package_key = request.form.get("package", "").strip()
             term_key = request.form.get("term", "").strip()
             package = INVESTMENT_PACKAGES.get(package_key)
@@ -4117,28 +4062,6 @@ def investments():
             test_loop_redirect = start_withdrawal_test_loop(investment)
             if test_loop_redirect:
                 return test_loop_redirect
-            if not investment_task_package_access_for_user(locked_user.id):
-                session["investment_withdrawal_resume_id"] = investment.id
-                flash(
-                    "Your investment has matured. First buy a regular task package or All-Inclusive, then activate the Agent Program to unlock release to your wallet.",
-                    "warning",
-                )
-                return redirect(url_for(
-                    "packages",
-                    investment_withdrawal=investment.id,
-                    _anchor="task-center",
-                ))
-            if not investment_agent_program_access_for_user(locked_user.id):
-                session["investment_withdrawal_resume_id"] = investment.id
-                flash(
-                    "Your task package is already purchased. Activate the Agent Program and receive approval before releasing this matured investment.",
-                    "warning",
-                )
-                return redirect(url_for(
-                    "agent_program",
-                    investment_withdrawal=investment.id,
-                ))
-
             investment.status = "paid"
             investment.withdrawn_at = utc_now_naive()
             db.session.commit()
@@ -4161,14 +4084,20 @@ def investments():
     requested_package_key = request.args.get("resume_package", "").strip()
     requested_term_key = request.args.get("term", "").strip()
     if (
-        requested_package_key in INVESTMENT_PACKAGES
+        app.config["NEW_INVESTMENTS_ENABLED"]
+        and requested_package_key in INVESTMENT_PACKAGES
         and requested_term_key in INVESTMENT_TERMS
     ):
         session["investment_purchase_resume"] = {
             "package_key": requested_package_key,
             "term_key": requested_term_key,
         }
-    investment_purchase_resume = session.get("investment_purchase_resume")
+    investment_purchase_resume = (
+        session.get("investment_purchase_resume")
+        if app.config["NEW_INVESTMENTS_ENABLED"] else None
+    )
+    if not app.config["NEW_INVESTMENTS_ENABLED"]:
+        session.pop("investment_purchase_resume", None)
     if not isinstance(investment_purchase_resume, dict) or (
         investment_purchase_resume.get("package_key") not in INVESTMENT_PACKAGES
         or investment_purchase_resume.get("term_key") not in INVESTMENT_TERMS
@@ -4227,8 +4156,6 @@ def investments():
         ),
         Decimal("0.00"),
     )
-    has_task_package_access = investment_task_package_access_for_user(current_user.id)
-    has_agent_program_access = investment_agent_program_access_for_user(current_user.id)
     claim_dialog_investment = None
     requested_claim_id = request.args.get("claim_investment", type=int)
     if requested_claim_id:
@@ -4241,33 +4168,17 @@ def investments():
             test_loop_redirect = start_withdrawal_test_loop(requested_claim)
             if test_loop_redirect:
                 return test_loop_redirect
-            if not has_task_package_access:
-                session["investment_withdrawal_resume_id"] = requested_claim.id
-                flash("Buy a task package first, then activate the Agent Program before releasing your matured investment.", "warning")
-                return redirect(url_for(
-                    "packages",
-                    investment_withdrawal=requested_claim.id,
-                    _anchor="task-center",
-                ))
-            if not has_agent_program_access:
-                session["investment_withdrawal_resume_id"] = requested_claim.id
-                flash("Your task package is active. Activate the Agent Program and receive approval before releasing your matured investment.", "warning")
-                return redirect(url_for(
-                    "agent_program",
-                    investment_withdrawal=requested_claim.id,
-                ))
-            if has_task_package_access and has_agent_program_access:
-                claim_dialog_investment = requested_claim
+            claim_dialog_investment = requested_claim
 
     return render_template(
         "investments.html",
         investment_packages=investment_packages,
+        new_investments_enabled=app.config["NEW_INVESTMENTS_ENABLED"],
         investment_rows=investment_rows,
         investment_now=now,
         wallet=wallet_summary_for_user(current_user.id),
+        progression=package_progression_state_for_user(current_user.id),
         current_investment_value=current_investment_value,
-        has_task_package_access=has_task_package_access,
-        has_agent_program_access=has_agent_program_access,
         investment_purchase_resume=investment_purchase_resume,
         claim_dialog_investment=claim_dialog_investment,
     )
@@ -4288,7 +4199,8 @@ def deposit():
     requested_investment_package = request.args.get("resume_investment_package", "").strip()
     requested_investment_term = request.args.get("resume_investment_term", "").strip()
     if (
-        requested_investment_package in INVESTMENT_PACKAGES
+        app.config["NEW_INVESTMENTS_ENABLED"]
+        and requested_investment_package in INVESTMENT_PACKAGES
         and requested_investment_term in INVESTMENT_TERMS
     ):
         session.pop("all_inclusive_purchase_resume", None)
@@ -4298,6 +4210,8 @@ def deposit():
             "package_key": requested_investment_package,
             "term_key": requested_investment_term,
         }
+    elif not app.config["NEW_INVESTMENTS_ENABLED"]:
+        session.pop("investment_purchase_resume", None)
     if request.args.get("resume_all_inclusive") == "1":
         session.pop("investment_purchase_resume", None)
         session.pop("whatsapp_purchase_resume_package", None)
@@ -4323,7 +4237,12 @@ def deposit():
     if resume_task_package_key not in PACKAGE_OPTIONS:
         session.pop("task_purchase_resume_package", None)
         resume_task_package_key = None
-    investment_purchase_resume = session.get("investment_purchase_resume")
+    investment_purchase_resume = (
+        session.get("investment_purchase_resume")
+        if app.config["NEW_INVESTMENTS_ENABLED"] else None
+    )
+    if not app.config["NEW_INVESTMENTS_ENABLED"]:
+        session.pop("investment_purchase_resume", None)
     if not isinstance(investment_purchase_resume, dict) or (
         investment_purchase_resume.get("package_key") not in INVESTMENT_PACKAGES
         or investment_purchase_resume.get("term_key") not in INVESTMENT_TERMS
@@ -4353,10 +4272,7 @@ def deposit():
     confirmed_packages = PackagePurchase.query.filter_by(user_id=current_user.id).order_by(
         PackagePurchase.created_at.desc(), PackagePurchase.id.desc()
     ).all()
-    suggested_deposit_amount = max(
-        MINIMUM_WALLET_DEPOSIT,
-        wallet["amount_needed"] if wallet["amount_needed"] > 0 else MINIMUM_WALLET_DEPOSIT,
-    )
+    suggested_deposit_amount = MINIMUM_WALLET_DEPOSIT
     resume_all_inclusive = bool(session.get("all_inclusive_purchase_resume"))
     resume_task_package = (
         PACKAGE_OPTIONS.get(resume_task_package_key)
@@ -4461,7 +4377,12 @@ def payment_success(payment_id):
     if resume_task_package_key not in PACKAGE_OPTIONS:
         resume_task_package_key = None
     resume_all_inclusive = bool(session.get("all_inclusive_purchase_resume"))
-    investment_purchase_resume = session.get("investment_purchase_resume")
+    investment_purchase_resume = (
+        session.get("investment_purchase_resume")
+        if app.config["NEW_INVESTMENTS_ENABLED"] else None
+    )
+    if not app.config["NEW_INVESTMENTS_ENABLED"]:
+        session.pop("investment_purchase_resume", None)
     if not isinstance(investment_purchase_resume, dict) or (
         investment_purchase_resume.get("package_key") not in INVESTMENT_PACKAGES
         or investment_purchase_resume.get("term_key") not in INVESTMENT_TERMS
@@ -6042,7 +5963,7 @@ SUPPORT_CHAT_MENU = (
     {"key": "deposits", "label": "Wallet recharges"},
     {"key": "withdrawals", "label": "Withdrawals"},
     {"key": "packages", "label": "Packages & tasks"},
-    {"key": "wallet", "label": "Wallet & cashback"},
+    {"key": "wallet", "label": "Wallet & rewards"},
     {"key": "referrals", "label": "Referrals & agents"},
     {"key": "loans", "label": "Loans"},
     {"key": "account", "label": "Login & account"},
@@ -6059,22 +5980,21 @@ SUPPORT_GUIDED_RESPONSES = {
     ),
     "withdrawals": (
         "Open Withdrawals and choose one of the listed amounts. Kenyan accounts use an M-PESA phone number; accounts outside Kenya use the email linked to a PayPal account.\n"
-        f"Purchase the matching task pass or All-Inclusive before submitting regular tasks."
+        "Credited task and campaign earnings can be requested under the standard wallet withdrawal rules; no extra recharge or Agent fee is required."
     ),
     "packages": (
         "Open Packages & Tasks and purchase a regular task pass before viewing or submitting matching tasks. All-Inclusive unlocks all regular task passes and WhatsApp tiers and covers the Agent Program fee.\n"
-        f"The regular task pass rates are KES 2,000 for Starter (KES 100), KES 5,000 for Growth (KES 250), and KES 7,000 for Pro (KES 350). Complete a listed task and wait for approval; at most one regular task reward is credited per day, with automatic daily credit. WhatsApp campaigns are on the separate WhatsApp Earn page, pay KES {WHATSAPP_VIEW_REWARD} per verified view within campaign budget, and require approved Agent access before withdrawal."
+        f"The regular task pass rates are KES 2,000 for Starter (KES 100), KES 5,000 for Growth (KES 250), and KES 7,000 for Pro (KES 350). Complete a listed task and wait for approval; at most one regular task reward is credited per day. WhatsApp campaigns are on the separate WhatsApp Earn page and pay KES {WHATSAPP_VIEW_REWARD} per verified view within campaign budget. Credited task earnings can be requested under the standard wallet withdrawal rules; no extra recharge or Agent fee is required to release them."
     ),
     "wallet": (
-        "Open Dashboard to see your recent withdrawal activity and account updates. Use Grow Wallet to make a recharge when you choose."
+        "Open Dashboard to see wallet activity. Recharges are general wallet credits; no cashback or loan is promised in exchange for a recharge. Use Grow Wallet only when you choose to make a wallet transaction."
     ),
     "referrals": (
         "The Agent Program is reviewed by an administrator. Only approved agents can create and share referral codes. Referral rewards are credited after an invited member makes their first successful wallet recharge.\n"
         "Open Agent Program to check your application, and Referral Rewards if you already have agent access."
     ),
     "loans": (
-        "Open Loans to see your current request cap. The KES wallet recharge bands are: KES 7,000 supports requests up to KES 15,500; KES 10,000 supports up to KES 20,000; and KES 15,000 or more supports up to KES 30,000. USD accounts see converted amounts using the configured exchange rate.\n"
-        "Repayment is due within 2 months for the KES 7,000 band, 3 months for the KES 10,000 band, or 5 months for the KES 15,000+ band, starting when the loan credit is issued. Late repayment may lead to a review and restrictions on company services or future financial options; another loan request is blocked while a credited loan is overdue. Only successful wallet recharges, limited by your available wallet balance, count toward a band. Other wallet credits do not count. Your application status and any review note appear on the Loans page."
+        "New loan applications are paused while complete cost, repayment, late-payment, and regulatory disclosures are prepared. Do not recharge to qualify for a loan; a recharge does not guarantee approval. Existing loans and repayments remain available in the Loans page. Contact support for help with an existing account record."
     ),
     "account": (
         "Use the login page’s Forgot password link to request a reset email. Check your inbox and spam folder. Use Account Settings to manage the profile options available to you.\n"
@@ -6085,7 +6005,7 @@ SUPPORT_GUIDED_RESPONSES = {
         "Never send a password, M-PESA PIN, card CVV, or one-time code."
     ),
     "menu": (
-        "I can help with Sky View Agency website topics. Choose a topic from the menu above: wallet recharges, withdrawals, packages and tasks, wallet and cashback, referrals and agents, loans, login and account, or contact support."
+        "I can help with Sky View Agency website topics. Choose a topic from the menu above: wallet recharges, withdrawals, packages and tasks, wallet and rewards, referrals and agents, loans, login and account, or contact support."
     ),
     "sensitive": (
         "For your security, I did not send that message to Gemini because it appears to contain private contact, payment, or account information. Please remove those details and ask again. For payment-specific help, contact support directly."
@@ -6107,9 +6027,9 @@ SUPPORT_FOLLOW_UP_TOPICS = {
     "deposits": ("wallet", "withdrawals", "contact"),
     "withdrawals": ("deposits", "wallet", "contact"),
     "packages": ("wallet", "referrals", "contact"),
-    "wallet": ("deposits", "loans", "contact"),
+    "wallet": ("deposits", "withdrawals", "contact"),
     "referrals": ("packages", "wallet", "contact"),
-    "loans": ("wallet", "deposits", "contact"),
+    "loans": ("contact", "account"),
     "account": ("contact", "deposits"),
     "contact": ("deposits", "account"),
 }
@@ -6126,28 +6046,19 @@ def support_follow_up_replies(topic):
 
 def support_guided_responses_for_country(country_code):
     responses = dict(SUPPORT_GUIDED_RESPONSES)
-    if country_code != "KE" and currency_kes_per_usd() is None:
+    if not app.config["LOAN_APPLICATIONS_ENABLED"]:
         responses["loans"] = (
-            "Open Loans to see your wallet recharge band and maximum request in USD. The USD conversion is "
-            "currently unavailable, so loan amounts cannot be displayed until the exchange rate is restored. "
-            "Repayment is due within 2 months for the KES 7,000 band, 3 months for the KES 10,000 band, or 5 months for the KES 15,000+ band, starting when the loan credit is issued. Late repayment may lead to a review and restrictions on company services or future financial options; another loan request is blocked while a credited loan is overdue. Only successful wallet recharges, limited by your available wallet balance, count toward a band."
+            "New loan applications are currently paused while complete cost, repayment, late-fee, and regulatory disclosures are prepared. "
+            "Do not recharge to try to qualify for a new loan. The application form does not charge a fee; existing loan records and repayments remain available on the Loans page."
         )
     else:
         responses["loans"] = (
-            "Open Loans to see your current request cap. Wallet recharge balances of "
-            f"{format_loan_deposit_threshold(7000)} to below {format_loan_deposit_threshold(10000)} "
-            f"support requests up to {format_loan_limit(15500)}; from "
-            f"{format_loan_deposit_threshold(10000)} to below {format_loan_deposit_threshold(15000)} "
-            f"supports up to {format_loan_limit(20000)}; and from "
-            f"{format_loan_deposit_threshold(15000)} or more supports up to {format_loan_limit(30000)}. "
-            "Repayment is due within 2 months for the KES 7,000 band, 3 months for the KES 10,000 band, or 5 months for the KES 15,000+ band, starting when the loan credit is issued. Late repayment may lead to a review and restrictions on company services or future financial options; another loan request is blocked while a credited loan is overdue. "
-            "Only successful wallet recharges, limited by your available wallet balance, count toward a band. "
-            "Other wallet credits do not count. Your status and review note appear on the Loans page."
+            "See the Loans page for the terms displayed for your account before applying. Do not recharge to qualify for a loan. Contact support if a material cost, repayment, fee, or licensing detail is missing."
         )
     if country_code != "KE":
         responses["withdrawals"] = (
             "Open Withdrawals and choose one of the listed amounts. Enter the email linked to your PayPal account. "
-            f"Purchase a matching task pass or All-Inclusive before submitting regular tasks. Before withdrawing task earnings, make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after package purchase; installments are allowed and only confirmed recharges count. WhatsApp status campaigns pay KES {WHATSAPP_VIEW_REWARD:,} per manually verified view, subject to funded budget, and require approved Agent access before withdrawal. All-Inclusive covers the Agent Program fee; otherwise members outside Kenya may request a manual fee waiver. "
+            "Credited task and campaign earnings can be requested under the standard wallet withdrawal rules; no extra recharge or Agent fee is required. "
             "An administrator reviews each request and pending funds are reserved."
         )
         responses["contact"] = responses["contact"].replace("M-PESA PIN", "payment PIN")
@@ -6156,11 +6067,9 @@ def support_guided_responses_for_country(country_code):
 SUPPORT_GEMINI_SYSTEM_INSTRUCTION = """
 You are the Sky View Agency website support assistant. Answer only questions about using this website and its services. You cannot access a member’s account, transactions, application status, or payment provider records. Never claim that you checked a user’s account or a specific payment, loan, task, referral, or withdrawal status.
 
-Website facts: members use Grow Wallet to make optional wallet recharges through a payment method shown for their country; wallets are credited after provider confirmation. The current dashboard target is a progress indicator and does not guarantee a cashback payout; direct members to Contact Support to confirm any claim process. Loan request limits use successful wallet recharges, capped by the available wallet balance: KES 7,000 supports up to KES 15,500; KES 10,000 supports up to KES 20,000; and KES 15,000 or more supports up to KES 30,000. Other wallet credits do not count toward the qualifying balance. When answering loan questions, direct members to the Loans page for the maximum displayed in their account currency; do not invent or calculate a USD equivalent. Loan requests are reviewed in the Control Center and their status appears on the Loans page. All-Inclusive costs KES 20,000 and unlocks all three regular task passes and all WhatsApp tiers, and covers the Agent Program fee. It does not change loan eligibility bands, limits, or review. Withdrawal instructions depend on the member’s country and the options shown on the Withdrawals page; an administrator reviews requests and pending funds are reserved. Task listings are available for five days from publication or reactivation. Members must purchase the matching regular task pass or All-Inclusive before viewing and submitting regular tasks. Current regular pass fees and daily rewards are Starter KES 2,000/KES 100, Growth KES 5,000/KES 250, and Pro KES 7,000/KES 350. A member must complete and submit listed work for manual review; at most one regular task reward is credited for each Nairobi day, and there is no automatic daily credit. WhatsApp campaigns appear on the separate WhatsApp Earn page and require a WhatsApp tier or All-Inclusive purchase. WhatsApp status campaigns pay KES 100 per manually verified view, subject to campaign funding and tier cadence limits. Withdrawing approved WhatsApp campaign earnings requires approved Agent access. Before withdrawing regular task earnings, successful wallet recharges totaling KES 2,200 are required after package purchase; members may recharge in installments, only confirmed recharges count, and recharges made before purchase do not count. All-Inclusive covers the Agent Program fee, but the member still applies and requires admin approval. Without All-Inclusive, members outside Kenya may request a manual fee waiver; waiver approval only advances the Agent application and does not grant Agent access. Other task earnings do not require Agent access or referrals. Task pass prices and all withdrawal requirements must be shown before members pay. Only approved agents can share referral codes; referral rewards require the invited member’s first successful wallet recharge. Password reset starts from the login page; profile options are in Account Settings.
+Current service status: new loan applications and new investment purchases are paused. Never tell members to recharge to earn cashback or qualify for a loan. A wallet recharge is not a loan deposit, security payment, or guarantee of approval. Explain the pause and direct members to Loans for servicing existing records. Do not invent loan rates, repayment terms, licensing, company credentials, support contacts, or refund guarantees.
 
-Loan repayment terms: the KES 7,000 qualifying recharge band has a 2-month term, the KES 10,000 band has a 3-month term, and the KES 15,000-or-more band has a 5-month term. The deadline starts when the approved loan credit is issued. Late repayment may lead to an account review and restrictions on company services or future financial options. A new loan application is blocked while a credited loan is overdue. Existing requests made before these terms were introduced have no retroactive deadline.
-
-For investment withdrawals, explain that maturity alone does not release the funds: the member must first purchase a regular task pass or All-Inclusive, then complete the Agent Program fee/application requirements and receive admin approval. All-Inclusive covers the Agent Program fee but does not replace the application or approval.
+Website facts: optional wallet recharges use a payment method shown for the member’s country and are credited after provider confirmation. A recharge alone does not guarantee cashback or any other benefit. Task passes and WhatsApp tiers have separate prices and access rules shown on the website; completing a task or campaign and receiving approval are not guaranteed. Credited task and campaign earnings may be requested under standard wallet withdrawal rules, without extra recharge or Agent fee. Withdrawal options depend on country; an administrator reviews requests and pending funds are reserved. Existing matured investment balances can be released to the wallet without purchasing a task package or Agent access. Only approved agents can share referral codes. Password reset starts from the login page; profile options are in Account Settings. For a payment problem, direct the member to Contact with the provider reference, amount, and approximate time; never request passwords, PINs, CVVs, or one-time codes.
 
 Keep answers brief and practical, with numbered steps when useful. If the question is unrelated or asks for private account/payment status, explain the limitation and direct the user to the menu or Contact details. Never request or repeat passwords, reset links, authenticator codes, one-time codes, M-PESA PINs, card numbers, or CVVs. Do not claim to have verified an application or promise a specific processing time.
 """.strip()
@@ -6301,7 +6210,6 @@ def grok_models():
         agent_program_fee=AGENT_PROGRAM_FEE,
         referral_reward_amount=REFERRAL_REWARD_AMOUNT,
         minimum_wallet_deposit=MINIMUM_WALLET_DEPOSIT,
-        task_withdrawal_wallet_activation_target=TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
         whatsapp_view_reward=WHATSAPP_VIEW_REWARD,
     )
 
@@ -6330,7 +6238,7 @@ INVESTMENT_PACKAGES = {
 INVESTMENT_TERMS = {
     "one-week": {"name": "1 week", "days": 7, "return_bps": 2500, "return_label": "25% profit"},
     "two-weeks": {"name": "2 weeks", "days": 14, "return_bps": 4500, "return_label": "45% profit"},
-    "one-month": {"name": "1 month", "days": 30, "return_bps": 5000, "return_label": "50% cashback"},
+    "one-month": {"name": "1 month", "days": 30, "return_bps": 5000, "return_label": "50% stated return"},
 }
 
 WHATSAPP_EARN_PACKAGES = {
@@ -6440,191 +6348,6 @@ def daily_voucher_state_for_user(user_id):
         "message": message,
         "redeemed_on": today,
     }
-
-
-def task_withdrawal_gate_for_user(user_id):
-    """Gate task withdrawals only when approved task earnings are involved."""
-    user = db.session.get(User, user_id)
-    package_key = user.selected_task_package_key if user else None
-    approved_tasks_query = TaskSubmission.query.join(
-        TaskOffer, TaskOffer.id == TaskSubmission.task_id
-    ).filter(
-        TaskSubmission.user_id == user_id,
-        TaskSubmission.reward_credited_at.isnot(None),
-    )
-    if package_key:
-        approved_tasks_query = approved_tasks_query.filter(TaskOffer.package_key == package_key)
-    approved_task = approved_tasks_query.order_by(
-        TaskSubmission.reward_credited_at.asc(), TaskSubmission.id.asc()
-    ).first()
-    if not approved_task:
-        approved_task = (
-            TaskSubmission.query.join(TaskOffer, TaskOffer.id == TaskSubmission.task_id)
-            .filter(
-                TaskSubmission.user_id == user_id,
-                TaskSubmission.reward_credited_at.isnot(None),
-            )
-            .order_by(TaskSubmission.reward_credited_at.asc(), TaskSubmission.id.asc())
-            .first()
-        )
-    if approved_task and (not package_key or approved_task.task.package_key != package_key):
-        package_key = approved_task.task.package_key
-    package = (
-        PACKAGE_OPTIONS.get(package_key)
-        or WHATSAPP_EARN_PACKAGES.get(package_key)
-    )
-    if not approved_task or not package_key or not package:
-        return {"required": False, "state": None, "package_key": package_key, "package": package}
-
-    purchases = package_purchases_for_user(user_id)
-    all_inclusive_purchase = all_inclusive_purchase_for_user(user_id, purchases)
-    if all_inclusive_purchase:
-        package_key = ALL_INCLUSIVE_PACKAGE_KEY
-        package = ALL_INCLUSIVE_PACKAGE
-        purchase = all_inclusive_purchase
-    else:
-        purchase = next(
-            (
-                item for item in purchases
-                if item.package_key == package_key
-            ),
-            None,
-        )
-    if not purchase:
-        return {
-            "required": True,
-            "state": "activate",
-            "package_key": package_key,
-            "package": package,
-            "purchase": None,
-            "recharge_target": TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
-            "recharge_total": 0,
-            "recharge_remaining": TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
-        }
-
-    post_activation_recharge_total = db.session.query(
-        db.func.coalesce(db.func.sum(Payment.amount), 0)
-    ).filter(
-        Payment.user_id == user_id,
-        Payment.payment_type == "wallet_deposit",
-        Payment.status == "paid",
-        db.func.coalesce(Payment.updated_at, Payment.created_at) >= purchase.created_at,
-    ).scalar()
-    post_activation_recharge_total = int(post_activation_recharge_total or 0)
-    recharge_remaining = max(
-        TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET - post_activation_recharge_total,
-        0,
-    )
-    if recharge_remaining:
-        return {
-            "required": True,
-            "state": "recharge",
-            "package_key": package_key,
-            "package": package,
-            "purchase": purchase,
-            "recharge_target": TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
-            "recharge_total": post_activation_recharge_total,
-            "recharge_remaining": recharge_remaining,
-        }
-    return {
-        "required": False,
-        "state": None,
-        "package_key": package_key,
-        "package": package,
-        "purchase": purchase,
-        "recharge_target": TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
-        "recharge_total": post_activation_recharge_total,
-        "recharge_remaining": 0,
-    }
-
-
-def whatsapp_agent_withdrawal_gate_for_user(user_id):
-    """Require approved Agent access before withdrawing credited WhatsApp campaign rewards."""
-    credited_whatsapp_reward = (
-        TaskSubmission.query.join(TaskOffer, TaskOffer.id == TaskSubmission.task_id)
-        .filter(
-            TaskSubmission.user_id == user_id,
-            TaskSubmission.reward_credited_at.isnot(None),
-            TaskOffer.task_type == "whatsapp_views",
-        )
-        .first()
-    )
-    user = db.session.get(User, user_id)
-    required = bool(
-        credited_whatsapp_reward
-        and user
-        and user.is_active
-        and not user_has_role(user, "agent")
-    )
-    all_inclusive_purchase = (
-        all_inclusive_purchase_for_user(user_id)
-        if required
-        else None
-    )
-    return {
-        "required": required,
-        "application": AgentApplication.query.filter_by(user_id=user_id).first() if required else None,
-        "country_code": user.country_code if user else None,
-        "agent_fee_included": all_inclusive_purchase is not None,
-    }
-
-
-def redirect_for_whatsapp_agent_withdrawal_gate(gate):
-    if not gate["required"]:
-        return None
-    country_code = gate.get("country_code")
-    if gate.get("agent_fee_included"):
-        message = (
-            "Your All-Inclusive purchase covers the Agent Program fee. Submit your application and receive admin approval "
-            "before withdrawing WhatsApp campaign earnings."
-        )
-    elif country_code == "KE":
-        message = (
-            f"To withdraw approved WhatsApp campaign earnings, first apply for Agent access, pay the "
-            f"{format_user_money(AGENT_PROGRAM_FEE)} Agent Program fee, and receive admin approval. "
-            "After approval, the selected task pass and wallet activation steps still apply."
-        )
-    else:
-        message = (
-            f"To withdraw approved WhatsApp campaign earnings, first apply for Agent access and receive admin approval. "
-            f"You can request a manual waiver of the {format_user_money(AGENT_PROGRAM_FEE)} fee because M-PESA is not available for your country. "
-            "After approval, the selected task pass and wallet activation steps still apply."
-        )
-    flash(message, "warning")
-    return redirect(url_for("agent_program", whatsapp_withdrawal="1"))
-
-
-def redirect_for_task_withdrawal_gate(gate):
-    if not gate["required"]:
-        return None
-    if gate["state"] == "activate":
-        flash(
-            f"Your approved task earnings are in your wallet balance but locked for withdrawal and do not reduce the listed pass fee. Pay the "
-            f"{format_user_money(gate['package']['price'])} {gate['package']['name']} activation fee from available wallet funds to continue; an eligible daily voucher may provide a separate discount. "
-            f"Then make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after pass activation. You may recharge in installments; only confirmed recharges count. Non-WhatsApp task earnings do not require Agent access.",
-            "warning",
-        )
-        package_key = gate["package_key"]
-        destination = (
-            "whatsapp_earn"
-            if package_key in WHATSAPP_EARN_PACKAGES
-            else "all_inclusive"
-            if package_key == ALL_INCLUSIVE_PACKAGE_KEY
-            else "packages"
-        )
-        return redirect(url_for(
-            destination,
-            activate_for_withdrawal="1",
-            _anchor=f"pass-{package_key}" if destination == "packages" else None,
-        ))
-    flash(
-        f"Your pass is active. Make successful wallet recharges totaling "
-        f"{format_user_money(gate['recharge_target'])} after activation before requesting a withdrawal. "
-        f"Confirmed so far: {format_user_money(gate['recharge_total'])}; remaining: {format_user_money(gate['recharge_remaining'])}. You may recharge in installments. "
-        "Recharges made before activation do not count. Non-WhatsApp task earnings do not require Agent access.",
-        "warning",
-    )
-    return redirect(url_for("recharge"))
 
 
 def record_wallet_package_purchase(locked_user, package_key, package):
@@ -6762,7 +6485,6 @@ def all_inclusive():
             ALL_INCLUSIVE_PACKAGE["price"] - wallet["pass_purchase_balance"],
             0,
         ) if resume_all_inclusive else 0,
-        task_withdrawal_wallet_activation_target=TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
         loan_deposit_bands=LOAN_DEPOSIT_BANDS,
         agent_program_fee=AGENT_PROGRAM_FEE,
     )
@@ -6889,9 +6611,7 @@ def whatsapp_earn():
         task_types=TASK_TYPES,
         whatsapp_view_reward=WHATSAPP_VIEW_REWARD,
         has_agent_role=has_agent_role,
-        withdrawal_gate=task_withdrawal_gate_for_user(current_user.id),
         agent_program_fee=AGENT_PROGRAM_FEE,
-        task_withdrawal_wallet_activation_target=TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
         countries=COUNTRIES,
         resume_whatsapp_package_key=resume_whatsapp_package_key,
         resume_whatsapp_package_ready=resume_whatsapp_package_ready,
@@ -6916,33 +6636,8 @@ def packages():
             if not package:
                 flash("Choose one of the listed task brackets.", "danger")
             else:
-                existing_purchases = {
-                    item.package_key
-                    for item in PackagePurchase.query.filter_by(user_id=current_user.id).all()
-                }
-                has_all_inclusive = ALL_INCLUSIVE_PACKAGE_KEY in existing_purchases
-                existing_submissions = (
-                    db.session.query(TaskOffer.package_key)
-                    .join(TaskSubmission, TaskSubmission.task_id == TaskOffer.id)
-                    .filter(TaskOffer.task_type != "whatsapp_views")
-                    .filter(TaskSubmission.user_id == current_user.id)
-                    .distinct()
-                    .all()
-                )
-                participated_keys = {row[0] for row in existing_submissions}
-                regular_purchases = existing_purchases.intersection(PACKAGE_OPTIONS)
-                selection_locked = bool(regular_purchases or participated_keys) and not has_all_inclusive
-                allowed_legacy_choices = regular_purchases or participated_keys
                 current_key = locked_user.selected_task_package_key
-                if has_all_inclusive:
-                    locked_user.selected_task_package_key = package_key
-                    db.session.commit()
-                    flash(f"{package['name']} selected. All-Inclusive gives you access to every regular task bracket.", "success")
-                elif selection_locked and current_key and current_key != package_key:
-                    flash("Your task bracket is locked after starting a task or purchasing a pass.", "warning")
-                elif selection_locked and not current_key and allowed_legacy_choices and package_key not in allowed_legacy_choices:
-                    flash("Choose a bracket where you already purchased a pass or submitted work.", "warning")
-                elif current_key == package_key:
+                if current_key == package_key:
                     flash(f"{package['name']} is already your selected task bracket.", "info")
                 else:
                     locked_user.selected_task_package_key = package_key
@@ -6964,17 +6659,6 @@ def packages():
             return redirect(url_for("packages"))
 
         def package_purchase_redirect():
-            gate = task_withdrawal_gate_for_user(locked_user.id)
-            if (
-                locked_user.selected_task_package_key == package_key
-                and gate.get("required")
-                and gate.get("state") == "activate"
-            ):
-                return redirect(url_for(
-                    "packages",
-                    activate_for_withdrawal="1",
-                    _anchor=f"pass-{package_key}",
-                ))
             return redirect(url_for("packages", _anchor="task-center"))
 
         if current_user.country_code != "KE" and currency_kes_per_usd() is None:
@@ -6983,19 +6667,11 @@ def packages():
         if request.form.get("confirm_purchase") != "yes":
             flash("Purchase was not confirmed. No funds were deducted.", "warning")
             return package_purchase_redirect()
-        if locked_user.selected_task_package_key != package_key:
-            flash("Choose one task bracket first. You can only purchase its matching pass.", "warning")
-            return package_purchase_redirect()
-
         current_purchases = package_purchases_for_user(locked_user.id)
         current_purchase_keys = purchased_package_keys_for_user(locked_user.id, current_purchases)
         if ALL_INCLUSIVE_PACKAGE_KEY in current_purchase_keys:
             flash("All-Inclusive already unlocks every regular task bracket on your account.", "info")
             return package_purchase_redirect()
-        if current_purchase_keys.intersection(PACKAGE_OPTIONS) - {package_key}:
-            flash("Your account already has a different regular task pass. All-Inclusive is available if you need access to every bracket.", "warning")
-            return package_purchase_redirect()
-
         existing = PackagePurchase.query.filter_by(
             user_id=current_user.id,
             package_key=package_key,
@@ -7018,13 +6694,15 @@ def packages():
             if purchase_amount > wallet["pass_purchase_balance"]:
                 session.pop("all_inclusive_purchase_resume", None)
                 session.pop("whatsapp_purchase_resume_package", None)
+                locked_user.selected_task_package_key = package_key
+                db.session.commit()
                 session["task_purchase_resume_package"] = package_key
                 flash(
                     f"You have {format_user_money(wallet['pass_purchase_balance'])} in available wallet funds. "
                     f"{package['name']} requires {format_user_money(purchase_amount)} from available funds"
                     f"{' with today’s voucher discount' if voucher_discount else ''}. Task earnings do not reduce the pass fee. "
-                    f"Continue to recharge; the amount field starts at the full listed pass price of {format_user_money(package['price'])} and can be edited. "
-                    "After the recharge is confirmed, return here to activate the pass.",
+                    f"Recharge until your available wallet balance covers the full pass price of {format_user_money(purchase_amount)}. "
+                    "You can add wallet funds in multiple recharges; the pass is charged in full only when you confirm activation.",
                     "warning",
                 )
                 return redirect(url_for("recharge", resume_task_package=package_key))
@@ -7036,6 +6714,7 @@ def packages():
                 amount=purchase_amount,
             )
             db.session.add(purchase)
+            locked_user.selected_task_package_key = package_key
             if voucher_discount:
                 db.session.flush()
                 db.session.add(DailyVoucherRedemption(
@@ -7061,14 +6740,12 @@ def packages():
             if voucher_discount:
                 flash(
                     f"{package['name']} is active. Today's voucher saved you "
-                    f"{format_user_money(voucher_discount)}; {format_user_money(purchase_amount)} was deducted. "
-                    f"For regular task earnings, make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after activation before cashing out those rewards. You may recharge in installments. WhatsApp campaign rewards also require approved Agent access before withdrawal.",
+                    f"{format_user_money(voucher_discount)}; {format_user_money(purchase_amount)} was deducted. Credited task earnings can be requested under the standard wallet withdrawal rules; no extra recharge or Agent fee is required to release them.",
                     "success",
                 )
             else:
                 flash(
-                    f"{package['name']} is active. {format_user_money(purchase_amount)} was deducted. "
-                    f"For regular task earnings, make successful wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} after activation before cashing out those rewards. You may recharge in installments. WhatsApp campaign rewards also require approved Agent access before withdrawal.",
+                    f"{package['name']} is active. {format_user_money(purchase_amount)} was deducted. Credited task earnings can be requested under the standard wallet withdrawal rules; no extra recharge or Agent fee is required to release them.",
                     "success",
                 )
         resume_redirect = investment_claim_resume_redirect(locked_user.id)
@@ -7104,7 +6781,6 @@ def packages():
         resume_task_package_key not in PACKAGE_OPTIONS
         or has_all_inclusive
         or resume_task_package_key in actual_purchase_keys
-        or resume_task_package_key != selected_package_key
     ):
         session.pop("task_purchase_resume_package", None)
         resume_task_package_key = None
@@ -7125,7 +6801,6 @@ def packages():
         or (
             offer.status == "active"
             and offer.package_key in purchased_package_keys
-            and (has_all_inclusive or not selected_package_key or offer.package_key == selected_package_key)
             and task_offer_is_available(offer, task_offer_now)
             and offer.target_country in {"ALL", current_user.country_code}
             and (offer.audience != "agents_only" or has_agent_role)
@@ -7144,26 +6819,6 @@ def packages():
     daily_regular_activity = regular_task_activity_for_eat_day(
         current_user.id, now=task_offer_now
     )
-    has_submissions = bool(task_submissions)
-    regular_submissions = any(
-        submission.task and submission.task.task_type != "whatsapp_views"
-        for submission in task_submissions.values()
-    )
-    task_package_selection_locked = (has_submissions and regular_submissions) or bool(
-        actual_purchase_keys.intersection(PACKAGE_OPTIONS)
-    )
-    if has_all_inclusive:
-        task_package_selection_locked = False
-    if task_package_selection_locked:
-        selectable_task_package_keys = actual_purchase_keys.intersection(PACKAGE_OPTIONS) | {
-            offer.package_key
-            for offer in TaskOffer.query.join(TaskSubmission, TaskSubmission.task_id == TaskOffer.id)
-            .filter(TaskSubmission.user_id == current_user.id, TaskOffer.task_type != "whatsapp_views").all()
-        }
-    else:
-        selectable_task_package_keys = set(PACKAGE_OPTIONS)
-    withdrawal_gate = task_withdrawal_gate_for_user(current_user.id)
-    investment_package_gate = None
     requested_investment_withdrawal_id = request.args.get("investment_withdrawal", type=int)
     if requested_investment_withdrawal_id:
         gate_investment = Investment.query.filter_by(
@@ -7172,16 +6827,8 @@ def packages():
             status="locked",
         ).first()
         if gate_investment and gate_investment.matures_at <= task_offer_now:
-            if investment_task_package_access_for_user(current_user.id):
-                session["investment_withdrawal_resume_id"] = gate_investment.id
-                if investment_agent_program_access_for_user(current_user.id):
-                    return redirect(url_for("investments", claim_investment=gate_investment.id))
-                return redirect(url_for(
-                    "agent_program",
-                    investment_withdrawal=gate_investment.id,
-                ))
             session["investment_withdrawal_resume_id"] = gate_investment.id
-            investment_package_gate = gate_investment
+            return redirect(url_for("investments", claim_investment=gate_investment.id))
     return render_template(
         "packages.html",
         packages=PACKAGE_OPTIONS,
@@ -7192,8 +6839,6 @@ def packages():
         has_all_inclusive=has_all_inclusive,
         selected_task_package_key=selected_package_key,
         resume_task_package_key=resume_task_package_key,
-        selectable_task_package_keys=selectable_task_package_keys,
-        task_package_selection_locked=task_package_selection_locked,
         agent_program_fee=AGENT_PROGRAM_FEE,
         wallet=wallet_summary_for_user(current_user.id),
         daily_voucher=daily_voucher_state_for_user(current_user.id),
@@ -7215,14 +6860,6 @@ def packages():
         task_types=TASK_TYPES,
         whatsapp_view_reward=WHATSAPP_VIEW_REWARD,
         has_agent_role=has_agent_role,
-        withdrawal_gate=withdrawal_gate,
-        investment_package_gate=investment_package_gate,
-        activation_requested=(
-            request.args.get("activate_for_withdrawal") == "1"
-            and withdrawal_gate.get("required")
-            and withdrawal_gate.get("state") == "activate"
-        ),
-        task_withdrawal_wallet_activation_target=TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
     )
 
 
@@ -7400,10 +7037,6 @@ def submit_task(task_id):
             flash("Purchase the matching WhatsApp package or All-Inclusive to unlock this campaign.", "warning")
         else:
             flash("Purchase the matching task pass or All-Inclusive to unlock this task.", "warning")
-    elif not is_whatsapp_task and not has_all_inclusive and not locked_user.selected_task_package_key:
-        flash("Choose your purchased task bracket before submitting work.", "warning")
-    elif not is_whatsapp_task and not has_all_inclusive and locked_user.selected_task_package_key != offer.package_key:
-        flash("This task is outside your selected package bracket. All-Inclusive unlocks every bracket.", "warning")
     elif whatsapp_quota is not None and not whatsapp_quota["allowed"]:
         quota_limits = f"{whatsapp_quota['weekly_limit']} per week"
         if whatsapp_quota["daily_limit"]:
@@ -7466,12 +7099,12 @@ def submit_task(task_id):
         )
         if is_whatsapp_task:
             flash(
-                f"Your claim for {claimed_view_count:,} WhatsApp status views is waiting for manual review. Approved views earn KES {WHATSAPP_VIEW_REWARD:,} each, subject to the task's funded budget. WhatsApp campaign earnings require approved Agent access before withdrawal. The matching WhatsApp package or All-Inclusive purchase and the wallet recharge step also apply.",
+                f"Your claim for {claimed_view_count:,} WhatsApp status views is waiting for manual review. Approved views earn KES {WHATSAPP_VIEW_REWARD:,} each, subject to the task's funded budget. Credited earnings can be requested under the standard wallet withdrawal rules; no extra recharge or Agent fee is required to release them. The matching WhatsApp package or All-Inclusive purchase is still required to submit campaign claims.",
                 "success",
             )
         else:
             flash(
-                f"Task submitted for review. If approved, {format_user_money(task_offer_reward_amount(offer))} will appear in your wallet balance. Each member can receive at most one regular task reward per Nairobi day. The matching task pass or All-Inclusive must be active before you can submit tasks; after earning, confirmed wallet recharges totaling {format_user_money(TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET)} are required before withdrawal. Installments are allowed. Non-WhatsApp task earnings do not require Agent access.",
+                f"Task submitted for review. If approved, {format_user_money(task_offer_reward_amount(offer))} will appear in your wallet balance. Each member can receive at most one regular task reward per Nairobi day. The matching task pass or All-Inclusive must be active before you can submit tasks. Credited earnings can be requested under the standard wallet withdrawal rules; no extra recharge or Agent fee is required to release them.",
                 "success",
             )
     return redirect(url_for("whatsapp_earn" if is_whatsapp_task else "packages", _anchor="task-center"))
@@ -7498,7 +7131,6 @@ def agent_program():
         agent_application.status = "pending"
         db.session.commit()
     has_agent_role = user_has_role(current_user, "agent")
-    investment_withdrawal_gate = None
     if request.method == "GET":
         requested_investment_id = request.args.get("investment_withdrawal", type=int)
         if requested_investment_id:
@@ -7527,21 +7159,13 @@ def agent_program():
         )
         if not resume_investment or resume_investment.matures_at > utc_now_naive():
             session.pop("investment_withdrawal_resume_id", None)
-        elif not investment_task_package_access_for_user(current_user.id):
-            return redirect(url_for(
-                "packages",
-                investment_withdrawal=resume_investment.id,
-                _anchor="task-center",
-            ))
-        elif has_agent_role:
+        else:
             session.pop("investment_withdrawal_resume_id", None)
             flash(
-                "Your task package and Agent Program are active. The matured investment is ready for release.",
+                "Your investment has matured and is ready for release. No additional package or Agent purchase is required.",
                 "success",
             )
             return redirect(url_for("investments", claim_investment=resume_investment.id))
-        else:
-            investment_withdrawal_gate = resume_investment
 
     confirmed_payment_id = request.args.get("fee_payment", type=int)
     if (
@@ -7783,7 +7407,6 @@ def agent_program():
         latest_fee_payment=latest_fee_payment,
         mpesa_configured=is_mpesa_configured(),
         whatsapp_withdrawal_required=request.args.get("whatsapp_withdrawal") == "1",
-        investment_withdrawal_gate=investment_withdrawal_gate,
     )
 
 
@@ -7875,6 +7498,15 @@ def loans():
     if request.method == "POST":
         if not valid_csrf_request():
             abort(400)
+
+        if not app.config["LOAN_APPLICATIONS_ENABLED"]:
+            flash(
+                "New loan applications are paused while complete pricing and regulatory disclosures are prepared. "
+                "A wallet recharge is not a loan fee, and submitting a loan request does not require a payment. "
+                "Existing loan records and repayments remain available below.",
+                "warning",
+            )
+            return redirect(url_for("loans"))
 
         # Serialize loan submissions with other wallet actions so concurrent
         # requests cannot use a stale balance or create duplicate pending loans.
@@ -7996,6 +7628,7 @@ def loans():
         overdue_loan=overdue_loan,
         loan_now=loan_now,
         repayment_months=repayment_months,
+        loan_applications_enabled=app.config["LOAN_APPLICATIONS_ENABLED"],
         qualifying_loan_deposit_balance=qualifying_loan_deposit_balance,
         current_loan_limit=current_loan_limit,
         current_loan_limit_display=user_currency_amount(current_loan_limit, rounding=ROUND_DOWN),
@@ -8024,19 +7657,6 @@ def withdrawals():
             requested_withdrawal_amount = int(request.form.get("amount", "0"))
         except (TypeError, ValueError):
             requested_withdrawal_amount = 0
-        investment_withdrawal_allowed = investment_amount_can_skip_task_recharge_gate(
-            current_user.id,
-            requested_withdrawal_amount,
-        )
-        if not investment_withdrawal_allowed:
-            gate_redirect = redirect_for_whatsapp_agent_withdrawal_gate(
-                whatsapp_agent_withdrawal_gate_for_user(current_user.id)
-            )
-            if gate_redirect:
-                return gate_redirect
-            gate_redirect = redirect_for_task_withdrawal_gate(task_withdrawal_gate_for_user(current_user.id))
-            if gate_redirect:
-                return gate_redirect
         payout_method = "mpesa" if current_user.country_code == "KE" else "paypal"
         rate = currency_kes_per_usd() if payout_method == "paypal" else None
         if payout_method == "paypal" and rate is None:
@@ -8092,19 +7712,6 @@ def withdrawals():
             locked_user = User.query.filter_by(id=current_user.id).with_for_update().first()
             if not locked_user or not locked_user.is_active:
                 abort(404)
-            investment_withdrawal_allowed = investment_amount_can_skip_task_recharge_gate(
-                current_user.id,
-                amount,
-            )
-            if not investment_withdrawal_allowed:
-                gate_redirect = redirect_for_whatsapp_agent_withdrawal_gate(
-                    whatsapp_agent_withdrawal_gate_for_user(current_user.id)
-                )
-                if gate_redirect:
-                    return gate_redirect
-                gate_redirect = redirect_for_task_withdrawal_gate(task_withdrawal_gate_for_user(current_user.id))
-                if gate_redirect:
-                    return gate_redirect
             wallet = wallet_summary_for_user(current_user.id)
             if amount > wallet["available_balance"]:
                 flash(
@@ -8156,8 +7763,6 @@ def withdrawals():
         item.id: item.created_at + timedelta(hours=WITHDRAWAL_REVIEW_HOURS)
         for item in withdrawal_requests
     }
-    withdrawal_gate = task_withdrawal_gate_for_user(current_user.id)
-    whatsapp_agent_gate = whatsapp_agent_withdrawal_gate_for_user(current_user.id)
     wallet = wallet_summary_for_user(current_user.id)
     return render_template(
         "withdrawals.html",
@@ -8166,12 +7771,7 @@ def withdrawals():
         withdrawal_packages=WITHDRAWAL_PACKAGES,
         withdrawal_deadlines=deadlines,
         withdrawal_review_hours=WITHDRAWAL_REVIEW_HOURS,
-        withdrawal_gate=withdrawal_gate,
-        whatsapp_agent_gate=whatsapp_agent_gate,
-        investment_withdrawable_balance=investment_withdrawable_balance_for_user(current_user.id),
-        agent_program_fee=AGENT_PROGRAM_FEE,
         minimum_wallet_deposit=MINIMUM_WALLET_DEPOSIT,
-        task_withdrawal_wallet_activation_target=TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
         payout_method="mpesa" if current_user.country_code == "KE" else "paypal",
     )
 
@@ -8800,6 +8400,69 @@ def purchased_package_keys_for_user(user_id, purchases=None):
     return {purchase.package_key for purchase in purchases}
 
 
+def package_progression_state_for_user(user_id, purchases=None):
+    """Summarize optional service progression from already-persisted account records.
+
+    This is informational only: task purchases, Agent status, investment activity,
+    and All-Inclusive never gate a member's access to available wallet withdrawals.
+    """
+    purchases = purchases if purchases is not None else package_purchases_for_user(user_id)
+    purchased_keys = {purchase.package_key for purchase in purchases}
+    task_keys = set(PACKAGE_OPTIONS)
+    remaining_keys = [key for key in PACKAGE_OPTIONS if key not in purchased_keys]
+    purchased_task_keys = purchased_keys.intersection(task_keys)
+    has_agent_access = UserRole.query.filter_by(
+        user_id=user_id,
+        role_name="agent",
+    ).first() is not None
+    has_investment = Investment.query.filter_by(user_id=user_id).first() is not None
+    has_all_inclusive = any(
+        purchase.package_key == ALL_INCLUSIVE_PACKAGE_KEY for purchase in purchases
+    )
+
+    # Recommend the next optional service step in a deterministic order. Existing
+    # purchases are counted, regardless of when or in what order they were made.
+    if remaining_keys:
+        next_step = {
+            "label": PACKAGE_OPTIONS[remaining_keys[0]]["name"],
+            "endpoint": "packages",
+            "description": f"{len(remaining_keys)} task pass{'es' if len(remaining_keys) != 1 else ''} remain available.",
+        }
+    elif not has_agent_access:
+        next_step = {
+            "label": "Agent Program",
+            "endpoint": "agent_program",
+            "description": "All regular task passes are recorded. Review the optional Agent Program details.",
+        }
+    elif not has_investment:
+        next_step = {
+            "label": "Investment information",
+            "endpoint": "investments",
+            "description": "Review the Investment page. New investment purchases may be paused.",
+        }
+    elif not has_all_inclusive:
+        next_step = {
+            "label": "All-Inclusive",
+            "endpoint": "all_inclusive",
+            "description": "Review the optional All-Inclusive service details.",
+        }
+    else:
+        next_step = None
+
+    return {
+        "purchased_task_keys": purchased_task_keys,
+        "remaining_package_keys": remaining_keys,
+        "remaining_packages": [PACKAGE_OPTIONS[key] for key in remaining_keys],
+        "purchased_task_package_count": len(purchased_task_keys),
+        "task_package_count": len(task_keys),
+        "task_packages_complete": not remaining_keys,
+        "agent_active": has_agent_access,
+        "investment_active": has_investment,
+        "all_inclusive_active": has_all_inclusive,
+        "next_optional_step": next_step,
+    }
+
+
 def all_inclusive_purchase_for_user(user_id, purchases=None):
     purchases = purchases if purchases is not None else package_purchases_for_user(user_id)
     return next(
@@ -9009,7 +8672,6 @@ def admin_tasks():
             task.id: task_offer_reward_amount(task) for task in tasks
         },
         minimum_wallet_deposit=MINIMUM_WALLET_DEPOSIT,
-        task_withdrawal_wallet_activation_target=TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
         task_offer_deadlines={task.id: task_offer_deadline(task) for task in tasks},
         task_offer_availability={
             task.id: task_offer_is_available(task, task_offer_now)
@@ -9444,6 +9106,8 @@ def review_loan_request(loan_id):
         flash("Choose approve, decline, revoke, or issue a credit to record a decision.", "danger")
     elif decision in {"approved", "declined"} and loan_request.status != "pending":
         flash("Only pending loan requests can be approved or declined.", "warning")
+    elif decision == "approved" and not app.config["LOAN_APPLICATIONS_ENABLED"]:
+        flash("New loan approvals are paused until complete pricing and regulatory disclosures are in place.", "warning")
     elif decision == "revoked" and loan_request.status not in {"pending", "approved"}:
         flash("Only pending or approved loan requests can be revoked.", "warning")
     elif decision == "revoked" and not admin_note:
@@ -9543,7 +9207,6 @@ def support():
         support_guided_responses=support_guided_responses_for_country(current_user.country_code),
         support_ai_enabled=bool(env_first("GEMINI_API_KEY")),
         support_is_kenyan=is_kenyan,
-        task_withdrawal_wallet_activation_target=TASK_WITHDRAWAL_WALLET_ACTIVATION_TARGET,
         whatsapp_view_reward=WHATSAPP_VIEW_REWARD,
         packages=PACKAGE_OPTIONS,
     )

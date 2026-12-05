@@ -358,6 +358,10 @@ body.dark-mode .profile-avatar {
     flex: 1;
 }
 
+.main-app-content--account {
+    min-height: 100vh;
+}
+
 .main-app-content > header {
     position: sticky;
     top: 0;
@@ -515,6 +519,10 @@ body.dark-mode .theme-icon-sun {
     padding: 29px clamp(22px, 3.2vw, 48px) 48px;
 }
 
+.container--account {
+    padding-bottom: 24px;
+}
+
 .page-art-strip {
     position: relative;
     width: min(100%, 430px);
@@ -619,9 +627,7 @@ p {
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 18px;
-    background:
-        radial-gradient(circle at 94% 50%, rgba(0, 194, 203, .14) 0 94px, transparent 95px),
-        linear-gradient(112deg, var(--panel) 0%, var(--panel-soft) 66%, var(--primary-soft) 100%);
+    background: linear-gradient(112deg, var(--panel) 0%, var(--panel-soft) 66%, var(--primary-soft) 100%);
     box-shadow: var(--shadow);
 }
 
@@ -678,12 +684,7 @@ p {
 
 body.dark-mode .dashboard-welcome-action,
 body.dark-mode .dashboard-overview-action {
-    color: #111;
-}
-
-.dashboard-welcome-action span,
-.dashboard-overview-action span {
-    font-size: 16px;
+    color: #fff;
 }
 
 .dashboard-overview {
@@ -707,22 +708,52 @@ body.dark-mode .dashboard-overview-action {
     box-shadow: var(--shadow);
 }
 
+.dashboard-overview.has-reveal {
+    perspective: 1000px;
+}
+
+.dashboard-overview.has-reveal .dashboard-overview-card {
+    opacity: 0;
+    transform: rotateX(-12deg) translateY(22px) scale(.97);
+    transform-origin: top center;
+    backface-visibility: hidden;
+    transition:
+        opacity 600ms cubic-bezier(.22, 1, .36, 1),
+        transform 620ms cubic-bezier(.22, 1, .36, 1),
+        box-shadow 180ms ease;
+    transition-delay: var(--dashboard-card-reveal-delay, 0ms), var(--dashboard-card-reveal-delay, 0ms), 0ms;
+}
+
+.dashboard-overview.has-reveal .dashboard-overview-card:nth-child(1) { --dashboard-card-reveal-delay: 0ms; }
+.dashboard-overview.has-reveal .dashboard-overview-card:nth-child(2) { --dashboard-card-reveal-delay: 90ms; }
+.dashboard-overview.has-reveal .dashboard-overview-card:nth-child(3) { --dashboard-card-reveal-delay: 180ms; }
+.dashboard-overview.has-reveal .dashboard-overview-card:nth-child(4) { --dashboard-card-reveal-delay: 270ms; }
+.dashboard-overview.has-reveal .dashboard-overview-card:nth-child(5) { --dashboard-card-reveal-delay: 360ms; }
+
+.dashboard-overview.has-reveal .dashboard-overview-card.is-revealed {
+    opacity: 1;
+    transform: rotateX(0deg) translateY(0) scale(1);
+}
+
+.dashboard-overview.has-reveal .dashboard-overview-card.is-revealed:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px rgba(10, 22, 40, .1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-overview.has-reveal .dashboard-overview-card,
+    .dashboard-overview.has-reveal .dashboard-overview-card.is-revealed {
+        opacity: 1;
+        transform: none;
+        transition: none;
+        transition-delay: 0ms;
+    }
+}
+
 .dashboard-overview-card-top {
     display: flex;
     align-items: center;
     gap: 9px;
-}
-
-.dashboard-overview-icon {
-    display: grid;
-    width: 31px;
-    height: 31px;
-    place-items: center;
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    background: var(--primary-soft);
-    color: var(--primary);
-    font-size: 17px;
 }
 
 .dashboard-overview-kicker {
@@ -778,10 +809,35 @@ body.dark-mode .dashboard-overview-action {
 }
 
 .dashboard-overview-action {
-    min-height: 35px;
+    min-height: 34px;
     margin-top: auto;
-    padding: 0 12px;
+    padding: 0 14px;
+    border-radius: 8px;
     font-size: 11px;
+    font-weight: 650;
+}
+
+@media (min-width: 1101px) {
+    .dashboard-overview {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .dashboard-overview-card {
+        min-height: 185px;
+        padding: 17px;
+    }
+
+    .dashboard-overview-value {
+        margin-top: 13px;
+        font-size: 19px;
+    }
+}
+
+@media (min-width: 621px) and (max-width: 1100px) {
+    .dashboard-overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .dashboard-packages-card .dashboard-overview-action,

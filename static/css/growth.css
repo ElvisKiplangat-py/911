@@ -2669,6 +2669,15 @@ body.dark-mode .package-confirm-continue:hover {
 }
 .task-select-link:hover { filter: brightness(.96); }
 .package-owned-button:disabled { border-color: var(--green); background: var(--green-soft); color: var(--green); opacity: 1; }
+.package-upgrade-button,
+.package-upgrade-button:disabled {
+    border: 1px solid color-mix(in srgb, #98651b 34%, var(--line));
+    background: var(--amber-soft);
+    color: #98651b;
+    opacity: 1;
+}
+.package-upgrade-button:not(:disabled) { cursor: pointer; }
+.package-upgrade-button:not(:disabled):hover { filter: brightness(.97); }
 .package-purchase-history { padding: 18px 20px; }
 .task-board { scroll-margin-top: 90px; }
 .task-board-access {
@@ -2763,6 +2772,13 @@ body.dark-mode .package-owned-button:disabled {
     border-color: #166534;
     background: #052e16;
     color: #4ade80;
+}
+
+body.dark-mode .package-upgrade-button,
+body.dark-mode .package-upgrade-button:disabled {
+    border-color: #51431b;
+    background: #1b1709;
+    color: #dbc679;
 }
 
 body.dark-mode .loan-status.approved,

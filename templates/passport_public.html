@@ -37,7 +37,7 @@
             </div>
             <div class="passport-public-card-top">
                 <span class="passport-public-monogram" aria-hidden="true">{{ passport.display_name[:1]|upper }}</span>
-                <span class="passport-public-verified"><span aria-hidden="true">✓</span> Verified activity</span>
+                <span class="passport-public-verified">Verified activity</span>
             </div>
             <p class="eyebrow">SKYVIEW PASSPORT</p>
             <h1 id="public-passport-title">{{ passport.display_name }}’s journey</h1>
@@ -64,7 +64,7 @@
                 <h2>Milestones</h2>
                 {% if passport.milestones %}
                 <ul>
-                    {% for milestone in passport.milestones %}<li><span aria-hidden="true">✦</span>{{ milestone }}</li>{% endfor %}
+                    {% for milestone in passport.milestones %}<li>{{ milestone }}</li>{% endfor %}
                 </ul>
                 {% else %}
                 <p>Every journey starts somewhere. This member’s first milestone is still ahead.</p>
@@ -85,5 +85,6 @@
             <a href="{{ canonical_base_url }}/terms">Terms</a>
         </footer>
     </main>
+    <script src="{{ url_for('static', filename='js/image-interaction-guard.js', v='20261205-images-static') }}" defer></script>
 </body>
 </html>

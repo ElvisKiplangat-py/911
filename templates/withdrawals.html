@@ -3,7 +3,7 @@
 {% block title %}Withdrawals{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261022-withdrawal-gate-modal') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/growth.css', v='20261203-earnings-withdrawal') }}">
 {% endblock %}
 
 {% block page_title %}Withdrawals{% endblock %}
@@ -17,8 +17,8 @@
             <p>Choose a fixed withdrawal package and the payout destination for you. We aim to review requests within {{ withdrawal_review_hours }} hours.</p>
         </div>
         <div class="hero-stat">
-            <span>{% if investment_withdrawable_balance >= withdrawal_packages[0] %}Matured investment available{% elif withdrawal_gate.required or whatsapp_agent_gate.required %}Wallet balance · withdrawal locked{% else %}Available to withdraw{% endif %}</span>
-            <strong>{% if investment_withdrawable_balance >= withdrawal_packages[0] %}{{ investment_withdrawable_balance|money }}{% elif withdrawal_gate.required or whatsapp_agent_gate.required %}{{ wallet.account_balance|money }}{% else %}{{ wallet.available_balance|money }}{% endif %}</strong>
+            <span>Available to withdraw</span>
+            <strong>{{ wallet.available_balance|money }}</strong>
         </div>
     </div>
 
@@ -32,57 +32,6 @@
         {% endif %}
     {% endwith %}
 
-    <aside class="task-withdrawal-gate task-withdrawal-disclosure" role="note">
-        <div>
-            <strong>Task earnings: Withdrawal steps</strong>
-            <p>Purchase a matching task pass or All-Inclusive before viewing and submitting regular tasks.</p>
-            <p>All-Inclusive covers the Agent Program fee.</p>
-        </div>
-        <a href="{{ url_for('packages') }}">View task pass prices</a>
-    </aside>
-
-    {% if whatsapp_agent_gate.required %}
-    <aside class="task-withdrawal-gate" role="status">
-        <div>
-            <strong>Agent approval required for your WhatsApp campaign earnings</strong>
-            {% if whatsapp_agent_gate.agent_fee_included and whatsapp_agent_gate.application and whatsapp_agent_gate.application.status == 'pending' %}
-            <p>All-Inclusive covers the Agent Program fee. Your application is awaiting admin approval before WhatsApp campaign earnings can be withdrawn.</p>
-            {% elif whatsapp_agent_gate.agent_fee_included %}
-            <p>All-Inclusive covers the Agent Program fee. Submit or update your application and receive admin approval before withdrawing WhatsApp campaign earnings.</p>
-            {% elif whatsapp_agent_gate.application and whatsapp_agent_gate.application.fee_waiver_requested_at %}
-            <p>Your manual fee-waiver request is waiting for admin review. A waiver only advances your Agent application to review; it does not itself grant Agent access. After approval, complete the applicable wallet recharge requirement before withdrawal.</p>
-            {% elif whatsapp_agent_gate.application and whatsapp_agent_gate.application.status == 'pending' %}
-            <p>Your Agent application is awaiting admin approval. {% if whatsapp_agent_gate.agent_fee_included %}All-Inclusive covers the Agent Program fee.{% endif %} Once approved, return here to continue with the applicable wallet recharge requirement.</p>
-            {% elif whatsapp_agent_gate.application and whatsapp_agent_gate.application.status == 'awaiting_payment' %}
-            <p>{% if whatsapp_agent_gate.agent_fee_included %}All-Inclusive covers the Agent Program fee; submit your application and receive admin approval.{% else %}Complete the {{ agent_program_fee|money }} Agent Program fee and receive admin approval before withdrawing WhatsApp campaign earnings. Members outside Kenya can request a manual fee waiver.{% endif %} Complete the applicable wallet recharge steps after Agent approval.</p>
-            {% else %}
-            <p>Apply for Agent access and receive admin approval before withdrawing WhatsApp campaign earnings. {% if whatsapp_agent_gate.agent_fee_included %}All-Inclusive covers the {{ agent_program_fee|money }} fee.{% else %}The one-time fee is {{ agent_program_fee|money }}; members outside Kenya can request a manual fee waiver.{% endif %} The Agent Program fee does not itself grant Agent access.</p>
-            {% endif %}
-        </div>
-        <a href="{{ url_for('agent_program', whatsapp_withdrawal='1') }}">Open Agent Program</a>
-    </aside>
-    {% endif %}
-
-    {% if withdrawal_gate.required and not whatsapp_agent_gate.required %}
-    <aside class="task-withdrawal-gate" role="status">
-        {% if withdrawal_gate.state == 'activate' %}
-        <div>
-            <strong>Step one of two · Purchase the matching task package</strong>
-            <p>Your approved task earnings are included in your wallet total but remain locked from withdrawal until the matching {{ withdrawal_gate.package.name }} package is active. The package costs {{ withdrawal_gate.package.price|money }}; locked task earnings do not reduce its price. Step two is wallet activation: confirmed recharges totaling {{ task_withdrawal_wallet_activation_target|money }} after package purchase. Installments count.</p>
-            {% if investment_withdrawable_balance >= withdrawal_packages[0] %}<p>A task package and approved Agent access are active. {{ investment_withdrawable_balance|money }} from matured investments can be requested in listed withdrawal amounts without the task-earnings recharge step.</p>{% endif %}
-        </div>
-        {% if withdrawal_gate.package_key in ['whatsapp-dominance', 'whatsapp-compliance', 'whatsapp-quantum'] %}<a href="{{ url_for('whatsapp_earn') }}">View WhatsApp package</a>{% elif withdrawal_gate.package_key == 'all-inclusive' %}<a href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>{% else %}<a href="{{ url_for('packages', activate_for_withdrawal='1') }}#pass-{{ withdrawal_gate.package_key }}">Purchase task pass</a>{% endif %}
-        {% else %}
-        <div>
-            <strong>Step two of two · Activate your wallet</strong>
-            <p>Your {{ withdrawal_gate.package.name }} package is active. Confirmed recharges since purchase: {{ withdrawal_gate.recharge_total|money }} of {{ withdrawal_gate.recharge_target|money }}. Add {{ withdrawal_gate.recharge_remaining|money }} more; you can pay in installments, and only successful wallet recharges count. Your available balance must also cover a listed withdrawal amount.</p>
-            {% if investment_withdrawable_balance >= withdrawal_packages[0] %}<p>A task package and approved Agent access are active. {{ investment_withdrawable_balance|money }} from matured investments can be requested in listed withdrawal amounts without this task-earnings recharge step.</p>{% endif %}
-        </div>
-        <a href="{{ url_for('recharge') }}">Grow wallet</a>
-        {% endif %}
-    </aside>
-    {% endif %}
-
     <div class="growth-grid three withdrawal-balance-grid">
         <article class="growth-card">
             <span>Account balance</span>
@@ -91,8 +40,8 @@
         </article>
         <article class="growth-card ready">
             <span>Available to withdraw</span>
-            <strong>{% if investment_withdrawable_balance >= withdrawal_packages[0] %}{{ investment_withdrawable_balance|money }}{% elif withdrawal_gate.required or whatsapp_agent_gate.required %}{{ 0|money }}{% else %}{{ wallet.available_balance|money }}{% endif %}</strong>
-            <p>{% if investment_withdrawable_balance >= withdrawal_packages[0] %}Matured investment funds can be requested up to this amount after task-package purchase and Agent Program approval. Task earnings retain their separate withdrawal steps.{% elif whatsapp_agent_gate.required %}Complete Agent Program review first, then the task pass and wallet activation steps.{% elif withdrawal_gate.required %}Complete the task withdrawal steps above before requesting a payout.{% else %}Pending requests reserve funds until they are paid or declined.{% endif %}</p>
+            <strong>{{ wallet.available_balance|money }}</strong>
+            <p>Credited wallet funds can be requested in the listed amounts. Pending requests reserve funds until they are paid or declined; no extra recharge or Agent fee is required to request withdrawal of credited earnings.</p>
         </article>
         <article class="growth-card">
             <span>Reserved for requests</span>
@@ -121,13 +70,13 @@
             </div>
         </div>
 
-        <form class="growth-form withdrawal-form" action="{{ url_for('withdrawals') }}" method="POST" data-investment-withdrawable="{{ investment_withdrawable_balance }}">
+        <form class="growth-form withdrawal-form" action="{{ url_for('withdrawals') }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label for="withdrawal-amount">Withdrawal amount</label>
             <select id="withdrawal-amount" name="amount" required>
                 <option value="" disabled selected>Select a package</option>
                 {% for amount in withdrawal_packages %}
-                    <option value="{{ amount }}" {% if not withdrawal_gate.required and amount > wallet.available_balance %}disabled{% endif %}>{{ amount|money }}{% if not withdrawal_gate.required and amount > wallet.available_balance %} · balance too low{% endif %}</option>
+                    <option value="{{ amount }}" {% if amount > wallet.available_balance %}disabled{% endif %}>{{ amount|money }}{% if amount > wallet.available_balance %} · balance too low{% endif %}</option>
                 {% endfor %}
             </select>
             {% if payout_method == 'mpesa' %}
@@ -140,37 +89,11 @@
             <p class="loan-form-hint">Use the email address linked to the PayPal account where you can receive payments.</p>
             {% endif %}
             {% if wallet.available_balance < withdrawal_packages[0] %}
-                <p class="withdrawal-form-hint">{% if withdrawal_gate.required %}You can select an amount now. Funds are checked again after both task withdrawal steps are complete.{% else %}Your available balance must be at least {{ withdrawal_packages[0]|money }} for the smallest package.{% endif %}</p>
+                <p class="withdrawal-form-hint">Your available balance must be at least {{ withdrawal_packages[0]|money }} for the smallest package.</p>
             {% endif %}
-            <button type="submit" {% if not withdrawal_gate.required and (wallet.available_balance < withdrawal_packages[0] or (currency_code == 'USD' and not usd_display_ready)) %}disabled{% endif %}>Submit withdrawal request</button>
+            <button type="submit" {% if wallet.available_balance < withdrawal_packages[0] or (currency_code == 'USD' and not usd_display_ready) %}disabled{% endif %}>Submit withdrawal request</button>
         </form>
     </section>
-
-    {% if withdrawal_gate.required %}
-    <dialog class="package-confirm-dialog" id="withdrawal-gate-dialog" aria-labelledby="withdrawal-gate-title">
-        <div class="package-confirm-content">
-            {% if withdrawal_gate.state == 'activate' %}
-            <span class="package-confirm-icon" aria-hidden="true">1</span>
-            <p class="eyebrow">Step one of two</p>
-            <h2 id="withdrawal-gate-title">Proceed to activate your {{ withdrawal_gate.package.name|replace(' Task Pass', '') }} task package</h2>
-            <p id="withdrawal-gate-message">Your withdrawal request is ready. Activate the selected task package to continue.</p>
-            <div class="package-confirm-actions">
-                <button type="button" class="package-confirm-cancel" id="withdrawal-gate-cancel">Cancel</button>
-                <a class="package-confirm-continue" href="{{ url_for('packages', activate_for_withdrawal='1') }}#pass-{{ withdrawal_gate.package_key }}">Proceed to activate your task package</a>
-            </div>
-            {% else %}
-            <span class="package-confirm-icon" aria-hidden="true">2</span>
-            <p class="eyebrow">Step two of two</p>
-            <h2 id="withdrawal-gate-title">Activate your wallet</h2>
-            <p id="withdrawal-gate-message">Your {{ withdrawal_gate.package.name }} task package is active. Confirmed recharges since activation: {{ withdrawal_gate.recharge_total|money }} of {{ withdrawal_gate.recharge_target|money }}. Add {{ withdrawal_gate.recharge_remaining|money }} more. Installments are allowed; only successful wallet recharges count.</p>
-            <div class="package-confirm-actions">
-                <button type="button" class="package-confirm-cancel" id="withdrawal-gate-cancel">Cancel</button>
-                <a class="package-confirm-continue" href="{{ url_for('recharge') }}">Proceed to activate your wallet</a>
-            </div>
-            {% endif %}
-        </div>
-    </dialog>
-    {% endif %}
 
     <section class="loan-history-panel">
         <div class="loan-section-heading">
@@ -240,31 +163,4 @@
 </section>
 {% endblock %}
 
-{% block scripts %}
-{% if withdrawal_gate.required %}
-<script>
-(() => {
-    const form = document.querySelector('.withdrawal-form');
-    const dialog = document.getElementById('withdrawal-gate-dialog');
-    const cancelButton = document.getElementById('withdrawal-gate-cancel');
-    const continueLink = dialog && dialog.querySelector('.package-confirm-continue');
-    if (!form || !dialog || !cancelButton || !continueLink) return;
-
-    form.addEventListener('submit', (event) => {
-        const amount = Number(form.querySelector('[name="amount"]')?.value || 0);
-        const investmentBalance = Number(form.dataset.investmentWithdrawable || 0);
-        if (amount > 0 && amount <= investmentBalance) return;
-        event.preventDefault();
-        if (typeof dialog.showModal === 'function') {
-            dialog.showModal();
-            continueLink.focus();
-        } else {
-            window.location.assign(continueLink.href);
-        }
-    });
-
-    cancelButton.addEventListener('click', () => dialog.close('cancel'));
-})();
-</script>
-{% endif %}
-{% endblock %}
+{% block scripts %}{% endblock %}

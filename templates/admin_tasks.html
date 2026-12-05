@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">Administrator workspace</p>
             <h2>Publish and review tasks</h2>
-            <p>Offers run for five days from publication or reactivation. Regular tasks pay the selected pass’s fixed daily rate after manual approval, with one regular task reward per member per Nairobi day. WhatsApp status tasks pay {{ whatsapp_view_reward|money }} per manually verified view, limited by the funded budget, and require approved Agent access before withdrawal.</p>
+            <p>Offers run for five days from publication or reactivation. Regular tasks pay the selected pass’s listed rate after manual approval, with one regular task reward per member per Nairobi day. WhatsApp status tasks pay {{ whatsapp_view_reward|money }} per manually verified view, limited by the funded budget. Credited earnings do not require an additional Agent fee or recharge to request withdrawal.</p>
         </div>
         <div class="hero-stat"><span>Waiting for review</span><strong>{{ counts.pending }}</strong></div>
     </div>
@@ -91,7 +91,7 @@
                     <div><span>Budget remaining</span><strong>KES {{ "{:,}".format(capacity.remaining_budget) }}</strong></div>
                     <div><span>{{ 'Funded views remaining' if task.task_type == 'whatsapp_views' else 'Slots remaining' }}</span><strong>{{ capacity.remaining }}</strong></div>
                 </div>
-                {% if task.promo_image_url %}<a href="{{ task.promo_image_url }}" target="_blank" rel="noopener noreferrer">View campaign image</a>{% endif %}
+                {% if task.promo_image_url %}<span>Campaign image attached</span>{% endif %}
                 <form action="{{ url_for('update_task_offer_status', task_id=task.id) }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="status" value="{{ 'paused' if task.status == 'active' else 'active' }}">
@@ -147,7 +147,7 @@
             {% endfor %}
         </div>
         {% else %}
-        <div class="task-empty-state"><span aria-hidden="true">✓</span><strong>No {{ selected_status if selected_status != 'all' else '' }} submissions</strong><p>Member task submissions will appear here.</p></div>
+        <div class="task-empty-state"><strong>No {{ selected_status if selected_status != 'all' else '' }} submissions</strong><p>Member task submissions will appear here.</p></div>
         {% endif %}
     </section>
 </section>

@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ['deposits', ['deposit', 'recharge', 'top up', 'topup', 'paystack', 'paypal', 'm-pesa', 'mpesa']],
             ['withdrawals', ['withdraw', 'payout', 'cash out']],
             ['packages', ['package', 'task', 'pass', 'submission']],
-            ['wallet', ['wallet', 'cashback', 'cash back', 'claim', 'balance']],
+            ['wallet', ['wallet', 'cashback', 'cash back', 'claim', 'balance', 'rewards']],
             ['referrals', ['referral', 'refer', 'invite', 'agent']],
             ['loans', ['loan', 'borrow']],
             ['account', ['login', 'log in', 'register', 'account', 'password', 'reset']],

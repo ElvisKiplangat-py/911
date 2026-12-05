@@ -12,7 +12,7 @@
             <h2>Welcome, {{ current_user.full_name }}</h2>
             <p>Here’s your program access and the latest account activity.</p>
         </div>
-        <a class="dashboard-welcome-action" href="{{ url_for('packages') }}">Explore tasks <span aria-hidden="true">→</span></a>
+        <a class="dashboard-welcome-action" href="{{ url_for('packages') }}">Explore tasks</a>
     </div>
 
     <section class="withdrawal-ticker" aria-labelledby="dashboard-activity-title">
@@ -49,7 +49,6 @@
     <section class="dashboard-overview" aria-label="Your program overview">
         <article class="dashboard-overview-card dashboard-packages-card">
             <div class="dashboard-overview-card-top">
-                <span class="dashboard-overview-icon" aria-hidden="true">✦</span>
                 <span class="dashboard-overview-kicker">Your packages</span>
             </div>
             <strong class="dashboard-overview-value">{{ purchased_packages|length }} package{{ '' if purchased_packages|length == 1 else 's' }} purchased</strong>
@@ -62,17 +61,37 @@
             {% else %}
             <p class="dashboard-overview-description">Choose a task pass or WhatsApp package to get started.</p>
             {% endif %}
-            <a class="dashboard-overview-action" href="{{ url_for('packages') }}">Open Packages &amp; Tasks <span aria-hidden="true">→</span></a>
+            <a class="dashboard-overview-action" href="{{ url_for('packages') }}">Open Packages &amp; Tasks</a>
         </article>
 
         <article class="dashboard-overview-card dashboard-agent-card">
             <div class="dashboard-overview-card-top">
-                <span class="dashboard-overview-icon" aria-hidden="true">◎</span>
                 <span class="dashboard-overview-kicker">Agent Program</span>
             </div>
             <strong class="dashboard-overview-value">{{ agent_status }}</strong>
             <p class="dashboard-overview-description">{{ agent_status_detail }}</p>
-            <a class="dashboard-overview-action" href="{{ url_for('agent_program') }}">Open Agent Program <span aria-hidden="true">→</span></a>
+            <a class="dashboard-overview-action" href="{{ url_for('agent_program') }}">Open Agent Program</a>
+        </article>
+
+        <article class="dashboard-overview-card">
+            <div class="dashboard-overview-card-top"><span class="dashboard-overview-kicker">All-Inclusive</span></div>
+            <strong class="dashboard-overview-value">One combined pass</strong>
+            <p class="dashboard-overview-description">Review access to available task categories with one package.</p>
+            <a class="dashboard-overview-action" href="{{ url_for('all_inclusive') }}">View All-Inclusive</a>
+        </article>
+
+        <article class="dashboard-overview-card">
+            <div class="dashboard-overview-card-top"><span class="dashboard-overview-kicker">Loans</span></div>
+            <strong class="dashboard-overview-value">Loan information</strong>
+            <p class="dashboard-overview-description">Review loan service details, eligibility information, and terms.</p>
+            <a class="dashboard-overview-action" href="{{ url_for('loans') }}">View Loans</a>
+        </article>
+
+        <article class="dashboard-overview-card">
+            <div class="dashboard-overview-card-top"><span class="dashboard-overview-kicker">Investment</span></div>
+            <strong class="dashboard-overview-value">Investment information</strong>
+            <p class="dashboard-overview-description">Review the current investment service information and status.</p>
+            <a class="dashboard-overview-action" href="{{ url_for('investments') }}">View Investment</a>
         </article>
     </section>
 

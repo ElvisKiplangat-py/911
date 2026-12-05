@@ -19,6 +19,29 @@
         updateConfirmation();
     });
 
+    // A matured investment release gets one explicit confirmation. The backend
+    // still rechecks ownership, maturity, and paid status under a row lock.
+    document.querySelectorAll('.investment-maturity-form').forEach((form) => {
+        const dialog = document.querySelector(form.dataset.dialogTarget);
+        const releaseButton = dialog?.querySelector('[data-investment-release-confirm]');
+        if (!dialog || typeof dialog.showModal !== 'function' || !releaseButton) return;
+
+        let confirmed = false;
+        form.addEventListener('submit', (event) => {
+            if (confirmed) return;
+            event.preventDefault();
+            dialog.showModal();
+        });
+
+        dialog.querySelector('[data-investment-release-close]')?.addEventListener('click', () => dialog.close());
+        releaseButton.addEventListener('click', () => {
+            if (!form.reportValidity()) return;
+            confirmed = true;
+            releaseButton.disabled = true;
+            form.requestSubmit();
+        });
+    });
+
     const readyCard = document.getElementById('investment-ready-release');
     if (readyCard) readyCard.scrollIntoView({ block: 'center', behavior: 'smooth' });
 })();
